@@ -26,10 +26,10 @@ import {
   Quote,
   X,
   Clapperboard,
-  Globe2,
   Earth,
   ChevronDown,
   Image as ImageIcon,
+  Superscript,
 } from 'lucide-react'
 import RichPreview from './RichPreview'
 import ExportButton from './ExportButton'
@@ -52,6 +52,10 @@ import {
   type DictRow,
   getSceneImages,
   type SceneImageRow,
+  createFootnote,
+  updateFootnote,
+  deleteFootnote,
+  getBookFootnotes,
 } from '@/lib/actions'
 import { registerEditor, setEditorDirty, unregisterEditor } from '@/lib/autosave'
 import type { DictMap } from '@/lib/dict'
@@ -123,6 +127,37 @@ export default function ChapterEditor({
   const saveRef = useRef<() => Promise<void>>(async () => {})
   const savingRef = useRef(false)
   const findRef = useRef<HTMLInputElement | null>(null)
+
+  const [fnMap, setFnMap] = useState<Record<string, string>>({})
+  const [fnEditId, setFnEditId] = useState<string | null>(null)
+  const [fnDraft, setFnDraft] = useState('')
+  const reloadFn = async () => setFnMap(await getBookFootnotes(bookId))
+  useEffect(() => {
+    void reloadFn()
+  }, [bookId])
+  const openFn = (fid: string) => {
+    setFnDraft(fnMap[fid] ?? '')
+    setFnEditId(fid)
+  }
+  const insertFootnote = async () => {
+    const ta = taRef.current
+    const nid = await createFootnote(id)
+    if (!nid) return
+    const token = '[fn:' + nid + ']'
+    const rawEnd = ta?.selectionEnd ?? c.length
+    const sel = ta ? ta.value.slice(ta.selectionStart ?? 0, rawEnd) : ''
+    const s = rawEnd - (sel.length - sel.trimEnd().length)
+    setC(c.slice(0, s) + token + c.slice(s))
+    setFnMap((m) => ({ ...m, [nid]: '' }))
+    setFnDraft('')
+    setFnEditId(nid)
+    requestAnimationFrame(() => {
+      if (ta) {
+        ta.focus()
+        ta.setSelectionRange(s + token.length, s + token.length)
+      }
+    })
+  }
 
   const { unlocked: zonesUnlocked } = usePremium('dictGroups')
   const [zoneGroups, setZoneGroups] = useState<DictGroupRow[]>([])
@@ -906,6 +941,9 @@ export default function ChapterEditor({
                   <button type="button" title={t('chTbEvent')} onClick={wrapEvent}>
                     <Hash size={15} />
                   </button>
+                  <button type="button" title={t('fnAdd')} onClick={() => void insertFootnote()}>
+                    <Superscript size={15} />
+                  </button>
                     <span className="zm-wrap">
                       {zoneAt && (
                         <button
@@ -1206,7 +1244,14 @@ export default function ChapterEditor({
                     <EyeOff size={14} />
                   </button>
                 </div>
-                <RichPreview text={applyDictFull(c, dictRows, zoneGroups)} highlight={highlight} onRef={openRef} images={imgMap} />
+                <RichPreview
+                  text={applyDictFull(c, dictRows, zoneGroups)}
+                  highlight={highlight}
+                  onRef={openRef}
+                  footnotes={fnMap}
+                  onFootnote={openFn}
+                  images={imgMap}
+                />
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1259,6 +1304,49 @@ export default function ChapterEditor({
             }}
           />
         )}
+          {fnEditId && (
+            <div
+              className="fixed inset-0 flex items-center justify-center p-6"
+              style={{ background: 'rgba(20, 17, 14, 0.35)', zIndex: 350 }}
+              onClick={() => setFnEditId(null)}
+            >
+              <div className="card p-4 w-full max-w-md space-y-2" onClick={(e) => e.stopPropagation()}>
+                <div className="field-label">{t('fnEdit')}</div>
+                <textarea
+                  className="textarea text-sm"
+                  rows={3}
+                  placeholder={t('fnPh')}
+                  value={fnDraft}
+                  autoFocus
+                  onChange={(e) => setFnDraft(e.target.value)}
+                />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={async () => {
+                      await deleteFootnote(fnEditId)
+                      setFnEditId(null)
+                      await reloadFn()
+                    }}
+                  >
+                    <Trash2 size={13} /> {t('fnDelete')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={async () => {
+                      await updateFootnote(fnEditId, fnDraft)
+                      setFnEditId(null)
+                      await reloadFn()
+                    }}
+                  >
+                    <Save size={13} /> {t('fnSave')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
       </div>
       {refs.length > 0 && !zen && (
         <RefDock

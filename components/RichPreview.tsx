@@ -105,17 +105,26 @@ export default function RichPreview({
   highlight,
   onRef,
   images,
+  footnotes,
+  onFootnote,
 }: {
   text: string
   highlight?: string
   onRef?: (kind: 'char' | 'event', key: string) => void
   images?: Record<string, PreviewImage>
+  footnotes?: Record<string, string>
+  onFootnote?: (id: string) => void
 }) {
   const [dash, setDash] = useState<DashStyle>('en')
   useEffect(() => {
     setDash(getDashStyle())
   }, [])
   const blocks = parseRichText(replaceDashes(text, dash))
+  const fnOrder: string[] = []
+  for (const b of blocks)
+    for (const l of b.lines)
+      for (const r of l.runs) if (r.fnId && !fnOrder.includes(r.fnId)) fnOrder.push(r.fnId)
+  const fnNum = new Map(fnOrder.map((id, i) => [id, i + 1]))
   if (blocks.length === 0) return null
   return (
     <div className="prose-write">
@@ -123,13 +132,32 @@ export default function RichPreview({
           <p key={i} style={b.sep ? { letterSpacing: 8, color: 'var(--soft)' } : undefined}>
             {b.lines.map((line, j) => (
               <span key={j} style={{ display: 'block', textAlign: line.align }}>
-                {line.runs.map((r, k) => (
-                  <RunView key={k} r={r} highlight={highlight} onRef={onRef} images={images} />
-                ))}
+                {line.runs.map((r, k) =>
+                  r.fnId ? (
+                    <sup
+                      key={k}
+                      className="fn-ref"
+                      onClick={() => r.fnId && onFootnote?.(r.fnId)}
+                    >
+                      {fnNum.get(r.fnId) ?? '·'}
+                    </sup>
+                  ) : (
+                    <RunView key={k} r={r} highlight={highlight} onRef={onRef} images={images} />
+                  ),
+                )}
               </span>
             ))}
           </p>
         ))}
+      {fnOrder.length > 0 && (
+        <div className="fn-list">
+          {fnOrder.map((id, i) => (
+            <div key={id}>
+              <sup>{i + 1}</sup> {footnotes?.[id] ?? ''}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

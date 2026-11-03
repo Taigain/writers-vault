@@ -254,6 +254,8 @@ export async function saveChapter(
     await prisma.scene.deleteMany({ where: { id: { in: dead } } })
   }
   if (!noSnap) await takeSnapshot(bookId, title)
+  const fnIds = [...content.matchAll(/\[fn:([^\]]+)\]/g)].map((m) => m[1])
+  await prisma.footnote.deleteMany({ where: { chapterId, id: { notIn: fnIds } } })
   revalidatePath(`/book/${bookId}`)
   return { unknownEvents: unknown }
 }
@@ -2526,4 +2528,42 @@ export async function getSceneImagesForScene(sceneId: string): Promise<SceneImag
     base64: r.base64,
     order: r.order,
   }))
+}
+
+// --- FOOTNOTES ---
+export async function createFootnote(chapterId: string): Promise<string | null> {
+  await schemaReady
+  const fn = await prisma.footnote.create({ data: { chapterId, text: '' } })
+  return fn.id
+}
+export async function updateFootnote(id: string, text: string) {
+  await schemaReady
+  await prisma.footnote.update({ where: { id }, data: { text } })
+}
+export async function deleteFootnote(id: string) {
+  await schemaReady
+  const fn = await prisma.footnote.findUnique({
+    where: { id },
+    select: { chapter: { select: { id: true, bookId: true, content: true } } },
+  })
+  if (!fn) return
+  await prisma.footnote.delete({ where: { id } })
+  const marker = '[fn:' + id + ']'
+  if (fn.chapter.content.includes(marker)) {
+    await prisma.chapter.update({
+      where: { id: fn.chapter.id },
+      data: { content: fn.chapter.content.split(marker).join('') },
+    })
+  }
+  revalidatePath(`/book/${fn.chapter.bookId}`)
+}
+export async function getBookFootnotes(bookId: string): Promise<Record<string, string>> {
+  await schemaReady
+  const rows = await prisma.footnote.findMany({
+    where: { chapter: { bookId } },
+    select: { id: true, text: true },
+  })
+  const out: Record<string, string> = {}
+  for (const r of rows) out[r.id] = r.text
+  return out
 }

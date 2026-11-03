@@ -8,7 +8,7 @@ import { useLang } from '@/lib/useLang'
 import { getBookReadData } from '@/lib/actions'
 import type { DictMap } from '@/lib/dict'
 import { applyDictFull } from '@/lib/dictzones'
-import { getDict, getDictGroups, getSceneImages, type DictRow, type DictGroupRow } from '@/lib/actions'
+import { getDict, getDictGroups, getSceneImages, type DictRow, type DictGroupRow, getBookFootnotes } from '@/lib/actions'
 import type { PreviewImage } from './RichPreview'
 import { usePremium } from './LicenseProvider'
 
@@ -32,10 +32,11 @@ export default function ReadMode({
   const [listOpen, setListOpen] = useState(false)
   const [dictRows, setDictRows] = useState<DictRow[]>([])
   const [zoneGroups, setZoneGroups] = useState<DictGroupRow[]>([])
- const [imgMap, setImgMap] = useState<Record<string, PreviewImage>>({})
+  const [imgMap, setImgMap] = useState<Record<string, PreviewImage>>({})
   const { unlocked: imgsUnlocked } = usePremium('inlineImages')
   const boxRef = useRef<HTMLDivElement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const [fnMap, setFnMap] = useState<Record<string, string>>({})
 
   const chapters = chaptersProp ?? loaded
 
@@ -50,6 +51,7 @@ export default function ReadMode({
       ])
       setDictRows(r)
       setZoneGroups(g)
+      setFnMap(await getBookFootnotes(bookId))
       const m: Record<string, PreviewImage> = {}
       for (const im of imgs) m[im.id] = im
       setImgMap(m)
@@ -168,7 +170,8 @@ export default function ReadMode({
                       </div>
                     )}
                     <h2 className="text-xl font-bold mb-4">{cur.title}</h2>
-                    <RichPreview text={applyDictFull(cur.content, dictRows, zoneGroups)} images={imgsUnlocked ? imgMap : undefined} />
+                    <RichPreview
+                      text={applyDictFull(cur.content, dictRows, zoneGroups)} footnotes={fnMap} images={imgsUnlocked ? imgMap : undefined} />
                   </>
                 )}
                 <div className="flex items-center justify-between gap-2 mt-8 pb-8">

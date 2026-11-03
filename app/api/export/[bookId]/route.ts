@@ -1,5 +1,14 @@
 import { NextResponse } from 'next/server'
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, LineRuleType } from 'docx'
+import {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  HeadingLevel,
+  AlignmentType,
+  LineRuleType,
+  FootnoteReferenceRun,
+} from 'docx'
 import { prisma, schemaReady } from '@/lib/prisma'
 import { parseRichText } from '@/lib/richtext'
 import { getBookBlocks } from '@/lib/actions'
@@ -84,6 +93,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ bookId:
     select: { id: true, name: true, slug: true, color: true },
   })
 
+  const fnRows = await prisma.footnote.findMany({
+    where: { chapter: { bookId } },
+    select: { id: true, text: true },
+  })
+  const fnText = new Map(fnRows.map((r) => [r.id, r.text]))
+  const footnotes: Record<number, { children: Paragraph[] }> = {}
+  let fnSeq = 0
+
   const blocks = chapterRow ? [] : await getBookBlocks(bookId)
   const children: Paragraph[] = []
 
@@ -100,16 +117,29 @@ export async function GET(_req: Request, { params }: { params: Promise<{ bookId:
     )
     for (const block of parseRichText(D(prepMarkers(applyDictFull(ch.content, dictEntries, zoneGroups))))) {
       for (const line of block.lines) {
-        if (line.runs.every((r) => !r.text.trim())) continue
-        const runs: TextRun[] = line.runs.map(
-          (r) =>
+        if (line.runs.every((r) => !r.text.trim() && !r.fnId)) continue
+        const runs: (TextRun | FootnoteReferenceRun)[] = []
+        for (const r of line.runs) {
+          if (r.fnId) {
+            const ftxt = fnText.get(r.fnId)
+            if (ftxt === undefined || ftxt.trim() === '') continue
+            fnSeq += 1
+            const n = fnSeq
+            footnotes[n] = {
+              children: [new Paragraph({ children: [new TextRun({ text: D(ftxt), size: 20 })] })],
+            }
+            runs.push(new FootnoteReferenceRun(n))
+            continue
+          }
+          runs.push(
             new TextRun({
               text: r.text,
               bold: r.mention ? false : r.bold,
               italics: r.italic,
               size: r.size ? Math.round(r.size * 1.5) : undefined,
             }),
-        )
+          )
+        }
         if (runs.length === 0) runs.push(new TextRun({ text: '' }))
         children.push(
           new Paragraph({
@@ -174,6 +204,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ bookId:
   }
 
   const doc = new Document({
+    footnotes,
     creator: 'Taiga Develop',
     lastModifiedBy: 'Taiga Develop',
     title: cleanPlain(book.title),

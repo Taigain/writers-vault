@@ -7,6 +7,20 @@ export type ChangeEntry = {
 
 export const CHANGELOG: ChangeEntry[] = [ 
   {
+    version: '1.6.11',
+    date: '03.11.2026',
+    ru: [
+      'Иллюстрации сцен (премиум): блок «Иллюстрации» в карточке сцены с загрузкой, подписью, выравниванием и шириной; премиум-кнопка с иконкой картинки на панели редактора вставляет маркер [img:id] в курсор; предпросмотр и режим чтения рисуют фигуру с подписью и выбранным выравниванием',
+      'Сноски: кнопка с верхним индексом ставит маркер после выделенного слова или фразы и сразу открывает окошко текста; автонумерация по порядку маркеров в главе, список сносок в конце предпросмотра и чтения; экспорт DOCX получает настоящие сноски Word со сквозной нумерацией',
+      'Окошко текста сноски центрировано по экрану и не требует прокрутки при нескольких открытых главах; осиротевшие сноски вычищаются при сохранении главы, удаление сноски убирает маркер из текста',
+    ],
+    en: [
+      'Scene illustrations (premium): an "Illustrations" block in the scene card with upload, caption, alignment and width; the premium image button in the editor toolbar inserts an [img:id] marker at the cursor; preview and reading mode render a figure with caption and chosen alignment',
+      'Footnotes: the superscript button places the marker after the selected word or phrase and immediately opens the text window; numbering follows marker order in the chapter, a numbered list appears at the end of preview and reading; DOCX export gets real Word footnotes with document-wide numbering',
+      'The footnote text window is centered on screen and needs no scrolling with several chapters open; orphaned footnotes are swept on chapter save, deleting a footnote removes its marker from the text',
+    ],
+  },
+  {
     version: '1.6.10',
     date: '27.10.2026',
     ru: [

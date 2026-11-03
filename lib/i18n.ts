@@ -734,6 +734,11 @@ export const STR = {
     siNoScenes: 'В главе пока нет сцен: иллюстрации живут внутри сцен',
     siTb: 'Вставить иллюстрацию в текст',
     siDownload: 'Скачать иллюстрацию',
+    fnAdd: 'Сноска',
+    fnEdit: 'Текст сноски',
+    fnSave: 'Сохранить сноску',
+    fnDelete: 'Удалить сноску',
+    fnPh: 'Текст сноски…',
   },
   en: {
     tagline: "author's cabinet",
@@ -1466,6 +1471,11 @@ export const STR = {
     siNoScenes: 'This chapter has no scenes yet: illustrations live inside scenes',
     siTb: 'Insert illustration into text',
     siDownload: 'Download illustration',
+    fnAdd: 'Footnote',
+    fnEdit: 'Footnote text',
+    fnSave: 'Save footnote',
+    fnDelete: 'Delete footnote',
+    fnPh: 'Footnote text…',
   },
 } as const
 

@@ -2595,3 +2595,21 @@ html {
   background: var(--soft-bg);
   color: var(--fg);
 }
+
+.fn-ref {
+  color: var(--gold);
+  cursor: pointer;
+  font-size: 0.75em;
+  vertical-align: super;
+  line-height: 0;
+}
+.fn-list {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 10px;
+  font-size: 12px;
+  color: var(--soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

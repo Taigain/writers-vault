@@ -10,6 +10,7 @@ export type InlineRun = {
   hl: number | null
   refKind: 'char' | 'event' | null
   imgId?: string
+  fnId?: string
 }
 export type RichLine = { align: Align; runs: InlineRun[] }
 export type RichBlock = { sep?: boolean; lines: RichLine[] }
@@ -103,6 +104,21 @@ function parseInline(text: string, base: Base): InlineRun[] {
             hl: cur.hl,
             refKind: null,
             imgId: tok.slice(5, -1),
+          })
+          i = close + 1
+          continue
+        }
+        if (tok.startsWith('[fn:')) {
+          flush()
+          runs.push({
+            text: '',
+            bold: cur.bold,
+            italic: cur.italic,
+            size: cur.size,
+            mention: false,
+            hl: cur.hl,
+            refKind: null,
+            fnId: tok.slice(4, -1),
           })
           i = close + 1
           continue

@@ -255,6 +255,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       a: 'К картинкам прикрепляются: локации (изображение в карточке), персонажи (вертикальный портрет 3:4, виден в аватаре карточки), записи о мире и заметки. Большие файлы сжимаются на вашем устройстве перед сохранением, обложки книг дополнительно один раз нормализуются, чтобы база и страницы оставались лёгкими. Клик по изображению открывает полноэкранный просмотр с кнопкой «Скачать изображение» — файл сохранится на диск под именем сущности; обложку можно скачать прямо с паспорта книги. Esc, клик по фону или крестик закрывают просмотр.',
     },
     {
+    group: 'Экспорт и чтение',
+      q: 'Сноски: номера, список и экспорт',
+      a: 'Кнопка со значком верхнего индекса на панели главы ставит маркер сноски сразу после выделенного слова или фразы (без выделения — в позицию курсора) и открывает окошко текста: напишите текст и сохраните. В предпросмотре и режиме чтения маркер становится золотым надстрочным номером, а в конце главы появляется пронумерованный список сносок; нумерация считается по порядку маркеров в тексте и пересчитывается при перестановках. Клик по номеру открывает текст для правки. При сохранении главы сноски, маркеры которых удалены из текста, вычищаются автоматически; удаление сноски из окошка убирает и маркер. Экспорт DOCX получает настоящие сноски Word со сквозной нумерацией по документу.',
+    },
+    {
       group: 'Интерфейс',
       q: 'Сайдбар: сворачивание в рейку и ширина рабочей области',
       a: 'Кнопка со стрелкой вверху сайдбара сворачивает его до рейки 60 px: логотип, кнопка «Домой» и внизу профиль, настройки, помощь — навигация минимальна и не дублирует каталог книг, который живёт в развёрнутом сайдбаре и на главной. Состояние рейки запоминается между запусками. Ширина полотна страницы связана с состоянием панели: в свёрнутом виде контейнеры страниц расширяются со 1160 px до 1680 px (или до 100% на узких окнах) с плавным переходом, в развёрнутом возвращаются к привычной ширине. Клик по стрелке обратно разворачивает полную навигацию с группами, сериями и вкладками.',
@@ -545,6 +550,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       group: 'Export & reading',
       q: 'Images: locations, portraits, world, notes',
       a: 'Images can be attached to locations (image on the card), characters (vertical 3:4 portrait shown in the card avatar), world lore entries and notes. Large files are downscaled on your device before saving; book covers are additionally normalized once to keep the database and pages light. Clicking an image opens full-screen view with a "Download image" button — the file is saved to disk under the entity name; the cover can be downloaded right from the book passport. Esc, backdrop click or the cross closes the view.',
+    },
+    {
+      group: 'Export & reading',      
+      q: 'Footnotes: numbers, list and export',
+      a: 'The superscript-icon button in the chapter toolbar places the footnote marker right after the selected word or phrase (or at the cursor without a selection) and opens the text window: type the text and save. In preview and reading mode the marker becomes a gold superscript number, and a numbered footnote list appears at the end of the chapter; numbering follows marker order in the text and recomputes on rearrangement. Clicking a number opens its text for editing. On chapter save, footnotes whose markers were removed from the text are swept automatically; deleting a footnote from the window also removes its marker. DOCX export gets real Word footnotes with document-wide numbering.',
     },
     {
       group: 'Interface',

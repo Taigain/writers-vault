@@ -177,6 +177,7 @@ model Chapter {
   timelinePins   TimelineEvent[]
   plotBeats       PlotBeat[]
   actName String?
+  footnotes Footnote[]
 }
 
 model ChapterMention {
@@ -403,4 +404,14 @@ model SceneImage {
   createdAt DateTime @default(now())
 
   @@index([sceneId])
+}
+
+model Footnote {
+  id        String   @id @default(cuid())
+  chapterId String
+  chapter   Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  text      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([chapterId])
 }
