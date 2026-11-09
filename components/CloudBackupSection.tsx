@@ -11,9 +11,11 @@ import {
   type CloudTargetRow,
 } from '@/lib/actions'
 import type { DetectedClient } from '@/lib/cloudScan'
+import { usePremium } from './LicenseProvider'
 
 export default function CloudBackupSection() {
   const { t, lang } = useLang()
+  const { unlocked } = usePremium('cloudSync')
   const [targets, setTargets] = useState<CloudTargetRow[]>([])
   const [found, setFound] = useState<DetectedClient[] | null>(null)
   const [manual, setManual] = useState('')
@@ -38,6 +40,7 @@ export default function CloudBackupSection() {
       hour: '2-digit',
       minute: '2-digit',
     })
+  if (!unlocked) return null
   return (
     <div className="card p-4 space-y-3">
       <div className="field-label">{t('cldTitle')}</div>

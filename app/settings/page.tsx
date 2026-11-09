@@ -29,7 +29,8 @@ import DashSetting from '@/components/DashSetting'
 import FontPicker from '@/components/FontPicker'
 import CloudBackupSection from '@/components/CloudBackupSection'
 import { useLicense } from '@/components/LicenseProvider'
-import { PREMIUM_LAUNCH } from '@/lib/premium'
+import { isStatsOptIn, setStatsOptIn } from '@/lib/licenseClient'
+import { LICENSE_NET } from '@/lib/premium'
 
 const UI_FONTS: { key: string; labelKey: StrKey; stack: string }[] = [
   { key: 'system', labelKey: 'fontSystem', stack: '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif' },
@@ -88,6 +89,26 @@ export default function SettingsPage() {
   }
 
   const { state, open } = useLicense()
+  const [statsOn, setStatsOn] = useState(true)
+  useEffect(() => {
+    setStatsOn(isStatsOptIn())
+  }, [])
+  const toggleStats = (v: boolean) => {
+    setStatsOn(v)
+    setStatsOptIn(v)
+  }
+  const licenseStatus =
+    state.kind === 'pro'
+      ? t('licStatusPro')
+      : state.kind === 'trial'
+        ? t('licStatusTrial', {
+            d: String(
+              state.trialEndsAt
+                ? Math.max(0, Math.ceil((new Date(state.trialEndsAt).getTime() - Date.now()) / 86400000))
+                : 0,
+            ),
+          })
+        : t('licStatusFree')
 
   const applyWriteFont = (key: string) => {
     const f = WRITE_FONTS.find((x) => x.key === key) ?? WRITE_FONTS[0]
@@ -270,19 +291,23 @@ export default function SettingsPage() {
       <div className="mb-6">
         <CloudBackupSection />
       </div>
-  {PREMIUM_LAUNCH && (
-   <section className="card p-5 mb-6">
-     <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-       <Sparkles size={16} /> {t('licSection')}
-     </h2>
-     <div className="text-sm mb-3" style={{ color: 'var(--soft)' }}>
-       {state.isPro ? t('licStatusPro') : t('licStatusFree')}
-     </div>
-     <button type="button" className="btn btn-ghost btn-sm" onClick={open}>
-       <Sparkles size={13} /> {t('licDialogTitle')}
-     </button>
-   </section>
-  )}
+      {(LICENSE_NET || process.env.NODE_ENV === 'development') && (
+      <section className="card p-5 mb-6">
+        <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
+          <Sparkles size={16} /> {t('licSection')}
+        </h2>
+        <div className="text-sm mb-3" style={{ color: 'var(--soft)' }}>{licenseStatus}</div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={open}>
+            <Sparkles size={13} /> {t('licDialogTitle')}
+          </button>
+          <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--soft)' }}>
+            <input type="checkbox" checked={statsOn} onChange={(e) => toggleStats(e.target.checked)} />
+            {t('licStatsOptin')}
+          </label>
+        </div>
+      </section>
+      )}
 
       <div className="set-label">{t('setGroupAbout')}</div>
       <div className="card set-card mb-6">
@@ -321,7 +346,7 @@ export default function SettingsPage() {
           <div className="set-t mb-2">{t('ctTitle')}</div>
           <ContactForm />
         </div>
-        {!state.isPro && (
+        {state.kind !== 'pro' && (
         <div className="set-block">
           <div className="set-h mb-2">{t('aboutThanksHint')}</div>
           <div className="flex flex-wrap gap-2">

@@ -29,8 +29,6 @@ const prepMarkers = (s: string) =>
     .replace(/\[#(.*?)\]/g, (_m, g: string) => '[#' + g.replace(/_/g, ' ') + ']')
     .replace(/\[sc:[^\]]*\]/g, '')
     .replace(/\[\/sc\]/g, '')
-    .replace(/\[\/hl\]/g, '')
-    .replace(/\[\/hl\]/g, '')
 
 export async function GET(_req: Request, { params }: { params: Promise<{ bookId: string }> }) {
   const { bookId } = await params
@@ -120,6 +118,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ bookId:
         if (line.runs.every((r) => !r.text.trim() && !r.fnId)) continue
         const runs: (TextRun | FootnoteReferenceRun)[] = []
         for (const r of line.runs) {
+          if (r.imgId) continue
           if (r.fnId) {
             const ftxt = fnText.get(r.fnId)
             if (ftxt === undefined || ftxt.trim() === '') continue

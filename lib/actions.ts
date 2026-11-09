@@ -12,6 +12,7 @@ import { getLicenseState } from './licenseActions'
 import { scanCloudClients, type DetectedClient } from './cloudScan'
 import { packBook } from './projectPack'
 import { mdSlug } from './markdown'
+import { parseFb2 } from './fb2'
 
 const validRole = (role: string): string =>
   ROLES.some((r) => r.key === role) ? role : 'secondary'
@@ -250,6 +251,7 @@ export async function saveChapter(
   }
   if (existing.length > parsed.length) {
     const dead = existing.slice(parsed.length).map((s) => s.id)
+    await sweepDeadSceneImages(bookId, dead)
     await prisma.sceneCharacter.deleteMany({ where: { sceneId: { in: dead } } })
     await prisma.scene.deleteMany({ where: { id: { in: dead } } })
   }
@@ -894,6 +896,12 @@ async function seriesPremiumOk(bookId: string): Promise<boolean> {
   if (ls.isPro) return true
   return false
 }
+async function cloudPremiumOk(): Promise<boolean> {
+  if (process.env.NODE_ENV === 'development') return true
+  const ls = await getLicenseState()
+  if (ls.isPro) return true
+  return false
+}
 export async function createSoulFromCharacter(charId: string) {
   await schemaReady
   const c = await prisma.character.findUnique({
@@ -1295,6 +1303,24 @@ export async function deleteSnapshot(id: string) {
   await prisma.bookSnapshot.delete({ where: { id } })
   if (s) revalidatePath(`/book/${s.bookId}`)
 }
+async function sweepDeadSceneImages(bookId: string, deadSceneIds: string[]) {
+  if (deadSceneIds.length === 0) return
+  const rows = await prisma.sceneImage.findMany({
+    where: { sceneId: { in: deadSceneIds } },
+    select: { id: true },
+  })
+  if (rows.length === 0) return
+  const markers = rows.map((r) => '[img:' + r.id + ']')
+  const chapters = await prisma.chapter.findMany({ where: { bookId }, select: { id: true, content: true } })
+  for (const ch of chapters) {
+    let next = ch.content
+    for (const m of markers) next = next.split(m).join('')
+    if (next !== ch.content) {
+      await prisma.chapter.update({ where: { id: ch.id }, data: { content: next } })
+    }
+  }
+  await prisma.sceneImage.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } })
+}
 export async function restoreSnapshot(snapshotId: string) {
   await schemaReady
   const snap = await prisma.bookSnapshot.findUnique({ where: { id: snapshotId } })
@@ -1324,9 +1350,13 @@ export async function restoreSnapshot(snapshotId: string) {
   for (const c of data.chapters) {
     await saveChapter(c.id, c.title, c.content, true)
   }
+  const survivors = await prisma.scene.findMany({ where: { chapter: { bookId } }, select: { id: true } })
+  const liveSceneIds = new Set(survivors.map((s) => s.id))
+  const images = await prisma.sceneImage.findMany({ where: { bookId }, select: { id: true, sceneId: true } })
+  const goneSceneIds = [...new Set(images.filter((im) => !liveSceneIds.has(im.sceneId)).map((im) => im.sceneId))]
+  if (goneSceneIds.length > 0) await sweepDeadSceneImages(bookId, goneSceneIds)
   revalidatePath(`/book/${bookId}`)
 }
-
 // --- NOTES ---
 export type NoteRow = {
   id: string
@@ -1757,6 +1787,47 @@ export async function importChaptersFromDocx(
     }
     revalidatePath(`/book/${bookId}`)
     return { ok: true }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Ошибка импорта' }
+  }
+}
+
+export async function importChaptersFromFb2(
+  bookId: string,
+  fd: FormData,
+): Promise<{ ok: true; chapters: number; footnotes: number } | { ok: false; error: string }> {
+  await schemaReady
+  try {
+    const file = fd.get('file')
+    if (!(file instanceof File) || file.size === 0) return { ok: false, error: 'Файл не выбран или пуст' }
+    if (!file.name.toLowerCase().endsWith('.fb2')) {
+      return { ok: false, error: 'Импорт поддерживает файлы .fb2' }
+    }
+    const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } })
+    if (!book) return { ok: false, error: 'Книга не найдена' }
+    const xml = await file.text()
+    const doc = parseFb2(xml)
+    if (doc.chapters.length === 0) return { ok: false, error: 'В файле не найдено глав' }
+    const maxOrd = await prisma.chapter.aggregate({ where: { bookId }, _max: { order: true } })
+    let next = (maxOrd._max.order ?? 0) + 1
+    let fnCount = 0
+    for (const ch of doc.chapters) {
+      const created = await prisma.chapter.create({
+        data: { bookId, title: ch.title, content: ch.content, order: next++, actName: ch.actName },
+      })
+      let content = ch.content
+      for (const [placeholder, fb2Id] of ch.noteRefs) {
+        const text = doc.footnotes.get(fb2Id) ?? ''
+        const fn = await prisma.footnote.create({ data: { chapterId: created.id, text } })
+        content = content.split(placeholder).join('[fn:' + fn.id + ']')
+        fnCount += 1
+      }
+      if (content !== ch.content) {
+        await prisma.chapter.update({ where: { id: created.id }, data: { content } })
+      }
+    }
+    revalidatePath(`/book/${bookId}`)
+    return { ok: true, chapters: doc.chapters.length, footnotes: fnCount }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Ошибка импорта' }
   }
@@ -2319,6 +2390,7 @@ export async function getProfileStats() {
 // --- CLOUD BACKUP ---
 export async function detectCloudClients(): Promise<DetectedClient[]> {
   await schemaReady
+  if (!(await cloudPremiumOk())) return []
   return scanCloudClients()
 }
 export type CloudTargetRow = {
@@ -2345,6 +2417,7 @@ export async function getCloudTargets(): Promise<CloudTargetRow[]> {
 }
 export async function addCloudTarget(provider: string, name: string, rootPath: string) {
   await schemaReady
+  if (!(await cloudPremiumOk())) return
   const p = rootPath.trim()
   if (!p) return
   await prisma.cloudTarget.create({ data: { provider, name: name.trim() || provider, rootPath: p } })
@@ -2366,6 +2439,7 @@ export async function cloudBackupBook(
   targetId?: string,
 ): Promise<{ ok: boolean; error?: string; count?: number }> {
   await schemaReady
+  if (!(await cloudPremiumOk())) return { ok: false, error: 'premium' }
   const book = await prisma.book.findUnique({ where: { id: bookId }, select: { title: true } })
   if (!book) return { ok: false, error: 'book' }
   const targets = await prisma.cloudTarget.findMany({

@@ -1,13 +1,17 @@
 export type PremiumKey = 'cloudSync' | 'worldCalendar' | 'dictGroups' | 'seriesRelations' | 'inlineImages'
 
-export const PREMIUM_LAUNCH = false
+export const PREMIUM_LAUNCH = true
 
-export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' }> = {
-  cloudSync: { visible: 'hidden' },
+export const LICENSE_NET = Boolean(process.env.NEXT_PUBLIC_LICENSE_API_URL)
+export const PAYMENTS_ENABLED = process.env.NEXT_PUBLIC_PAYMENTS_ENABLED === '1'
+
+export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' | 'public' }> = {
+  cloudSync: { visible: 'public' },
   worldCalendar: { visible: 'hidden' },
-  dictGroups: { visible: 'hidden' },
-  seriesRelations: { visible: 'hidden' },
-  inlineImages: { visible: 'hidden' },
+  dictGroups: { visible: 'public' },
+  seriesRelations: { visible: 'public' },
+  inlineImages: { visible: 'public' },
 }
 
-export const premiumShown = (k: PremiumKey) => PREMIUM_CATALOG[k].visible === 'badge'
+export const premiumShown = (k: PremiumKey) =>
+  PREMIUM_CATALOG[k].visible !== 'hidden' && (process.env.NODE_ENV === 'development' || LICENSE_NET)

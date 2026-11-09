@@ -9,6 +9,7 @@ import ChapterEditor from '@/components/ChapterEditor'
 import DeleteButton from '@/components/DeleteButton'
 import ExportButton from '@/components/ExportButton'
 import ExportMdButton from '@/components/ExportMdButton'
+import ExportFb2Button from '@/components/ExportFb2Button'
 import ChapterSearch from '@/components/ChapterSearch'
 import ActBar from '@/components/ActBar'
 import ZoomImage from '@/components/ZoomImage'
@@ -18,6 +19,7 @@ import StorylineSection from '@/components/StorylineSection'
 import DictSection from '@/components/DictSection'
 import SceneSection from '@/components/SceneSection'
 import ImportDocxButton from '@/components/ImportDocxButton'
+import ImportFb2Button from '@/components/ImportFb2Button'
 import ReadMode from '@/components/ReadMode'
 import { ROLES } from '@/lib/roles'
 import { getLang } from '@/lib/lang-server'
@@ -47,6 +49,7 @@ import {
   getDict,
   getDictUsage,
   importChaptersFromDocx,
+  importChaptersFromFb2,
   getScenes,
   readImageField,
 } from '@/lib/actions'
@@ -102,6 +105,11 @@ export default async function BookPage({
     return importChaptersFromDocx(id, fd)
   }
 
+  const importFb2Action = async (fd: FormData) => {
+    'use server'
+    return importChaptersFromFb2(id, fd)
+  }
+
   /* ---------- ГЛАВЫ ---------- */
   const chaptersSection = (
     <div className="space-y-6">
@@ -119,8 +127,10 @@ export default async function BookPage({
           <ReadMode bookId={id} bookTitle={book.title} dict={dictMap} />
           <ExportButton bookId={id} baseName={book.title} />
           <ExportMdButton bookId={id} />
+          <ExportFb2Button bookId={id} />
           <SnapshotsButton bookId={id} />
           <ImportDocxButton label={tr(lang, 'chImportDocx')} onFile={importChaptersAction} />
+          <ImportFb2Button label={tr(lang, 'imFb2')} onFile={importFb2Action} />
           <form
             action={async () => {
               'use server'

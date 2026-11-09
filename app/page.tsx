@@ -44,9 +44,7 @@ function BookCard({ b, lang }: { b: BookRow; lang: 'ru' | 'en' }) {
   )
 }
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ g?: string }> }) {
-  const sp = await searchParams
-  const forceGroup = sp.g === 'idea' || sp.g === 'active' || sp.g === 'archive' ? sp.g : null
+export default async function Home() {
   const books = await getBooksWithSeries()
   const allSeries = await getSeriesList()
   const lang = await getLang()
@@ -104,7 +102,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ g
         title={tr(lang, titleKey)}
         count={inStatus.length}
         icon={icon}
-        forceOpen={forceGroup === status}
       >
         <div className="space-y-8">
           {groups.map((g) => (

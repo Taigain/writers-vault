@@ -1,110 +1,97 @@
 # Writer's Vault — операционное состояние
-Обновлено: 03.11.2026 (фиксация №20). Точка правды перед релизом 1.6.11.
+Обновлено: 09.11.2026 (фиксация №23). Точка правды: релиз 1.7.0 ожидает команды автора.
 
 ## Выпущено
-- ≤ 1.6.6: ядро и линии словаря/линтера/экспортов (см. прежние фиксации, содержание не менялось).
-- 1.6.7: состав серии за премиум-гейтом, финальная панель зон, оптимистичный указатель серии,
-  минимальная рейка, компактная сортировка главной.
-- 1.6.8: резервные снимки книги (бэклог 10, троттлинг 10 минут, ручной чекпоинт, снимок перед
-  удалением главы, восстановление с пересинком), посимвольный сканер меток без регулярок.
-- 1.6.9: хотфикс — кнопка «Новая книга» в плиточном виде главной; титульный блок DOCX живыми
-  параграфами (Title, курсивная аннотация, синопсис) вместо плейсхолдеров.
-- 1.6.10: облачный резерв C1 (если публиковался отдельной версией; иначе пункт живёт в 1.6.11).
+- ≤ 1.6.11: ядро, словарь, линтер, экспорты, снимки книг, сканер меток, сноски F1+F2 с
+  Word-экспортом, иллюстрации сцен I1, облачный резерв C1, кнопка создания в плитках.
 
-## Рабочий набор 1.6.11 (реализовано, ждёт релиза)
-1. Облачный резерв C1 (если не ушёл в 1.6.10): model CloudTarget + Book.cloudBackup; MIGRATIONS += 2;
-   lib/cloudScan.ts (детектор: YandexDisk по папке профиля, Dropbox по %APPDATA%\Dropbox\info.json,
-   OneDrive по переменным окружения и папкам профиля, Google Drive по папке профиля); экшены
-   detectCloudClients/getCloudTargets/addCloudTarget/removeCloudTarget/setBookCloudBackup/
-   cloudBackupBook (packBook → атомарная запись stamp.wvproj + latest.wvproj в WriterVault/<slug>,
-   prune 5 версий, lastRunAt/lastStatus по цели); components/CloudBackupSection.tsx в настройках и
-   CloudUploadButton.tsx на паспорте; премиум-ключ cloudSync (visible hidden), серверный гейт
-   cloudPremiumOk; i18n cld* (префикс cl* занят окном истории обновлений — не занимать).
-2. Иллюстрации сцен I1: model SceneImage (sceneId Cascade, bookId, caption, align, widthPct, order,
-   base64) + Scene.images; MIGRATIONS += 2; экшены getSceneImages/getBookSceneImages/
-   createSceneImage/updateSceneImage/deleteSceneImage + sweepImageMarkers (чистка [img:id] из глав
-   при удалении изображения и сцены); премиум-ключ inlineImages; components/InsertImageDialog.tsx +
-   блок иллюстраций в карточке сцены; richtext: ветка сканера [img: + InlineRun.imgId; RichPreview:
-   проп images и figure-рендер в RunView; i18n si* + siTb.
-3. Сноски F1+F2: model Footnote (chapterId Cascade, text) + Chapter.footnotes; MIGRATIONS += 2;
-   экшены createFootnote/updateFootnote/deleteFootnote (с вычисткой маркера)/getBookFootnotes;
-   saveChapter sweep осиротевших сносок (deleteMany notIn маркеров контента); richtext: ветка сканера
-   [fn: + InlineRun.fnId; RichPreview: props footnotes/onFootnote, fnOrder/fnNum, надстрочные номера
-   и список .fn-list в конце, ОДНА карта пробегов с веткой fnId (RunView с images в else-ветке);
-   ChapterEditor: кнопка Superscript, insertFootnote вставляет маркер в selectionEnd минус хвостовые
-   пробелы выделения (норма: сноска после фразы), центрированное fixed-окошко текста (items-center,
-   type=button, вне формы главы); ReadMode: fnMap через getBookFootnotes + проп footnotes;
-   DOCX F2: FootnoteReferenceRun + объект footnotes в Document, сквозной fnSeq по документу,
-   пропуск пустых текстов и висячих маркеров, поправка every(...&& !r.fnId) для строк только со
-   сноской; i18n fn*.
-4. Счёт миграций: 61 оператор в MIGRATIONS (55 после 1.6.8 + 2 cloud + 2 sceneimage + 2 footnote).
+## Рабочий набор 1.7.0 (готовится к релизу)
+**Премьера премиум-системы:** триал 14 дней, пожизненная лицензия 1890₽ (промо 1490₽ до конца
+триала), оплата через ЮKassa, личный кабинет с управлением устройствами и кодами активации.
+
+### Уже в дереве (прошло через оркестрацию)
+- **Лицензионный контур:** server vault-api (Next.js + Prisma + SQLite) с контрактом API v1
+  (trial/heartbeat/activate/cabinet-token/devices/release/payment/create/webhook); клиент
+  lib/licenseClient.ts с deviceId в localStorage, heartbeat раз в 7 дней + при появлении сети,
+  кэш последней проверки (absence связи не отключает оплаченный премиум); двухступенчатые флаги
+  LICENSE_NET (видимость премиума) и PAYMENTS_ENABLED (кнопка оплаты) для безопасного релиза
+  без готового сервера; админ-тумблер «Вид: Премиум / Обычный» для контроля отображения.
+- **Доска связей:** зум колесом мыши (0.35–2.5×) с центром в курсоре, панорама перетаскиванием
+  фона, кнопки «+/−/вписать», точечная сетка с чувством масштаба (backgroundSize/Position зависят
+  от zoom/pan), закреплённый UI («Новый персонаж», кнопки зума) вне трансформируемого слоя.
+- **Матрица иллюстраций:** коллекция в карточке сцены базовая (без гейта), постановка в текст
+  сцены премиум (кнопка редактора + рендер фигур в предпросмотре/чтении); серверных гейтов у
+  среза нет осознанно (исключение из правила).
+- **Облачный резерв:** server-гейт cloudPremiumOk в detectCloudClients/addCloudTarget/
+  cloudBackupBook; UI-гейт usePremium('cloudSync'); маршрут .wvproj свободен осознанно.
+- **Чистка маркеров:** помощник sweepDeadSceneImages в saveChapter и restoreSnapshot;
+  sweepImageMarkers в deleteSceneImage.
+
+(a) FB2: 'Экспорт и импорт FB2 (lib/fb2.ts, маршрут export-fb2, кнопки ExportFb2Button/
+ImportFb2Button): родные сноски формата body name="notes", иллюстрации и обложка бинарными
+блоками, акты частями, сцены позиционными subtitle (нарезка сегментов по офсетам parseScenes до
+словаря), единый тег author с middle-name, фильтр пустых блоков; импорт глав/актов/сносок в
+текущую книгу; fast-xml-parser; бесплатно без гейта.'
+(b) Доска и палитры: 'Доска связей темизирована переменными --board-bg/--board-dot/--board-frame/
+--board-inset (:root и [data-theme=dark]); премиум-палитры (warm/cb/mono) — только наборы цветов
+графов, поверхностей не касаются, поэтому доска следует теме при любой палитре (правило: палитра
+не меняет светлоту интерфейса). Коричневых hex/rgba в стилях доски не осталось.'
+
+### Блоки, требующие работы до релиза
+- **Документарный пакет:** changelog 1.7.0, FAQ-статьи «Лицензия, триал и личный кабинет» и
+  «Приватность и обезличенная статистика», STATE фиксация №22 (эта задача).
+- **Релизный цикл:** bump версии, dist:win, локальные прогон-сценарии (три состояния флагов),
+  коммит, тег v1.7.0, GH-релиз.
 
 ## Правила проекта
-- Прежние правила ревизии 19 сохраняются (фоны, overflow, currentTarget, Promise<unknown>, MIGRATIONS,
-  нормализация, APP_URL, премиум-реестр hidden + PREMIUM_LAUNCH false, portal-оверлеи, ResizeObserver,
-  без Boxed String и плейсхолдеров, next/script, maskMarkers до правил, await ctx.params, RFC 5987,
-  профиль без вех, порядок FAQ RU/EN, серверные гейты, id asc вместо createdAt, панель зон, минимальная
-  рейка, событийные снимки без настроек, тихий saveChapter(noSnap) при восстановлении, сканер вместо
-  регулярок для токенов, зонды только на время расследования).
-- НОВОЕ: маркер сноски ставится ПОСЛЕ выделения (selectionEnd минус хвостовые пробелы); окошки
-  редактирования сноски и подобные модалки центрируются по вьюпорту (fixed inset-0 items-center).
-- НОВОЕ: префиксы ключей i18n проверяются на занятость до вставки среза (коллизия cl* → cld*).
-- НОВОЕ: новые токены разметки ([img:, [fn:) добавляются веткой сканера в richtext И веткой в
-  маршруте DOCX (TextRun/FootnoteReferenceRun/ImageRun по месту), иначе экспорт течёт литералами.
-- НОВОЕ: облачные выгрузки атомарные (tmp + rename) и версионные (5 копий + latest), prune на стороне
-  приложения; расписание и OAuth-адаптеры — следующие срезы, не обещать в справке.
+Все правила ревизии 21 сохраняются. Дополнения:
+- **Политика heartbeat:** раз в 7 дней + при появлении сети; отсутствие связи не отключает
+  оплаченный премиум (кэш последней проверки держит состояние бесконечно).
+- **Двухступенчатые флаги:** LICENSE_NET (видимость премиума) и PAYMENTS_ENABLED (кнопка оплаты)
+  для безопасного релиза без готового сервера; переключение без правок кода.
+- **Админ-тумблер:** «Вид: Премиум / Обычный» для контроля отображения после обновлений;
+  гасит все премиум-срезы, не меняя статус лицензии.
+- **Матрица иллюстраций:** коллекция сцены базовая, постановка в текст премиум; серверных
+  гейтов у среза нет (исключение из правила серверных гейтов).
+- **Облачный периметр:** server-гейт на трёх пишущих/читающих экшенах + UI-гейт на двух
+  компонентах; маршрут .wvproj свободен осознанно.
 
 ## Не проверено после последних правок
-- Релизный цикл 1.6.11: 61 миграция на старых базах; окно «Что нового» с пунктами 1.6.10/1.6.11.
-- Markdown-сноски [^n] НЕ реализованы (lib/markdown.ts не тронут) — в MD маркеры [fn:id] текут
-  литералами: известно, закрыто срезом F3, не рекламировать в справке.
-- Иллюстрации сцен в DOCX/MD НЕ экспортируются (срез I2) — в DOCX маркеры [img:id] пропускаются
-  молча, в MD текут литералами: не рекламировать.
+- **Релизный цикл 1.7.0:** bump, dist, проверки трёх состояний флагов, коммит, тег, GH.
+- Генеалогическое древо персонажей (премиум) — следующий срез; релизный цикл 1.7.0 ожидает команды автора после поднятия НРИ-сервера.
+- Markdown-сноски [^n] не реализованы (срез F3).
+- Иллюстрации сцен в DOCX/MD не экспортируются (срез I2).
 - Облачное расписание и OAuth Яндекса не реализованы (срезы C2/C3).
-- Прод-невидимость: cloudSync и inlineImages скрыты без PRO; fn* и снимки доступны всем.
+- Стадия E2 (связи серии между душами) не реализована.
 
-## Хрупкие места (grep перед КАЖДЫМ релизом; прикрепления к чату могут содержать старые черновики!)
-- lib/prisma.ts: MIGRATIONS = 61; runMigrations один раз в finally ensureSchema.
-- app/api/export/[bookId]/route.ts: FootnoteReferenceRun + footnotes в Document + fnSeq/fnText;
-  титульный блок живыми параграфами; НЕТ children.push с комментариями-плейсхолдерами; every-проверка
-  строки учитывает r.fnId.
-- components/RichPreview.tsx: ОДНА карта line.runs с веткой r.fnId (sup) и RunView с images в else;
-  fnOrder/fnNum до рендера; .fn-list после абзацев; пропсы images/footnotes/onFootnote.
-- lib/richtext.ts: InlineRun с imgId?/fnId?; ветки сканера [img: и [fn: с flush(); в объектных
-  литералах НЕТ строк вида `fnId?: string,`; ALIGN_RE + isSeparatorLine + sep-блок на месте.
-- components/ChapterEditor.tsx: insertFootnote с selectionEnd и trimEnd-поправкой; окошко сноски
-  fixed inset-0 items-center, кнопки type=button, рендер вне формы главы; Superscript и ImageIcon в
-  импорте; НЕТ мёртвого saveFn и неиспользуемого Globe2; предпросмотр с footnotes/onFootnote/images.
-- components/ReadMode.tsx: fnMap + getBookFootnotes в openReader; RichPreview с footnotes (и images,
-  если срез I1 подключён к чтению).
-- lib/actions.ts: сносочные экшены + sweep в saveChapter; облачные экшены с cloudPremiumOk;
-  image-экшены с imagesPremiumOk + sweepImageMarkers; react-импортов в шапке НЕТ.
-- lib/cloudScan.ts существует; components/CloudBackupSection.tsx и CloudUploadButton.tsx встроены
-  (настройки после редакторской группы, паспорт рядом с ExportButton).
-- components/InsertImageDialog.tsx существует с пропсами chapterId/onClose/onInsert; блок
-  иллюстраций в SceneSection под премиум-видимостью.
-- lib/i18n.ts: cld*, si* + siTb, fn* на месте; дублей ключей нет (проверка Group-Object пустая);
-  clTitle принадлежит окну истории обновлений.
-- Прежний список: BookSnapshot/SNAPSHOT_*; scanner-порядок веток; MARKER_RE синхронен со сканером;
-  SnapshotsButton в шапке глав; zm-wrap без хвоста-дубля; applyDictFull в предпросмотре и ReadMode;
-  seriesPremiumOk; unlink orderBy id asc; SoulBlock/SerialCastDialog/чипы; HomeView селект-геометрия +
-  кнопка плиток; SidebarNav рейка; BookPassport seriesSel; markdown.ts + export-md (await ctx.params,
-  RFC 5987); WhatsNewModal; projectPack; LICENSE_PUB_B64 не плейсхолдер.
+## Хрупкие места (grep перед КАЖДЫМ релизом)
+- lib/licenseClient.ts: deviceId в localStorage, heartbeat с online-слушателем, кэш последней
+  проверки, cabinetToken для входа в кабинет.
+- components/LicenseProvider.tsx: состояние {kind, trialEndsAt, isAdmin, adminView, devices},
+  планировщик heartbeat раз в час с проверкой 7 суток, online-слушатель для немедленного
+  heartbeat, adminView гасит видимость без изменения kind.
+- components/LicenseDialog.tsx: кнопка licCabinet только при kind==='pro', isConfigured-ветка
+  для dev без базы, PAYMENTS_ENABLED-заглушка оплаты.
+- app/settings/page.tsx: секция лицензии под условием LICENSE_NET || development.
+- lib/premium.ts: LICENSE_NET и PAYMENTS_ENABLED из env, premiumShown с dev-разблокировкой.
+- vault-api: rate-limit для /admin (10 попыток/минуту), DEVICE_LIMIT из env, mark-paid роут,
+  cabinet-token одноразовый, webhook всегда 200.
 
-## Бэклог (после 1.6.11)
-- F3: Markdown-сноски [^n] с определениями в конце главы.
-- I2: иллюстрации сцен в DOCX (ImageRun + подписи) и политика для MD.
-- C2: расписание облачного резерва (интервал-проверка по lastRunAt, глобальный тумблер + флаг книги).
-- C3: OAuth-адаптер Яндекс Диска (localhost-callback, refresh, REST-загрузка и prune), шаблон для
-  Google Drive/Dropbox; pull-восстановление из облака.
-- Стадия E2: связи серии между душами (SeriesRelation UI) с серверным гейтом.
-- Награды профиля; кнопки оплаты при PREMIUM_LAUNCH; счётчики зонных подстановок словаря; расширение
-  .wvproj (board/canvas-координаты, BeatLink, DictGroup, seriesCharId, опционально снимки); облачная
-  синхронизация срезы 2–4; мудборд; онбординг; управление сериями; стили корешков; счётчики BookBar;
-  эстетический проход; Yandex Speller opt-in.
+## Бэклог (после 1.7.0)
+- **F3:** Markdown-сноски [^n] с определениями в конце главы.
+- **I2:** иллюстрации сцен в DOCX (ImageRun + подписи) и политика для MD.
+- **C2:** расписание облачного резерва (интервал-проверка по lastRunAt, глобальный тумблер +
+  флаг книги).
+- **C3:** OAuth-адаптер Яндекс Диска (localhost-callback, refresh, REST-загрузка и prune),
+  шаблон для Google Drive/Dropbox; pull-восстановление из облака.
+- **E2:** связи серии между душами (SeriesRelation UI) с серверным гейтом.
+- Награды профиля; счётчики зонных подстановок словаря; расширение .wvproj; облачная
+  синхронизация срезы 2–4; мудборд; онбординг; управление сериями; стили корешков; счётчики
+  BookBar; эстетический проход; Yandex Speller opt-in.
 
 ## Процедура релиза
-Grep-чек-лист выше → changelog → FAQ → bump package.json + appinfo до 1.6.11 → db push
---skip-generate + generate → dist:win → коммит, тег, push → GH (setup + blockmap + latest.yml) →
-контроль автообновления, премиум-невидимости cloudSync/inlineImages и чистоты сносок/иллюстраций
-в предпросмотре, чтении и DOCX.
+Документарный пакет (эта задача) → bump 1.7.0 в package.json и lib/appinfo.ts → dist:win →
+локальные прогон-сценарии (состояние 1: без LICENSE_NET, премиум невидим; состояние 2: dev
+с LICENSE_NET, триал стартует, оплата-заглушка, админ-тумблер; состояние 3: боевой URL +
+PAYMENTS_ENABLED=1 после настройки ЮKassa) → коммит, тег v1.7.0, GH-релиз с упоминанием
+премиум-премьеры и трёхсостоятельных флагов.

@@ -1250,7 +1250,7 @@ export default function ChapterEditor({
                   onRef={openRef}
                   footnotes={fnMap}
                   onFootnote={openFn}
-                  images={imgMap}
+                  images={imgsUnlocked ? imgMap : undefined}
                 />
               </div>
             )}

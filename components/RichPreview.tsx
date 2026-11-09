@@ -128,27 +128,27 @@ export default function RichPreview({
   if (blocks.length === 0) return null
   return (
     <div className="prose-write">
-        {blocks.map((b, i) => (
-          <p key={i} style={b.sep ? { letterSpacing: 8, color: 'var(--soft)' } : undefined}>
-            {b.lines.map((line, j) => (
-              <span key={j} style={{ display: 'block', textAlign: line.align }}>
-                {line.runs.map((r, k) =>
-                  r.fnId ? (
-                    <sup
-                      key={k}
-                      className="fn-ref"
-                      onClick={() => r.fnId && onFootnote?.(r.fnId)}
-                    >
-                      {fnNum.get(r.fnId) ?? '·'}
-                    </sup>
-                  ) : (
-                    <RunView key={k} r={r} highlight={highlight} onRef={onRef} images={images} />
-                  ),
-                )}
-              </span>
-            ))}
-          </p>
-        ))}
+      {blocks.map((b, i) => (
+        <p key={i} style={b.sep ? { letterSpacing: 8, color: 'var(--soft)' } : undefined}>
+          {b.lines.map((line, j) => (
+            <span key={j} style={{ display: 'block', textAlign: line.align }}>
+              {line.runs.map((r, k) =>
+                r.fnId ? (
+                  <sup
+                    key={k}
+                    className="fn-ref"
+                    onClick={() => r.fnId && onFootnote?.(r.fnId)}
+                  >
+                    {fnNum.get(r.fnId) ?? '·'}
+                  </sup>
+                ) : (
+                  <RunView key={k} r={r} highlight={highlight} onRef={onRef} images={images} />
+                ),
+              )}
+            </span>
+          ))}
+        </p>
+      ))}
       {fnOrder.length > 0 && (
         <div className="fn-list">
           {fnOrder.map((id, i) => (

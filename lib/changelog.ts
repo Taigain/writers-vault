@@ -7,6 +7,30 @@ export type ChangeEntry = {
 
 export const CHANGELOG: ChangeEntry[] = [ 
   {
+    version: '1.7.0',
+    date: '07.11.2026',
+    ru: [
+      'Премьера премиум-системы: триал 14 дней с промо-ценой 1490₽, пожизненная лицензия 1890₽, личный кабинет с управлением устройствами и кодами активации',
+      'Двухступенчатые флаги: LICENSE_NET (видимость премиума) и PAYMENTS_ENABLED (кнопка оплаты), переключение без правок кода',
+      'Админ-тумблер «Вид: Премиум / Обычный» для контроля отображения после обновлений',
+      'Офлайн-политика heartbeat: раз в 7 дней + при появлении сети, отсутствие связи не отключает оплаченный премиум',
+      'Доска связей: зум колесом мыши (0.35–2.5×), панорама перетаскиванием, кнопки «+/−/вписать», масштабируемая точечная сетка и темизированная поверхность (бумажная в светлой теме, тёмная в тёмной), закреплённый служебный UI вне трансформации',
+      'Экспорт и импорт FB2: родные сноски формата (body name="notes"), иллюстрации и обложка двоичными блоками, акты частями книги, сцены подзаголовками на своих местах; импорт глав, актов и сносок из .fb2 в текущую книгу',
+      'Матрица иллюстраций: коллекция в карточке сцены базовая, постановка в текст сцены премиум',
+      'Серверные гейты облачного резерва (cloudPremiumOk), чистка маркеров погибших сцен, двухступенчатые флаги лицензионного контура',
+    ],
+    en: [
+      'Premium system premiere: a 14-day trial with a promo price of 1490₽, a lifetime license for 1890₽, and a personal cabinet with device and activation-code management',
+      'Two-step build flags: LICENSE_NET (premium visibility) and PAYMENTS_ENABLED (payment button), switched without code changes',
+      'Admin toggle "View: Premium / Regular" to control what users see after updates',
+      'Offline heartbeat policy: once every 7 days and whenever the network returns; lost connectivity never disables a paid premium',
+      'Character board: mouse-wheel zoom (0.35–2.5×), drag panning, +/−/fit buttons, a scalable dot grid and a themed surface (paper in light theme, dark in dark theme), pinned service UI outside the transform',
+      'FB2 export and import: native format footnotes (body name="notes"), illustrations and cover as binary blocks, acts as book parts, scenes as subtitles in place; import of chapters, acts and footnotes from .fb2 into the current book',
+      'Illustration matrix: the scene-card collection is a base feature, placing it into the scene text is premium',
+      'Server side gates for cloud backup (cloudPremiumOk), marker sweeps for dead scenes, two-step license-contour flags',
+    ],
+  },
+  {
     version: '1.6.11',
     date: '03.11.2026',
     ru: [

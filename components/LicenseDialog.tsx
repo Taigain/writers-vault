@@ -4,17 +4,128 @@ import { useState } from 'react'
 import { Sparkles, KeyRound, X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { useLicense } from './LicenseProvider'
-import { activateTrial, activateKey, dropKey } from '@/lib/licenseActions'
+import {
+  LicenseNetError,
+  activate,
+  cabinetToken,
+  getDeviceId,
+  isConfigured,
+  licenseApiBase,
+  paymentUrl,
+  readCache,
+  releaseDevice,
+  setToken,
+  trial,
+  writeCache,
+} from '@/lib/licenseClient'
+import { PAYMENTS_ENABLED } from '@/lib/premium'
 import { APP_URL, DONATE_LINKS } from '@/lib/appinfo'
 
 export default function LicenseDialog({ onClose }: { onClose: () => void }) {
-  const { t, lang } = useLang()
-  const { state, refresh } = useLicense()
-  const [keyText, setKeyText] = useState('')
+  const { t } = useLang()
+  const { state, devices, refresh, setAdminView, setDevices } = useLicense()
+  const [code, setCode] = useState('')
   const [err, setErr] = useState<string | null>(null)
-  const daysLeft = state.expiresAt
-    ? Math.max(0, Math.ceil((new Date(state.expiresAt).getTime() - Date.now()) / 86400000))
+  const [busy, setBusy] = useState(false)
+  const [promo, setPromo] = useState<string | null>(null)
+  const left = state.trialEndsAt
+    ? Math.max(0, Math.ceil((new Date(state.trialEndsAt).getTime() - Date.now()) / 86400000))
     : 0
+  const current = getDeviceId()
+
+  const statusLine =
+    state.kind === 'pro'
+      ? t('licStatusPro')
+      : state.kind === 'trial'
+        ? t('licTrialLeft', { n: String(left) })
+        : t('licStatusFree')
+
+  const doTrial = async () => {
+    setBusy(true)
+    setErr(null)
+    try {
+      const r = await trial()
+      if (!r.ok) {
+        setErr(t('licTrialUsed'))
+        return
+      }
+      setToken(r.licenseToken)
+      setPromo(r.promoCode)
+      writeCache({
+        state: r.status,
+        trialEndsAt: r.trialEndsAt,
+        isAdmin: state.isAdmin,
+        devices,
+        lastOkAt: new Date().toISOString(),
+      })
+      await refresh()
+    } catch (e) {
+      if (e instanceof LicenseNetError) setErr(t('licPayUnavailable'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const doBuy = async () => {
+    setBusy(true)
+    setErr(null)
+    const check = await paymentUrl(promo ?? undefined)
+    setBusy(false)
+    if (!check.ok) {
+      setErr(t('licPayUnavailable'))
+      return
+    }
+    window.open(check.url, '_blank', 'noopener,noreferrer')
+  }
+
+  const doActivate = async () => {
+    if (!code.trim()) return
+    setBusy(true)
+    setErr(null)
+    try {
+      const r = await activate(code)
+      if (!r.ok) {
+        setErr(t('licKeyBad'))
+        return
+      }
+      setToken(r.licenseToken)
+      setCode('')
+      await refresh()
+    } catch (e) {
+      if (e instanceof LicenseNetError) setErr(t('licPayUnavailable'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const doRelease = async (deviceId: string) => {
+    setBusy(true)
+    setErr(null)
+    try {
+      const list = await releaseDevice(deviceId)
+      setDevices(list)
+      const c = readCache()
+      if (c) writeCache({ ...c, devices: list })
+    } catch (e) {
+      if (e instanceof LicenseNetError) setErr(t('licPayUnavailable'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openCabinet = async () => {
+    try {
+      const r = await cabinetToken()
+      if (!r.ok || !r.ot) {
+        console.warn('[license] cabinet-token failed')
+        return
+      }
+      const url = `${licenseApiBase()}/cabinet/entry?ot=${encodeURIComponent(r.ot)}`
+      window.open(url, '_blank', 'noopener,noreferrer')
+    } catch {
+      console.warn('[license] cabinet-token request error')
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 flex items-center justify-center p-6"
@@ -30,87 +141,101 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
             <X size={14} />
           </button>
         </div>
-        <div className="text-sm" style={{ color: 'var(--soft)' }}>
-          {state.source === 'key'
-            ? state.expiresAt
-              ? t('licStatusProExp', {
-                  date: new Date(state.expiresAt).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US'),
-                })
-              : t('licStatusPro')
-            : state.source === 'trial'
-              ? t('licStatusTrial', { d: daysLeft })
-              : t('licStatusFree')}
-        </div>
-        {!state.isPro && state.trialAvailable && (
+        <div className="text-sm" style={{ color: 'var(--soft)' }}>{statusLine}</div>
+        {!isConfigured() ? (
+          <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('licNetStub')}</div>
+        ) : (
           <>
-            <button
-              type="button"
-              className="btn btn-primary w-full"
-              onClick={async () => {
-                const res = await activateTrial()
-                if (!res.ok) setErr(t('licTrialUsed'))
-                else {
-                  setErr(null)
-                  await refresh()
-                }
-              }}
-            >
-              <Sparkles size={14} /> {t('licTrialBtn')}
-            </button>
-            <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('licTrialOffer')}</div>
-          </>
-        )}
-        {!state.isPro && !state.trialAvailable && (
-          <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('licTrialUsed')}</div>
-        )}
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            <input
-              className="input flex-1"
-              placeholder={t('licKeyPh')}
-              value={keyText}
-              onChange={(e) => setKeyText(e.target.value)}
-            />
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={async () => {
-                const res = await activateKey(keyText)
-                if (!res.ok) setErr(t('licKeyBad'))
-                else {
-                  setErr(null)
-                  setKeyText('')
-                  await refresh()
-                }
-              }}
-            >
-              <KeyRound size={13} /> {t('licKeyApply')}
-            </button>
+        {state.kind === 'trial' && left > 0 && PAYMENTS_ENABLED && (
+          <div className="text-xs" style={{ color: 'var(--gold)' }}>
+            {t('licPromoLine', { n: String(left) })}
           </div>
-          {err && <div className="text-xs" style={{ color: '#8c3a2b' }}>{err}</div>}
-        </div>
+        )}
+        {state.kind === 'free' && (
+          <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={doTrial}>
+            <Sparkles size={14} /> {t('licTrialStart')}
+          </button>
+        )}
         <div className="flex flex-wrap gap-2">
-          <a className="btn btn-primary btn-sm" href={APP_URL} target="_blank" rel="noopener noreferrer">
-            {t('licBuy')}
+          {PAYMENTS_ENABLED ? (
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={doBuy}>
+              {t('licBuy')}
+            </button>
+          ) : (
+            <button disabled className="btn btn-ghost btn-sm" title={t('licPaySoon')}>
+              {t('licBuy')}
+            </button>
+          )}
+          <a className="btn btn-ghost btn-sm" href={APP_URL} target="_blank" rel="noopener noreferrer">
+            {t('licLearn')}
           </a>
+          {state.kind === 'pro' && (
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={openCabinet}>
+              {t('licCabinet')}
+            </button>
+          )}
           {DONATE_LINKS.map((l) => (
             <a key={l.url} className="btn btn-ghost btn-sm" href={l.url} target="_blank" rel="noopener noreferrer">
               {l.label}
             </a>
           ))}
-          {state.source === 'key' && (
+        </div>
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <input
+              className="input flex-1"
+              placeholder={t('licCodePh')}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={doActivate}>
+              <KeyRound size={13} /> {t('licActivate')}
+            </button>
+          </div>
+          {err && <div className="text-xs" style={{ color: '#8c3a2b' }}>{err}</div>}
+        </div>
+        {devices.length > 0 && (
+          <div className="space-y-1">
+            <div className="field-label">{t('licDevices')}</div>
+            {devices.map((d) => (
+              <div key={d.deviceId} className="flex items-center gap-2 text-xs">
+                <code className="truncate flex-1" style={{ color: 'var(--soft)' }}>{d.name || d.deviceId}</code>
+                {d.deviceId === current && <span className="chip">{t('licDeviceCurrent')}</span>}
+                {d.deviceId !== current && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busy}
+                    onClick={() => doRelease(d.deviceId)}
+                  >
+                    {t('licDeviceRelease')}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {state.isAdmin && (
+          <div className="flex items-center gap-2 text-xs">
+            <span style={{ color: 'var(--soft)' }}>{t('licAdminView')}</span>
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={async () => {
-                await dropKey()
-                await refresh()
-              }}
+              className={`chip-btn ${state.adminView === 'premium' ? 'chip-btn-active' : ''}`}
+              onClick={() => setAdminView('premium')}
             >
-              {t('licDropKey')}
+              {t('licAdminPremium')}
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              className={`chip-btn ${state.adminView === 'free' ? 'chip-btn-active' : ''}`}
+              onClick={() => setAdminView('free')}
+            >
+              {t('licAdminFree')}
+            </button>
+          </div>
+        )}
+          </>
+        )}
       </div>
     </div>
   )

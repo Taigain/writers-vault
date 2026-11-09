@@ -25,6 +25,7 @@ function SceneCard({
   bookId,
   dict,
   images,
+  imgsUnlocked,
 }: {
   scene: SceneRow
   characters: { id: string; name: string }[]
@@ -33,6 +34,7 @@ function SceneCard({
   bookId: string
   dict?: DictMap
   images?: Record<string, SceneImageRow>
+  imgsUnlocked: boolean
 }) {
   const { t } = useLang()
   const router = useRouter()
@@ -147,7 +149,7 @@ function SceneCard({
             <div className="text-xs font-semibold mb-2" style={{ color: 'var(--soft)' }}>
               {t('chPreviewTitle')}
             </div>
-            <RichPreview text={applyDict(text, dict ?? {})} images={images} />
+            <RichPreview text={applyDict(text, dict ?? {})} images={imgsUnlocked ? images : undefined} />
           </div>
           <div className="flex justify-end pt-3">
             <button type="submit" className="btn btn-primary btn-sm">
@@ -217,6 +219,7 @@ export default function SceneSection({
                   bookId={bookId}
                   dict={dict}
                   images={imgMap}
+                  imgsUnlocked={imgsUnlocked}
                 />
               ))}
             </div>

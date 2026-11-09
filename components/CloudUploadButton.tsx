@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CloudUpload } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { cloudBackupBook, setBookCloudBackup } from '@/lib/actions'
+import { usePremium } from './LicenseProvider'
 
 export default function CloudUploadButton({
   bookId,
@@ -13,8 +14,10 @@ export default function CloudUploadButton({
   cloudBackup: boolean
 }) {
   const { t } = useLang()
+  const { unlocked } = usePremium('cloudSync')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  if (!unlocked) return null
   return (
     <span className="flex flex-wrap items-center gap-2">
       <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--soft)' }}>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Edit3, Copy, Trash2, Pin, GripHorizontal, Link2 } from 'lucide-react'
+import { Plus, Edit3, Copy, Trash2, Pin, GripHorizontal, Link2, ZoomIn, ZoomOut, Expand } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { roleLabel } from '@/lib/roles'
 import { deleteCharacter, duplicateCharacter, moveCharacterOnBoard, setBookBoardHeight } from '@/lib/actions'
@@ -57,7 +57,30 @@ export default function CharacterBoard({
   const justDragged = useRef(false)
   const [connect, setConnect] = useState(false)
   const [selA, setSelA] = useState<string | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [panning, setPanning] = useState(false)
+  const panRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null)
 
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1
+      const z2 = Math.min(2.5, Math.max(0.35, zoom * factor))
+      const rect = el.getBoundingClientRect()
+      const cx = e.clientX - rect.left
+      const cy = e.clientY - rect.top
+      setPan({
+        x: cx - (cx - pan.x) * (z2 / zoom),
+        y: cy - (cy - pan.y) * (z2 / zoom),
+      })
+      setZoom(z2)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [zoom, pan.x, pan.y])
   useEffect(() => {
     const el = wrapRef.current
     if (!el) return
@@ -79,7 +102,7 @@ export default function CharacterBoard({
 
   const clamp = (p: { x: number; y: number }) => ({
     x: Math.max(8, Math.min(width - CARD_W - 8, p.x)),
-    y: Math.max(8, Math.min(boardH - CARD_H - 8, p.y)),
+    y: Math.max(8, Math.min(Math.max(8, areaH - CARD_H - 8), p.y)),
   })
   const gridPos = (i: number) => ({
     x: SIDE_PAD + (i % cols) * cw + cw / 2 - CARD_W / 2 + jitter('x' + i) * 30,
@@ -107,6 +130,55 @@ export default function CharacterBoard({
   const lines = relations.filter((r) => posMap.has(r.characterId) && posMap.has(r.relatedId))
   const legend = relationLegend(lang)
 
+  const zoomAtCenter = (factor: number) => {
+    const el = wrapRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const cx = rect.width / 2
+    const cy = rect.height / 2
+    const z2 = Math.min(2.5, Math.max(0.35, zoom * factor))
+    const k = z2 / zoom
+    setPan({ x: cx - (cx - pan.x) * k, y: cy - (cy - pan.y) * k })
+    setZoom(z2)
+  }
+  const fitBoard = () => {
+    const el = wrapRef.current
+    if (!el || placed.length === 0) return
+    const xs = placed.map((p) => p.x)
+    const ys = placed.map((p) => p.y)
+    const bx = Math.min(...xs)
+    const by = Math.min(...ys)
+    const bw = Math.max(...xs) + CARD_W - bx
+    const bh = Math.max(...ys) + CARD_H - by
+    const cw = el.clientWidth
+    const ch = el.clientHeight
+    const pad = 40
+    const z = Math.min(1.5, Math.max(0.35, Math.min((cw - pad * 2) / bw, (ch - pad * 2) / bh)))
+    setZoom(z)
+    setPan({ x: (cw - bw * z) / 2 - bx * z, y: (ch - bh * z) / 2 - by * z })
+  }
+  const startPan = (e: React.MouseEvent<HTMLDivElement>) => {
+    const tgt = e.target as HTMLElement
+    if (tgt.closest('[data-board-ui]')) return
+    if (tgt.closest('.cr-board-card') || tgt.closest('button') || tgt.closest('.cr-board-resize')) return
+    e.preventDefault()
+    panRef.current = { sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y }
+    setPanning(true)
+    const move = (ev: MouseEvent) => {
+      const p = panRef.current
+      if (!p) return
+      setPan({ x: p.ox + (ev.clientX - p.sx), y: p.oy + (ev.clientY - p.sy) })
+    }
+    const up = () => {
+      panRef.current = null
+      setPanning(false)
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+    }
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+  }
+
   return (
     <div className="cr-board-wrap" ref={wrapRef}>
       <div className="cr-connect-bar">
@@ -126,30 +198,39 @@ export default function CharacterBoard({
           </span>
         )}
       </div>
-      <div className="cr-board" style={{ height: boardH }}>
-        <svg className="cr-strings" width={width} height={boardH}>
-          {lines.map((r) => {
-            const a = posMap.get(r.characterId)!
-            const b = posMap.get(r.relatedId)!
-            const mx = (a.px + b.px) / 2
-            const my = (a.py + b.py) / 2 + 34
-            return (
-              <path
-                key={r.id}
-                d={`M ${a.px} ${a.py} Q ${mx} ${my} ${b.px} ${b.py}`}
-                stroke={relationColor(r.note)}
-                strokeWidth={1.6}
-                fill="none"
-                opacity={0.9}
-              />
-            )
-          })}
-        </svg>
-        <button type="button" className="cr-board-new" onClick={onNew}>
-          <Pin size={13} />
-          <Plus size={16} />
-          <span>{t('crNew')}</span>
-        </button>
+      <div
+        className={`cr-board ${panning ? 'cr-board-panning' : ''}`}
+        style={{
+          height: boardH,
+          backgroundImage: 'radial-gradient(circle, var(--board-dot) 1.4px, transparent 1.5px)',
+          backgroundSize: `${26 * zoom}px ${26 * zoom}px`,
+          backgroundPosition: `${pan.x}px ${pan.y}px`,
+          backgroundRepeat: 'repeat',
+        }}
+        onMouseDown={startPan}
+      >
+        <div
+          className="cr-board-layer"
+          style={{ width, height: boardH, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: '0 0' }}
+        >
+          <svg className="cr-strings" width={width} height={boardH}>
+            {lines.map((r) => {
+              const a = posMap.get(r.characterId)!
+              const b = posMap.get(r.relatedId)!
+              const mx = (a.px + b.px) / 2
+              const my = (a.py + b.py) / 2 + 34
+              return (
+                <path
+                  key={r.id}
+                  d={`M ${a.px} ${a.py} Q ${mx} ${my} ${b.px} ${b.py}`}
+                  stroke={relationColor(r.note)}
+                  strokeWidth={1.6}
+                  fill="none"
+                  opacity={0.9}
+                />
+              )
+            })}
+          </svg>
         {placed.map((p) => (
           <div
             key={p.c.id}
@@ -157,6 +238,7 @@ export default function CharacterBoard({
             style={{ left: p.x, top: p.y, width: CARD_W, transform: `rotate(${p.rot}deg)` }}
             onPointerDown={(e) => {
               if (connect) return
+              e.stopPropagation()
               justDragged.current = false
               if ((e.target as HTMLElement).closest('button')) return
               const cur = effPos(p.c, p.i)
@@ -175,8 +257,8 @@ export default function CharacterBoard({
             onPointerMove={(e) => {
               const d = dragRef.current
               if (!d || d.id !== p.c.id) return
-              const dx = e.clientX - d.sx
-              const dy = e.clientY - d.sy
+              const dx = (e.clientX - d.sx) / zoom
+              const dy = (e.clientY - d.sy) / zoom
               if (!d.moved && Math.hypot(dx, dy) < 4) return
               d.moved = true
               const np = clamp({ x: d.ox + dx, y: d.oy + dy })
@@ -260,6 +342,25 @@ export default function CharacterBoard({
             </div>
           </div>
         ))}
+        </div>
+        <div className="cr-board-new-wrap" data-board-ui="1">
+          <button type="button" className="cr-board-new" onClick={onNew}>
+            <Pin size={13} />
+            <Plus size={16} />
+            <span>{t('crNew')}</span>
+          </button>
+        </div>
+        <div className="cr-board-zoom" data-board-ui="1">
+          <button type="button" className="mini-btn" title={t('bdZoomIn')} onClick={() => zoomAtCenter(1.2)}>
+            <ZoomIn size={14} />
+          </button>
+          <button type="button" className="mini-btn" title={t('bdZoomOut')} onClick={() => zoomAtCenter(1 / 1.2)}>
+            <ZoomOut size={14} />
+          </button>
+          <button type="button" className="mini-btn" title={t('bdZoomFit')} onClick={fitBoard}>
+            <Expand size={14} />
+          </button>
+        </div>
         <div
           className="cr-board-resize"
           title={t('crBoardStretch')}
@@ -269,6 +370,7 @@ export default function CharacterBoard({
           }}
           onPointerDown={(e) => {
             e.preventDefault()
+            e.stopPropagation()
             const startY = e.clientY
             const startH = boardH
             const move = (ev: PointerEvent) => {
