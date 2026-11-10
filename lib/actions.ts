@@ -118,8 +118,22 @@ export async function saveChapter(
   chapterId: string,
   title: string,
   content: string,
-  noSnap?: boolean,
-): Promise<{ unknownEvents: string[] }> {
+  opts?: { noSnap?: boolean; noStats?: boolean },
+): Promise<{
+  unknownEvents: string[]
+  stats?: {
+    dayWords: number
+    dayChars: number
+    dayChapters: number
+    weekDone: number
+    monthDone: number
+    justCompleted: ('day' | 'week' | 'month')[]
+  }
+}> {
+  const prev = await prisma.chapter.findUnique({
+    where: { id: chapterId },
+    select: { title: true, content: true },
+  })
   await prisma.chapter.update({ where: { id: chapterId }, data: { title, content } })
   const chapter = await prisma.chapter.findUnique({
     where: { id: chapterId },
@@ -255,11 +269,12 @@ export async function saveChapter(
     await prisma.sceneCharacter.deleteMany({ where: { sceneId: { in: dead } } })
     await prisma.scene.deleteMany({ where: { id: { in: dead } } })
   }
-  if (!noSnap) await takeSnapshot(bookId, title)
+  if (!opts?.noSnap) await takeSnapshot(bookId, title)
   const fnIds = [...content.matchAll(/\[fn:([^\]]+)\]/g)].map((m) => m[1])
   await prisma.footnote.deleteMany({ where: { chapterId, id: { notIn: fnIds } } })
   revalidatePath(`/book/${bookId}`)
-  return { unknownEvents: unknown }
+  const stats = opts?.noStats ? undefined : await accumulateWritingStats(bookId, prev, content)
+  return { unknownEvents: unknown, ...(stats ? { stats } : {}) }
 }
 
 export async function createEventFromMark(
@@ -797,6 +812,121 @@ export async function getCharacterRelations(bookId: string): Promise<CharRelatio
   return rows
 }
 
+// --- FAMILY TREE (kin links) ---
+export type KinRelation = {
+  id: string
+  charAId: string
+  charBId: string
+  kinType: 'ancestor' | 'sibling' | 'spouse'
+  kinDegree: number | null
+  note: string
+}
+
+export type KinChar = { id: string; name: string; portraitBase64: string | null }
+
+const KIN_TYPES = ['ancestor', 'sibling', 'spouse'] as const
+
+export async function getKinTree(
+  bookId: string,
+): Promise<{ relations: KinRelation[]; characters: KinChar[] }> {
+  await schemaReady
+  const [rows, chars] = await Promise.all([
+    prisma.characterRelation.findMany({
+      where: { character: { bookId }, kinType: { not: null } },
+      select: { id: true, characterId: true, relatedId: true, kinType: true, kinDegree: true, note: true },
+    }),
+    prisma.character.findMany({
+      where: { bookId },
+      select: { id: true, name: true, portraitBase64: true },
+      orderBy: { name: 'asc' },
+    }),
+  ])
+  return {
+    relations: rows
+      .filter((r) => KIN_TYPES.includes(r.kinType as (typeof KIN_TYPES)[number]))
+      .map((r) => ({
+        id: r.id,
+        charAId: r.characterId,
+        charBId: r.relatedId,
+        kinType: r.kinType as KinRelation['kinType'],
+        kinDegree: r.kinDegree,
+        note: r.note,
+      })),
+    characters: chars.map((c) => ({ id: c.id, name: c.name, portraitBase64: c.portraitBase64 })),
+  }
+}
+
+export async function setKinLink(
+  bookId: string,
+  charAId: string,
+  charBId: string,
+  kinType: string,
+  kinDegree?: number | null,
+  comment?: string,
+): Promise<{ ok: true } | { ok: false; error: 'cycle' | 'duplicate' | 'bad_degree' | 'no_premium' }> {
+  await schemaReady
+  if (!(await familyPremiumOk())) return { ok: false, error: 'no_premium' }
+  if (!charAId || !charBId || charAId === charBId) return { ok: false, error: 'duplicate' }
+  if (!KIN_TYPES.includes(kinType as (typeof KIN_TYPES)[number])) return { ok: false, error: 'bad_degree' }
+  const degree = kinType === 'ancestor' ? Number(kinDegree ?? 1) : null
+  if (kinType === 'ancestor' && (!Number.isInteger(degree) || (degree as number) < 1 || (degree as number) > 5)) {
+    return { ok: false, error: 'bad_degree' }
+  }
+
+  const dup = await prisma.characterRelation.findFirst({
+    where: {
+      OR: [
+        { characterId: charAId, relatedId: charBId },
+        { characterId: charBId, relatedId: charAId },
+      ],
+    },
+    select: { id: true },
+  })
+  if (dup) return { ok: false, error: 'duplicate' }
+
+  const chars = await prisma.character.findMany({
+    where: { id: { in: [charAId, charBId] }, bookId },
+    select: { id: true },
+  })
+  if (chars.length !== 2) return { ok: false, error: 'duplicate' }
+
+  await prisma.characterRelation.create({
+    data: {
+      characterId: charAId,
+      relatedId: charBId,
+      note: (comment ?? '').trim(),
+      kind: 'family',
+      kinType,
+      kinDegree: degree,
+    },
+  })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true }
+}
+
+export async function clearKinLink(
+  bookId: string,
+  charAId: string,
+  charBId: string,
+): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'not_found' }> {
+  await schemaReady
+  if (!(await familyPremiumOk())) return { ok: false, error: 'no_premium' }
+  const rel = await prisma.characterRelation.findFirst({
+    where: {
+      OR: [
+        { characterId: charAId, relatedId: charBId },
+        { characterId: charBId, relatedId: charAId },
+      ],
+      kinType: { not: null },
+    },
+    select: { id: true },
+  })
+  if (!rel) return { ok: false, error: 'not_found' }
+  await prisma.characterRelation.delete({ where: { id: rel.id } })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true }
+}
+
 export async function moveCharacterOnBoard(id: string, x: number, y: number) {
   await schemaReady
   await prisma.character.update({ where: { id }, data: { boardX: Math.round(x), boardY: Math.round(y) } })
@@ -897,6 +1027,12 @@ async function seriesPremiumOk(bookId: string): Promise<boolean> {
   return false
 }
 async function cloudPremiumOk(): Promise<boolean> {
+  if (process.env.NODE_ENV === 'development') return true
+  const ls = await getLicenseState()
+  if (ls.isPro) return true
+  return false
+}
+async function familyPremiumOk(): Promise<boolean> {
   if (process.env.NODE_ENV === 'development') return true
   const ls = await getLicenseState()
   if (ls.isPro) return true
@@ -1256,6 +1392,176 @@ export async function getBookBlocks(bookId: string) {
 // --- SNAPSHOTS ---
 const SNAPSHOT_KEEP = 10
 const SNAPSHOT_MIN_MS = 10 * 60 * 1000
+// --- WRITING STATS & GOALS ---
+type StatsAnswer = {
+  dayWords: number
+  dayChars: number
+  dayChapters: number
+  weekDone: number
+  monthDone: number
+  justCompleted: ('day' | 'week' | 'month')[]
+}
+
+type MetricSum = { words: number; chars: number; chapters: number }
+
+const dayKey = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+const mondayOf = (d: Date): Date => {
+  const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  copy.setDate(copy.getDate() - ((copy.getDay() + 6) % 7))
+  return copy
+}
+
+const sumRange = async (bookId: string, from: string, to: string): Promise<MetricSum> => {
+  const rows = await prisma.writingStat.findMany({
+    where: { bookId, day: { gte: from, lte: to } },
+    select: { words: true, chars: true, chapters: true },
+  })
+  return {
+    words: rows.reduce((a, r) => a + r.words, 0),
+    chars: rows.reduce((a, r) => a + r.chars, 0),
+    chapters: rows.reduce((a, r) => a + r.chapters, 0),
+  }
+}
+
+const metricValue = (metric: string, s: MetricSum): number =>
+  metric === 'chars' ? s.chars : metric === 'chapters' ? s.chapters : s.words
+
+const wordsOf = (s: string): number => (s.trim() ? s.trim().split(/\s+/).length : 0)
+
+async function accumulateWritingStats(
+  bookId: string,
+  prev: { title: string; content: string } | null,
+  nextContent: string,
+): Promise<StatsAnswer> {
+  const oldContent = prev?.content ?? ''
+  const dWords = Math.max(0, wordsOf(nextContent) - wordsOf(oldContent))
+  const dChars = Math.max(0, nextContent.length - oldContent.length)
+  const oldQual = oldContent.length >= 15000
+  const newQual = nextContent.length >= 15000
+  const dChapters = newQual && !oldQual ? 1 : 0
+
+  const now = new Date()
+  const today = dayKey(now)
+  const monday = dayKey(mondayOf(now))
+  const monthStart = dayKey(new Date(now.getFullYear(), now.getMonth(), 1))
+  const book = await prisma.book.findUnique({
+    where: { id: bookId },
+    select: { goalMetric: true, goalDaily: true, goalWeekly: true, goalMonthly: true },
+  })
+  const metric = book?.goalMetric ?? 'words'
+  const before = {
+    day: metricValue(metric, await sumRange(bookId, today, today)),
+    week: metricValue(metric, await sumRange(bookId, monday, today)),
+    month: metricValue(metric, await sumRange(bookId, monthStart, today)),
+  }
+
+  if (dWords > 0 || dChars > 0 || dChapters > 0) {
+    await prisma.writingStat.upsert({
+      where: { bookId_day: { bookId, day: today } },
+      update: {
+        words: { increment: dWords },
+        chars: { increment: dChars },
+        chapters: { increment: dChapters },
+        updatedAt: now,
+      },
+      create: { bookId, day: today, words: dWords, chars: dChars, chapters: dChapters },
+    })
+  }
+
+  const todayRow = await prisma.writingStat.findUnique({ where: { bookId_day: { bookId, day: today } } })
+  const after = {
+    day: metricValue(metric, await sumRange(bookId, today, today)),
+    week: metricValue(metric, await sumRange(bookId, monday, today)),
+    month: metricValue(metric, await sumRange(bookId, monthStart, today)),
+  }
+  const justCompleted: ('day' | 'week' | 'month')[] = []
+  const hit = (goal: number | undefined, was: number, now2: number) =>
+    Boolean(goal && goal > 0 && was < goal && now2 >= goal)
+  if (hit(book?.goalDaily, before.day, after.day)) justCompleted.push('day')
+  if (hit(book?.goalWeekly, before.week, after.week)) justCompleted.push('week')
+  if (hit(book?.goalMonthly, before.month, after.month)) justCompleted.push('month')
+
+  return {
+    dayWords: todayRow?.words ?? 0,
+    dayChars: todayRow?.chars ?? 0,
+    dayChapters: todayRow?.chapters ?? 0,
+    weekDone: after.week,
+    monthDone: after.month,
+    justCompleted,
+  }
+}
+
+async function goalsPremiumOk(): Promise<boolean> {
+  if (process.env.NODE_ENV === 'development') return true
+  const ls = await getLicenseState()
+  if (ls.isPro) return true
+  return false
+}
+
+export async function setBookGoals(
+  bookId: string,
+  metric: string,
+  daily: number,
+  weekly: number,
+  monthly: number,
+): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'bad_input' }> {
+  await schemaReady
+  if (!(await goalsPremiumOk())) return { ok: false, error: 'no_premium' }
+  const METRICS = ['words', 'chars', 'chapters']
+  if (!METRICS.includes(metric)) return { ok: false, error: 'bad_input' }
+  const clean = (v: number) => Math.max(0, Math.min(1000000, Math.round(Number(v) || 0)))
+  await prisma.book.update({
+    where: { id: bookId },
+    data: {
+      goalMetric: metric,
+      goalDaily: clean(daily),
+      goalWeekly: clean(weekly),
+      goalMonthly: clean(monthly),
+    },
+  })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true }
+}
+
+export async function getWritingStats(bookId: string): Promise<{
+  stats: { day: string; words: number; chars: number; chapters: number }[]
+  goals: { metric: string; daily: number; weekly: number; monthly: number }
+  progress: { day: number; week: number; month: number }
+}> {
+  await schemaReady
+  const now = new Date()
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 181)
+  const [rows, book] = await Promise.all([
+    prisma.writingStat.findMany({
+      where: { bookId, day: { gte: dayKey(from) } },
+      select: { day: true, words: true, chars: true, chapters: true },
+      orderBy: { day: 'asc' },
+    }),
+    prisma.book.findUnique({
+      where: { id: bookId },
+      select: { goalMetric: true, goalDaily: true, goalWeekly: true, goalMonthly: true },
+    }),
+  ])
+  const metric = book?.goalMetric ?? 'words'
+  const today = dayKey(now)
+  const monday = dayKey(mondayOf(now))
+  const monthStart = dayKey(new Date(now.getFullYear(), now.getMonth(), 1))
+  const pick = (fromKey: string, toKey: string) =>
+    rows.filter((r) => r.day >= fromKey && r.day <= toKey).reduce((a, r) => a + metricValue(metric, r), 0)
+  return {
+    stats: rows,
+    goals: {
+      metric,
+      daily: book?.goalDaily ?? 0,
+      weekly: book?.goalWeekly ?? 0,
+      monthly: book?.goalMonthly ?? 0,
+    },
+    progress: { day: pick(today, today), week: pick(monday, today), month: pick(monthStart, today) },
+  }
+}
+
 async function takeSnapshot(bookId: string, label: string, force = false) {
   if (!force) {
     const last = await prisma.bookSnapshot.findFirst({
@@ -1348,7 +1654,7 @@ export async function restoreSnapshot(snapshotId: string) {
     prisma.book.update({ where: { id: bookId }, data: { structure: data.structure } }),
   ])
   for (const c of data.chapters) {
-    await saveChapter(c.id, c.title, c.content, true)
+    await saveChapter(c.id, c.title, c.content, { noSnap: true, noStats: true })
   }
   const survivors = await prisma.scene.findMany({ where: { chapter: { bookId } }, select: { id: true } })
   const liveSceneIds = new Set(survivors.map((s) => s.id))

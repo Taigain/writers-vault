@@ -1,4 +1,11 @@
-export type PremiumKey = 'cloudSync' | 'worldCalendar' | 'dictGroups' | 'seriesRelations' | 'inlineImages'
+export type PremiumKey =
+  | 'cloudSync'
+  | 'worldCalendar'
+  | 'dictGroups'
+  | 'seriesRelations'
+  | 'inlineImages'
+  | 'familyTree'
+  | 'goals'
 
 export const PREMIUM_LAUNCH = true
 
@@ -11,6 +18,8 @@ export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' |
   dictGroups: { visible: 'public' },
   seriesRelations: { visible: 'public' },
   inlineImages: { visible: 'public' },
+  familyTree: { visible: 'public' },
+  goals: { visible: 'public' },
 }
 
 export const premiumShown = (k: PremiumKey) =>

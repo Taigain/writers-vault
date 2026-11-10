@@ -167,6 +167,14 @@ export default function ChapterEditor({
   }, [bookId])
 
   const { unlocked: imgsUnlocked } = usePremium('inlineImages')
+  const { unlocked: goalsUnlocked } = usePremium('goals')
+  const [goalToasts, setGoalToasts] = useState<{ id: string; kind: string }[]>([])
+  const toastSeen = useRef<Set<'day' | 'week' | 'month'>>(new Set())
+  const pushToast = (kind: 'day' | 'week' | 'month') => {
+    const id = kind + '-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8)
+    setGoalToasts((cur) => [...cur, { id, kind }])
+    window.setTimeout(() => setGoalToasts((cur) => cur.filter((x) => x.id !== id)), 6000)
+  }
   const [imgMap, setImgMap] = useState<Record<string, SceneImageRow>>({})
   const [imgOpen, setImgOpen] = useState(false)
   useEffect(() => {
@@ -267,6 +275,13 @@ export default function ChapterEditor({
       }
       const res = await saveChapter(id, chTitle, c)
       setUnknownEvents(res?.unknownEvents ?? [])
+      if (res?.stats?.justCompleted?.length && goalsUnlocked) {
+        const fresh = res.stats.justCompleted.filter((p) => !toastSeen.current.has(p))
+        for (const p of fresh) {
+          toastSeen.current.add(p)
+          pushToast(p)
+        }
+      }
       baseRef.current = { title: chTitle, content: c }
       lastAutoRef.current = Date.now()
       setIsDirty(false)
@@ -1290,6 +1305,38 @@ export default function ChapterEditor({
         </div>
       )}
         <WarnDialog text={warnText} onClose={() => setWarnText(null)} />
+        {goalToasts.length > 0 && (
+          <div
+            className="fixed left-1/2 bottom-6 flex flex-col"
+            style={{ transform: 'translateX(-50%)', gap: 8, zIndex: 400 }}
+            data-goal-toast="1"
+          >
+            {goalToasts.map((toast) => (
+              <div
+                key={toast.id}
+                className="flex items-center gap-3"
+                style={{
+                  background: 'var(--card)',
+                  border: '1px solid var(--gold)',
+                  borderRadius: 10,
+                  padding: '10px 14px',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+                }}
+              >
+                <span className="text-sm" style={{ color: 'var(--ink)' }}>
+                  {t(toast.kind === 'day' ? 'glToastDay' : toast.kind === 'week' ? 'glToastWeek' : 'glToastMonth')}
+                </span>
+                <button
+                  type="button"
+                  className="mini-btn"
+                  onClick={() => setGoalToasts((cur) => cur.filter((x) => x.id !== toast.id))}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         {imgOpen && (
           <InsertImageDialog
             chapterId={id}

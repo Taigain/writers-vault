@@ -101,6 +101,16 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     },
     {
       group: 'Редактор и текст',
+      q: 'Генеалогическое древо: степени родства и раскладка',
+      a: 'Древо живёт в режиме «Древо» реестра персонажей и доступно в премиуме. Свяжите двух персонажей родством: тип «предок → потомок» спрашивает степень родства — число поколений между ними (1 = родитель, 2 = дед или бабка и так далее); именно степень определяет, на сколько строк ниже встанет потомок. Типы «братья/сёстры» и «супруги» размещают персонажей в одном поколении, супруги — рядом. Поколения считаются автоматически по всем связям книги; изолированная пара супругов или братьев начинает своё дерево с верхнего поколения. Если связи образуют цикл (персонаж оказывается предком собственного предка), древо показывает предупреждение и временно скрывает самое длинное ребро цикла — сама связь остаётся сохранённой и видна в списке. Родственная связь одновременно отображается нитью на доске связей; удаление родства убирает и нить.',
+    },
+    {
+      group: 'Редактор и текст',
+      q: 'Цели письма: прогресс, тепловая карта и правила подсчёта',
+      a: 'Цели живут в карточке «Цели письма» на паспорте книги и доступны в премиуме. Выберите метрику (слова, символы или главы), период (день, неделя, месяц) и значение цели — карточка показывает прогресс плитками и тепловой картой активности за 26 недель: пустые дни держат мягкий тон, написанные дни набирают насыщенность золота. Главное правило подсчёта: учитывается только добавленный текст. Прогресс складывается из положительных приростов между сохранениями главы, поэтому удалённый и написанный заново фрагмент засчитывается один раз, а сами удаления прогресс не уменьшают. В метрике «главы» глава засчитывается в момент пересечения порога 15000 символов — стандарт авторского листа. При выполнении цели приходит уведомление; несколько выполненных за одно сохранение целей показываются стопкой. Импорт глав и восстановление снимков прогресс не накручивают.',
+    },
+    {
+      group: 'Редактор и текст',
       q: 'Цветовые метки ключевых моментов',
       a: 'Выделите фрагмент в главе или в сцене и нажмите одну из шести цветных точек на панели — фрагмент обернётся в [hl=N]…[/hl]. В предпросмотре, режиме чтения и карточках сцены фрагмент подсвечивается соответствующим цветом; разные точки позволяют пометить несколько моментов разными цветами. В экспорте DOCX метки снимаются до обычного текста: цвет — рабочий инструмент внутри приложения, а не оформление рукописи. Точки доступны и в редакторе главы, и в карточке сцены.',
     },
@@ -405,6 +415,16 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       group: 'Editor & text',
       q: 'Privacy and anonymized statistics',
       a: 'All your books, characters, notes and texts live only locally in the app SQLite database. Cloud backup (premium) uploads .wvproj packages into the folders of your own cloud clients — the app never sees the file contents and never stores them on its servers. Anonymized statistics (buckets of word/chapter counts, usage counters for footnotes, illustrations and cloud uploads, the app version and the operating system) are sent to the license server only while the toggle in settings is on. We never collect book titles, texts, character names, file paths or any other data that could identify you or your content. The toggle can be switched off at any moment and statistics stop being sent immediately.',
+    },
+    {
+      group: 'Editor & text',
+      q: 'Family tree: kinship degrees and layout',
+      a: 'The tree lives in the "Tree" mode of the characters registry and belongs to premium. Tie two characters with kinship: the "ancestor → descendant" type asks for the kinship degree — the number of generations between them (1 = parent, 2 = grandparent, and so on); the degree defines how many rows lower the descendant stands. The "siblings" and "spouses" types place characters in the same generation, spouses side by side. Generations are computed automatically from all links of the book; an isolated spouse or sibling pair starts its own tree at the top generation. If the links form a cycle (a character turns out to be an ancestor of their own ancestor), the tree shows a warning and temporarily hides the longest edge of the cycle — the link itself stays saved and listed. A kinship link also appears as a thread on the relations board; removing the kinship removes the thread as well.',
+    },
+    {
+      group: 'Editor & text',
+      q: 'Writing goals: progress, heatmap and counting rules',
+      a: 'The goals live in the "Writing goals" card on the book passport and belong to premium. Pick a metric (words, characters or chapters), a period (day, week, month) and a goal value — the card shows progress with tiles and a 26-week activity heatmap: empty days keep a soft tone, written days gain gold intensity. The core counting rule: only added text counts. Progress accumulates from positive increments between chapter saves, so a fragment deleted and rewritten counts once, and deletions themselves never reduce progress. In the "chapters" metric a chapter counts at the moment it crosses the 15000-character threshold — the author-sheet standard. Completing a goal raises a toast; several goals completed in one save arrive as a stack. Chapter imports and snapshot restores do not inflate progress.',
     },
     {
       group: 'Editor & text',

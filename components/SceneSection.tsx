@@ -16,6 +16,7 @@ import RichPreview from './RichPreview'
 import { applyDict, type DictMap } from '@/lib/dict'
 import { usePremium } from './LicenseProvider'
 import SceneImagesBlock from './SceneImagesBlock'
+import TextToolbar from './TextToolbar'
 
 function SceneCard({
   scene,
@@ -40,6 +41,7 @@ function SceneCard({
   const router = useRouter()
   const taRef = useRef<HTMLTextAreaElement | null>(null)
   const [text, setText] = useState(scene.text)
+  const [caretPos, setCaretPos] = useState(0)
   const [on, setOn] = useState<Record<string, boolean>>(() => {
     const m: Record<string, boolean> = {}
     for (const c of scene.characters) m[c.id] = true
@@ -114,11 +116,34 @@ function SceneCard({
             await updateSceneText(scene.id, String(fd.get('text') ?? ''))
           }}
         >
+          <TextToolbar
+            taRef={taRef}
+            getValue={() => text}
+            setValue={(next, selFrom, selTo) => {
+              setText(next)
+              const ta = taRef.current
+              if (!ta) return
+              requestAnimationFrame(() => {
+                ta.focus()
+                ta.selectionStart = selFrom
+                ta.selectionEnd = selTo
+              })
+            }}
+            chapterId={scene.chapterId}
+            bookId={bookId}
+            caret={caretPos}
+          />
           <textarea
             ref={taRef}
             name="text"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value)
+              setCaretPos(e.target.selectionStart ?? 0)
+            }}
+            onSelect={() => setCaretPos(taRef.current?.selectionStart ?? 0)}
+            onClick={() => setCaretPos(taRef.current?.selectionStart ?? 0)}
+            onKeyUp={() => setCaretPos(taRef.current?.selectionStart ?? 0)}
             rows={Math.min(18, Math.max(6, text.split('\n').length + 1))}
             className="textarea textarea-write"
           />

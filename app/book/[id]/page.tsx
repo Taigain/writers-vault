@@ -26,6 +26,7 @@ import { getLang } from '@/lib/lang-server'
 import { tr } from '@/lib/i18n'
 import { buildDictMap } from '@/lib/dict'
 import BookStats from '@/components/BookStats'
+import GoalsCard from '@/components/GoalsCard'
 import {
   getBook,
   getSeriesList,
@@ -385,6 +386,7 @@ const charactersSection = (
             totalWords={totalWords}
             totalChars={totalChars}
           />
+          <GoalsCard bookId={id} />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <DeleteButton
               onConfirm={async () => {

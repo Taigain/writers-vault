@@ -40,6 +40,10 @@ model Book {
   exportAuthor Boolean @default(false)
   snapshots BookSnapshot[]
   cloudBackup Boolean @default(true)
+  goalMetric  String  @default("words")
+  goalDaily   Int     @default(0)
+  goalWeekly  Int     @default(0)
+  goalMonthly Int     @default(0)
 }
 
 model DictGroup {
@@ -75,6 +79,19 @@ model Note {
   posX        Int?
   posY        Int?
   createdAt   DateTime @default(now())
+}
+
+model WritingStat {
+  id        String   @id @default(cuid())
+  bookId    String
+  day       String
+  words     Int      @default(0)
+  chars     Int      @default(0)
+  chapters  Int      @default(0)
+  updatedAt DateTime @default(now())
+
+  @@unique([bookId, day])
+  @@index([bookId])
 }
 
 model Character {
@@ -131,6 +148,8 @@ model CharacterRelation {
   character   Character @relation("CharacterRelations", fields: [characterId], references: [id], onDelete: Cascade)
   related     Character @relation("RelatedRelations", fields: [relatedId], references: [id], onDelete: Cascade)
   kind String @default("mutual")
+  kinType   String?
+  kinDegree Int?
 }
 
 model EventCharacter {
