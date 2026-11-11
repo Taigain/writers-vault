@@ -1,6 +1,7 @@
-'use client'
+﻿'use client'
 
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Pin, X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { createIdeaNote, deleteIdeaNote, updateIdeaNote } from '@/lib/actions'
@@ -120,54 +121,56 @@ export default function IdeaBoard({ notes: initial }: { notes: IdeaNoteRow[] }) 
           </div>
         ))}
       </div>
-      {modal && (
-        <div
-          className="fixed inset-0 flex items-center justify-center p-6"
-          style={{ background: 'rgba(20, 17, 14, 0.35)', zIndex: 210 }}
-          onClick={() => setModal(null)}
-        >
-          <div className="card p-5 w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()}>
-            <div className="font-bold">{t('ibNew')}</div>
-            <textarea
-              autoFocus
-              className="idea-modal-ta"
-              style={{ background: modalColor, border: 'none', resize: 'none', color: '#201c17' }}
-              rows={3}
-              placeholder={t('ibPh')}
-              value={modalText}
-              onChange={(e) => setModalText(e.target.value)}
-              onInput={(e) => autoGrow(e.currentTarget)}
-            />
-            <div>
-              <div className="field-label">{t('cbColor')}</div>
-              <div className="flex flex-wrap gap-2">
-                {COLORS.map((cHex) => (
-                  <button
-                    key={cHex}
-                    type="button"
-                    className={`note-swatch ${modalColor === cHex ? 'note-swatch-active' : ''}`}
-                    style={{ background: cHex }}
-                    onClick={() => setModalColor(cHex)}
-                  />
-                ))}
+      {modal &&
+        createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-6"
+            style={{ background: 'rgba(20, 17, 14, 0.35)', zIndex: 210 }}
+            onClick={() => setModal(null)}
+          >
+            <div className="card p-5 w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()}>
+              <div className="font-bold">{t('ibNew')}</div>
+              <textarea
+                autoFocus
+                className="idea-modal-ta"
+                style={{ background: modalColor, border: 'none', resize: 'none', color: '#201c17' }}
+                rows={3}
+                placeholder={t('ibPh')}
+                value={modalText}
+                onChange={(e) => setModalText(e.target.value)}
+                onInput={(e) => autoGrow(e.currentTarget)}
+              />
+              <div>
+                <div className="field-label">{t('cbColor')}</div>
+                <div className="flex flex-wrap gap-2">
+                  {COLORS.map((cHex) => (
+                    <button
+                      key={cHex}
+                      type="button"
+                      className={`note-swatch ${modalColor === cHex ? 'note-swatch-active' : ''}`}
+                      style={{ background: cHex }}
+                      onClick={() => setModalColor(cHex)}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setModal(null)}>
+                  {t('ibCancel')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={!modalText.trim()}
+                  onClick={() => void pinNote()}
+                >
+                  <Pin size={13} /> {t('ibPin')}
+                </button>
               </div>
             </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setModal(null)}>
-                {t('ibCancel')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={!modalText.trim()}
-                onClick={() => void pinNote()}
-              >
-                <Pin size={13} /> {t('ibPin')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   )
 }

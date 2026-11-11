@@ -1,6 +1,7 @@
-'use client'
+﻿'use client'
 
 import { useMemo, useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronRight, ArrowLeft, X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { saveLoreEntryFull, deleteLoreEntry } from '@/lib/actions'
@@ -154,7 +155,7 @@ export default function LoreSection({ bookId, entries }: { bookId: string; entri
                 className={`chip-btn ${listTag === tg ? 'chip-btn-active' : ''}`}
                 onClick={() => setListTag(listTag === tg ? null : tg)}
               >
-                {tg} · {c}
+                {tg} В· {c}
               </button>
             ))}
           </div>
@@ -169,7 +170,7 @@ export default function LoreSection({ bookId, entries }: { bookId: string; entri
                 <summary className="acc-head">
                   <ChevronRight size={18} className="acc-chev" />
                   <span className="acc-title flex-1 truncate">
-                    {e.text.length > 80 ? e.text.slice(0, 80) + '…' : e.text}
+                    {e.text.length > 80 ? e.text.slice(0, 80) + 'вЂ¦' : e.text}
                   </span>
                   <span className="flex items-center gap-1.5">
                     {e.tags.slice(0, 3).map((tg) => (
@@ -202,7 +203,7 @@ export default function LoreSection({ bookId, entries }: { bookId: string; entri
               <button
                 key={tg}
                 type="button"
-                title={`${tg} · ${c}`}
+                title={`${tg} В· ${c}`}
                 onClick={() => setCloudTag(tg)}
                 style={{
                   background: 'none',
@@ -242,7 +243,7 @@ export default function LoreSection({ bookId, entries }: { bookId: string; entri
               <ArrowLeft size={13} /> {t('wlBackCloud')}
             </button>
             <span className="text-sm font-bold">
-              {t('wlNotesFor')} {cloudTag} · {cloudEntries.length}
+              {t('wlNotesFor')} {cloudTag} В· {cloudEntries.length}
             </span>
           </div>
           <div className="grid md:grid-cols-2 gap-4">
@@ -257,7 +258,7 @@ export default function LoreSection({ bookId, entries }: { bookId: string; entri
                   <img src={e.imageBase64} alt="" className="w-full h-28 object-cover rounded" />
                 )}
                 <div className="text-sm">
-                  {e.text.length > 140 ? e.text.slice(0, 140) + '…' : e.text}
+                  {e.text.length > 140 ? e.text.slice(0, 140) + 'вЂ¦' : e.text}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {e.tags.map((tg) => (
@@ -270,32 +271,34 @@ export default function LoreSection({ bookId, entries }: { bookId: string; entri
         </>
       )}
 
-      {editEntry && (
-        <div
-          className="fixed inset-0 z-[160] flex items-center justify-center p-6"
-          style={{ background: 'rgba(0,0,0,.45)' }}
-          onClick={() => setEditId(null)}
-        >
+      {editEntry &&
+        createPortal(
           <div
-            className="card w-full max-w-2xl p-5 space-y-3"
-            style={{ maxHeight: '85vh', overflowY: 'auto' }}
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[160] flex items-center justify-center p-6"
+            style={{ background: 'rgba(0,0,0,.45)' }}
+            onClick={() => setEditId(null)}
           >
-            <div className="flex items-center justify-between">
-              <span className="font-bold">{t('wlEditEntry')}</span>
-              <button type="button" className="mini-btn" onClick={() => setEditId(null)}>
-                <X size={15} />
-              </button>
+            <div
+              className="card w-full max-w-2xl p-5 space-y-3"
+              style={{ maxHeight: '85vh', overflowY: 'auto' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold">{t('wlEditEntry')}</span>
+                <button type="button" className="mini-btn" onClick={() => setEditId(null)}>
+                  <X size={15} />
+                </button>
+              </div>
+              <LoreForm
+                bookId={bookId}
+                entry={editEntry}
+                submitLabel={t('wlSave')}
+                onDone={() => setEditId(null)}
+              />
             </div>
-            <LoreForm
-              bookId={bookId}
-              entry={editEntry}
-              submitLabel={t('wlSave')}
-              onDone={() => setEditId(null)}
-            />
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

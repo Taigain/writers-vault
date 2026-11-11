@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X, Link2 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import type { StrKey } from '@/lib/i18n'
@@ -30,7 +31,7 @@ export default function RelateDialog({
   const { t } = useLang()
   const [kind, setKind] = useState<'mutual' | 'oneway'>('mutual')
   const [note, setNote] = useState('')
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 flex items-center justify-center p-6"
       style={{ background: 'rgba(20, 17, 14, 0.5)', zIndex: 340 }}
@@ -93,6 +94,7 @@ export default function RelateDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { History, Save, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useLang } from '@/lib/useLang'
@@ -36,13 +37,14 @@ export default function SnapshotsButton({ bookId }: { bookId: string }) {
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
         <History size={14} /> {t('snTitle')}
       </button>
-      {open && (
-        <div
-          className="fixed inset-0 flex items-center justify-center p-6"
-          style={{ background: 'rgba(20, 17, 14, 0.5)', zIndex: 340 }}
-          onClick={() => setOpen(false)}
-        >
-          <div className="card p-5 w-full max-w-lg space-y-3" onClick={(e) => e.stopPropagation()}>
+      {open &&
+        createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-6"
+            style={{ background: 'rgba(20, 17, 14, 0.5)', zIndex: 340 }}
+            onClick={() => setOpen(false)}
+          >
+            <div className="card p-5 w-full max-w-lg space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold">{t('snTitle')}</span>
               <button
@@ -98,9 +100,10 @@ export default function SnapshotsButton({ bookId }: { bookId: string }) {
                 {t('cmClose')}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   )
 }

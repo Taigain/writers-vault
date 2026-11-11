@@ -13,6 +13,7 @@ import { scanCloudClients, type DetectedClient } from './cloudScan'
 import { packBook } from './projectPack'
 import { mdSlug } from './markdown'
 import { parseFb2 } from './fb2'
+import { getPlotTemplate } from './plottemplates'
 
 const validRole = (role: string): string =>
   ROLES.some((r) => r.key === role) ? role : 'secondary'
@@ -1931,6 +1932,47 @@ export async function deleteStoryline(id: string) {
   revalidatePath(`/book/${line.bookId}`)
 }
 
+export async function applyPlotTemplate(
+  bookId: string,
+  templateId: string,
+  lang: 'ru' | 'en',
+): Promise<{ ok: true; lineId: string } | { ok: false; error: 'no_premium' | 'bad_template' }> {
+  await schemaReady
+  if (!(await plotTemplatesPremiumOk())) return { ok: false, error: 'no_premium' }
+  const tpl = getPlotTemplate(templateId)
+  if (!tpl) return { ok: false, error: 'bad_template' }
+  const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } })
+  if (!book) return { ok: false, error: 'bad_template' }
+  const locale = lang === 'en' ? tpl.en : tpl.ru
+  const count = await prisma.storyline.count({ where: { bookId } })
+  const siblings = await prisma.storyline.findMany({ where: { bookId }, select: { name: true } })
+  const taken = new Set(siblings.map((s) => s.name))
+  let lineName = locale.name
+  let dup = 2
+  while (taken.has(lineName)) {
+    lineName = `${locale.name} (${dup})`
+    dup += 1
+  }
+  const line = await prisma.storyline.create({
+    data: { bookId, name: lineName, order: count + 1 },
+  })
+  let order = 0
+  for (const beatTitle of locale.beats) {
+    order += 1
+    const beat = await prisma.plotBeat.create({ data: { bookId, lineId: line.id, title: beatTitle } })
+    await prisma.beatLine.create({ data: { lineId: line.id, beatId: beat.id, order } })
+  }
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true, lineId: line.id }
+}
+
+async function plotTemplatesPremiumOk(): Promise<boolean> {
+  if (process.env.NODE_ENV === 'development') return true
+  const ls = await getLicenseState()
+  if (ls.isPro) return true
+  return false
+}
+
 export async function moveStoryline(id: string, dir: number) {
   await schemaReady
   const line = await prisma.storyline.findUnique({ where: { id }, select: { bookId: true } })
@@ -1948,6 +1990,24 @@ export async function moveStoryline(id: string, dir: number) {
   ids.splice(target, 0, m)
   await prisma.$transaction(
     ids.map((sid, i) => prisma.storyline.update({ where: { id: sid }, data: { order: i + 1 } })),
+  )
+  revalidatePath(`/book/${line.bookId}`)
+}
+
+export async function reorderBeats(lineId: string, beatIds: string[]) {
+  await schemaReady
+  const line = await prisma.storyline.findUnique({ where: { id: lineId }, select: { bookId: true } })
+  if (!line || !line.bookId) return
+  const rows = await prisma.beatLine.findMany({ where: { lineId }, select: { id: true, beatId: true } })
+  if (rows.length !== beatIds.length) return
+  const known = new Set(rows.map((r) => r.beatId))
+  if (new Set(beatIds).size !== beatIds.length) return
+  if (!beatIds.every((id) => known.has(id))) return
+  const byBeat = new Map(rows.map((r) => [r.beatId, r.id]))
+  await prisma.$transaction(
+    beatIds.map((beatId, i) =>
+      prisma.beatLine.update({ where: { id: byBeat.get(beatId)! }, data: { order: i + 1 } }),
+    ),
   )
   revalidatePath(`/book/${line.bookId}`)
 }

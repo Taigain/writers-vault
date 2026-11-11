@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Users } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { bringSoulIntoBook, type SeriesCharRow } from '@/lib/actions'
@@ -19,7 +20,7 @@ export default function SeriesCastDialog({
   const { t } = useLang()
   const [busy, setBusy] = useState<string | null>(null)
   const available = souls.filter((s) => !s.doubles.some((d) => d.bookId === bookId))
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 flex items-center justify-center p-6"
       style={{ background: 'rgba(20, 17, 14, 0.5)', zIndex: 340 }}
@@ -58,6 +59,7 @@ export default function SeriesCastDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

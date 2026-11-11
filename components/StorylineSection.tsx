@@ -1,7 +1,12 @@
 'use client'
 
-import { ChevronRight, Plus, Save, Trash2, ArrowUp, ArrowDown, GitBranch, Link2, Link2Off } from 'lucide-react'
+import { ChevronRight, Plus, Save, Trash2, ArrowUp, ArrowDown, GitBranch, Link2, Link2Off, LayoutTemplate } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
+import { getStorylines } from '@/lib/actions'
+import { useRouter } from 'next/navigation'
+import { usePremium } from './LicenseProvider'
+import PlotTemplateDialog from './PlotTemplateDialog'
+import TimelineGrid from './TimelineGrid'
 import {
   createStoryline,
   saveStoryline,
@@ -16,10 +21,10 @@ import {
 } from '@/lib/actions'
 import type { StorylineRow } from '@/lib/actions'
 import { useState } from 'react'
-import StoryGraph from './StoryGraph'
 import PlotCanvas from './PlotCanvas'
 
 export type ChapterOpt = { id: string; title: string; order: number }
+const PALETTE = ['#4c3d8f', '#a9812f', '#2f6f4c', '#8f3d5f', '#3d6f8f', '#6f4c8f']
 export type EventOpt = { id: string; label: string; bookYear: number | null; bookDay: number | null }
 
 export default function StorylineSection({
@@ -38,6 +43,10 @@ export default function StorylineSection({
   allBeats: { id: string; title: string }[]
 }) {
   const { t } = useLang()
+  const router = useRouter()
+  const { unlocked: tplUnlocked } = usePremium('plotTemplates')
+  const [tplOpen, setTplOpen] = useState(false)
+  const [tplMsg, setTplMsg] = useState<string | null>(null)
   const linkedIds = new Set(lines.flatMap((l) => l.beats.map((b) => b.id)))
   const orphans = allBeats.filter((b) => !linkedIds.has(b.id))
   const [view, setView] = useState<'list' | 'canvas'>('list')
@@ -91,13 +100,35 @@ export default function StorylineSection({
         <PlotCanvas bookId={bookId} chapters={chapters} characters={characters} />
       ) : (
         <>
-          <StoryGraph lines={lines} />
           <form className="flex flex-wrap gap-2 mb-4" action={async (fd) => { await createStoryline(bookId, fd) }}>
             <input name="name" required className="input" style={{ width: '16rem' }} placeholder={t('slNamePh')} />
             <button className="btn btn-primary btn-sm">
               <Plus size={14} /> {t('slAdd')}
             </button>
+            {tplUnlocked && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setTplOpen(true)}
+                data-plot-templates="1"
+              >
+                <LayoutTemplate size={14} /> {t('ptTemplates')}
+              </button>
+            )}
           </form>
+          {tplMsg && (
+            <div className="text-xs mb-3" style={{ color: 'var(--soft)' }} data-plot-template-msg="1">{tplMsg}</div>
+          )}
+          {tplOpen && (
+            <PlotTemplateDialog
+              bookId={bookId}
+              onClose={() => setTplOpen(false)}
+              onApplied={async (name) => {
+                setTplMsg(t('ptApplied', { name }))
+                void getStorylines(bookId).then(() => router.refresh())
+              }}
+            />
+          )}
       {orphans.length > 0 && (
         <details className="acc mb-4" open>
           <summary className="acc-head">
@@ -193,10 +224,22 @@ export default function StorylineSection({
                         <Trash2 size={13} /> {t('slDelete')}
                       </button>
                     </form>
+                    <TimelineGrid
+                      key={ln.beats.map((b) => b.id).join(',')}
+                      line={ln}
+                      color={PALETTE[li % PALETTE.length]}
+                      onOpenBeat={(beatId) => {
+                        const el = document.querySelector(`[data-beat-row="${beatId}"]`) as HTMLDetailsElement | null
+                        if (el) {
+                          el.open = true
+                          el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                        }
+                      }}
+                    />
                     {ln.beats.map((b, bi) => {
                       const ev = events.find((e) => e.id === b.eventId) ?? null
                       return (
-                        <details key={b.id} className="acc">
+                        <details key={b.id} className="acc" data-beat-row={b.id}>
                           <summary className="acc-head">
                             <ChevronRight size={16} className="acc-chev" />
                             <span className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>

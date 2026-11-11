@@ -1,5 +1,5 @@
 # Writer's Vault — операционное состояние
-Обновлено: 10.11.2026 (фиксация №25). Точка правды: релиз 1.7.0 ожидает команды автора.
+Обновлено: 11.11.2026 (фиксация №28). Точка правды: релиз 1.7.0 ожидает команды автора.
 
 ## Выпущено
 - ≤ 1.6.11: ядро, словарь, линтер, экспорты, снимки книг, сканер меток, сноски F1+F2 с
@@ -50,6 +50,20 @@ goalMetric/goalDaily/goalWeekly/goalMonthly (MIGRATIONS 69 операторов)
 складная карточка, тепловая карта 26 недель на палитре HM_LEVELS (level 0 = var(--hm-empty)),
 плитки прогресса .goals-tiles (max-width 66%), форма «метрика+период+значение»; стек тостов
 justCompleted в ChapterEditor.
+Панель сцен: lib/texttools.ts (чистые функции оберток: wrapApply/toggleWrap/wrapPair/alignLines/
+sizeWrap/clearFormat/eventWrap) + components/TextToolbar.tsx (контейнер .tb один-в-один с главой,
+без Clapperboard/поиска/зена/пунктуации), встроена в SceneSection над textarea сцены; живой чип
+зоны через caret/onSelect; onManage зонного меню ведёт в словарь; премиум-кнопка иллюстрации и
+сноска доступны из панели.
+Шаблоны сюжета (премиум plotTemplates): lib/plottemplates.ts (четыре структуры RU/EN —
+three-act, hero, detective, romance) + applyPlotTemplate(bookId, templateId, lang) с гейтом
+plotTemplatesPremiumOk (код no_premium, bad_template), создаёт одну линию с битами по порядку,
+существующие линии не трогает, повтор даёт имя с суффиксом «(N)»; components/PlotTemplateDialog.tsx
+(карточки с чипом ptBeats и превью трёх битов, скролл по maxHeight 86vh), кнопка ptTemplates в шапке
+StorylineSection при usePremium('plotTemplates').
+Списочный таймлайн сюжета: components/TimelineGrid.tsx (ряды по ширине контейнера, номера порядка,
+стрелки переноса, drag-перестановка через reorderBeats, слот конца) вместо SVG-полосы в режиме
+«Список»; StoryGraph удалён как мёртвый код.
 
 ### Блоки, требующие работы до релиза
 - **Документарный пакет:** changelog 1.7.0, FAQ-статьи «Лицензия, триал и личный кабинет» и
@@ -75,6 +89,9 @@ justCompleted в ChapterEditor.
 - **Подсчёт писательского прогресса:** только положительные дельты между сохранениями главы;
   удаления не вычитают; пересечение порога 15000 символов засчитывает главу; импорт и
   восстановление снимков прогресс не меняют (noStats).
+- **Оверлеи секционных диалогов:** рендерятся только через createPortal(document.body); контейнеры
+  вкладок несут anim-fade с transform, который ломает position:fixed без портала; конечный кадр
+  fadeUp обязан быть transform: none.
 
 ## Не проверено после последних правок
 - **Релизный цикл 1.7.0:** bump, dist, проверки трёх состояний флагов, коммит, тег, GH.

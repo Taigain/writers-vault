@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { Users, LayoutGrid, Network, GitBranch, Search, Plus, X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
@@ -254,7 +255,7 @@ function KinDialog({
   const [degree, setDegree] = useState(1)
   const [comment, setComment] = useState('')
   const canSubmit = unlocked && a && b && a !== b && !busy
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 flex items-center justify-center p-6"
       style={{ background: 'rgba(20, 17, 14, 0.45)', zIndex: 320 }}
@@ -328,6 +329,7 @@ function KinDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

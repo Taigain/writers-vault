@@ -6,6 +6,7 @@ export type PremiumKey =
   | 'inlineImages'
   | 'familyTree'
   | 'goals'
+  | 'plotTemplates'
 
 export const PREMIUM_LAUNCH = true
 
@@ -20,6 +21,7 @@ export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' |
   inlineImages: { visible: 'public' },
   familyTree: { visible: 'public' },
   goals: { visible: 'public' },
+  plotTemplates: { visible: 'public' },
 }
 
 export const premiumShown = (k: PremiumKey) =>
