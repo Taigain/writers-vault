@@ -13,6 +13,7 @@ import {
   EyeOff,
   ChevronRight,
   Eraser,
+  Repeat,
   ArrowUp,
   ArrowDown,
   Check,
@@ -35,6 +36,7 @@ import RichPreview from './RichPreview'
 import ExportButton from './ExportButton'
 import { useLang } from '@/lib/useLang'
 import { checkPunctuation, type PunctIssue } from '@/lib/punct'
+import RepeatsPanel from './RepeatsPanel'
 import { checkGrammar } from '@/lib/grammar'
 import { getQuoteStyle, normalizeQuotes } from '@/lib/quotes'
 import type { StrKey } from '@/lib/i18n'
@@ -673,6 +675,34 @@ export default function ChapterEditor({
   const zoneSlug = zoneAt && zoneAt.kind.type === 'named' ? zoneAt.kind.slug : null
   const zoneGroup = zoneSlug ? (zoneGroups.find((x) => x.slug === zoneSlug) ?? null) : null
   const [punctOpen, setPunctOpen] = useState(false)
+  const [repeatsOpen, setRepeatsOpen] = useState(false)
+  const [repeatsText, setRepeatsText] = useState('')
+  useEffect(() => {
+    if (!repeatsOpen) return
+    const id = window.setTimeout(() => setRepeatsText(c), 400)
+    return () => window.clearTimeout(id)
+  }, [repeatsOpen, c])
+  const replaceRepeatDouble = (from: number, to: number) => {
+    setC((prev) => {
+      const start = from > 0 && prev[from - 1] === ' ' ? from - 1 : from
+      return prev.slice(0, start) + prev.slice(to)
+    })
+    const pos = from > 0 && c[from - 1] === ' ' ? from - 1 : from
+    const ta = taRef.current
+    if (ta) {
+      ta.focus()
+      ta.setSelectionRange(pos, pos)
+    }
+  }
+  const replaceRepeat = (from: number, to: number, replacement: string) => {
+    setC((prev) => prev.slice(0, from) + replacement + prev.slice(to))
+    const pos = from + replacement.length
+    const ta = taRef.current
+    if (ta) {
+      ta.focus()
+      ta.setSelectionRange(pos, pos)
+    }
+  }
   const [warnText, setWarnText] = useState<string | null>(null)
   const [unknownEvents, setUnknownEvents] = useState<string[]>([])
   const punctIssues = useMemo(
@@ -1056,6 +1086,9 @@ export default function ChapterEditor({
                   <button type="button" title={t('chTbClear')} onClick={clearFormatting}>
                     <Eraser size={15} />
                   </button>
+                  <button type="button" title={t('rpBtn')} onClick={() => setRepeatsOpen(!repeatsOpen)}>
+                    <Repeat size={15} />
+                  </button>
                   <span className="tb-sep" />
                   <input
                     ref={findRef}
@@ -1153,6 +1186,17 @@ export default function ChapterEditor({
               </div>
             )}
           </div>
+        )}
+
+        {repeatsOpen && (
+          <RepeatsPanel
+            content={repeatsText}
+            caret={caret}
+            onJump={jumpTo}
+            onReplace={replaceRepeat}
+            onReplaceDouble={replaceRepeatDouble}
+            onClose={() => setRepeatsOpen(false)}
+          />
         )}
 
                 {unknownEvents.length > 0 && (

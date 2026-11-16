@@ -22,6 +22,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'Матрица иллюстраций: коллекция в карточке сцены базовая, постановка в текст сцены премиум',
       'Шаблоны сюжета (премиум): четыре структуры — трёхактная, путь героя, детектив и история любви — одной кнопкой создают линию с готовыми битами по порядку; существующие линии не затрагиваются, повторное применение даёт имя с суффиксом «(2)»',
       'Списочный режим сюжета: сетка битов с переносом по рядам и перетаскиванием для перестановки порядка вместо обрезавшейся SVG-полосы; оверлеи всех секционных диалогов выведены через порталы, поэтому окна больше не зависят от анимаций вкладок',
+      'Панель повторов в редакторе главы: повторяющиеся слова и формы в окнах 100 и 35 слов, диалогольные глаголы по леммам, одинаковые начала предложений подряд и смежные дубли с кнопкой удаления; встроенные офлайн-пакеты синонимов и замен для частых слов',
       'Серверные гейты облачного резерва (cloudPremiumOk), чистка маркеров погибших сцен, двухступенчатые флаги лицензионного контура',
     ],
     en: [
@@ -37,6 +38,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'Illustration matrix: the scene-card collection is a base feature, placing it into the scene text is premium',
       'Plot templates (premium): four structures — three-act, the hero\'s journey, detective and love story — create a line with ready-made beats in order with one click; existing lines stay untouched, and applying the same template again yields a name with a "(2)" suffix',
       'Plot list mode: a beat grid with row wrapping and drag-to-reorder instead of the clipped SVG strip; all section dialog overlays are portaled, so windows no longer depend on tab animations',
+      'A repeats panel in the chapter editor: repeated words and forms in 100- and 35-word windows, dialogue verbs by lemma, consecutive identical sentence openings and adjacent duplicates with a remove button; built-in offline synonym and replacement packs for frequent words',
       'Server side gates for cloud backup (cloudPremiumOk), marker sweeps for dead scenes, two-step license-contour flags',
     ],
   },
