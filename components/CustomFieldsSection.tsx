@@ -20,7 +20,7 @@ export default function CustomFieldsSection({
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState(false)
-  const [defs, setDefs] = useState<{ id: string; label: string; kind: string }[]>([])
+  const [defs, setDefs] = useState<{ id: string; label: string; kind: string }[] | null>(null)
 
   const reload = async () => {
     const [v, d] = await Promise.all([getCustomFieldValues(characterId), getCustomFieldDefs(bookId)])
@@ -92,14 +92,19 @@ export default function CustomFieldsSection({
         type="button"
         className="cr-tile cr-tile-new mt-3"
         data-cf-add-field="1"
-        onClick={() => setDialog(true)}
+        disabled={defs === null}
+        style={defs === null ? { opacity: 0.5, cursor: 'default' } : undefined}
+        onClick={() => {
+          if (defs === null) return
+          setDialog(true)
+        }}
       >
         <Plus size={22} /> {t('cfAddField')}
       </button>
       {dialog && (
         <CustomFieldsDialog
           bookId={bookId}
-          initial={defs}
+          initial={defs ?? []}
           presetEmptyRow
           onClose={() => setDialog(false)}
           onApplied={async () => {
