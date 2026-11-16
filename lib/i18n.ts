@@ -1,4 +1,4 @@
-export type Lang = 'ru' | 'en'
+﻿export type Lang = 'ru' | 'en'
 export type StrKey = keyof typeof STR.ru
 
 
@@ -108,6 +108,25 @@ export const STR = {
     rpClose: 'Закрыть',
     rpRepeatsWord: 'слово',
     rpRepeatsTag: 'реплика',
+    cfManage: 'Настроить поля персонажа',
+    cfAddField: 'Добавить своё поле',
+
+    cfAdd: 'Добавить поле',
+    cfLabel: 'Название поля',
+    cfKind: 'Тип',
+    cfKindText: 'Строка',
+    cfKindArea: 'Абзац',
+    cfKindNum: 'Число',
+    cfSecToggle: 'Свернуть или развернуть раздел',
+
+    cfSave: 'Сохранить',
+    cfSection: 'Свои поля',
+    cfEmpty: 'Своих полей пока нет — добавьте их кнопкой «Настроить поля персонажа» в реестре.',
+    cfDel: 'Удалить поле',
+    cfDelWarn: 'Удаление поля стирает его значения у всех персонажей книги.',
+    cfUp: 'Выше',
+    cfDown: 'Ниже',
+
     rpRepeatsStart: 'начало',
 
 
@@ -919,6 +938,24 @@ export const STR = {
     rpEmpty: 'No repeats found in this chapter',
     rpRepeatsWord: 'word',
     rpRepeatsTag: 'tag',
+    cfManage: 'Customize character fields',
+    cfAddField: 'Add your own field',
+
+    cfAdd: 'Add field',
+    cfLabel: 'Field name',
+    cfKind: 'Type',
+    cfKindText: 'Line',
+    cfKindArea: 'Paragraph',
+    cfKindNum: 'Number',
+    cfSecToggle: 'Toggle section',
+    cfSave: 'Save',
+    cfSection: 'Custom fields',
+    cfEmpty: 'No custom fields yet — add them with the "Customize character fields" button in the registry.',
+    cfDel: 'Delete field',
+    cfDelWarn: 'Deleting a field erases its values for every character in the book.',
+    cfUp: 'Up',
+    cfDown: 'Down',
+
     rpRepeatsStart: 'opening',
 
     rpClose: 'Close',

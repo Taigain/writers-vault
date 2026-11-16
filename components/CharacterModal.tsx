@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { X, Save, Plus } from 'lucide-react'
+import { X, Save, Plus, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import {
   saveCharacter,
@@ -12,6 +12,8 @@ import {
   getCharacterAnalytics,
   getCharacterEgo,
   setCharacterPortrait,
+  getCharSectionsOrder,
+  setCharSectionsOrder,
 } from '@/lib/actions'
 import { ROLES, roleLabel } from '@/lib/roles'
 import CharacterTabs, { type MentionRow, type SceneRowLite, type HeatRow } from './CharacterTabs'
@@ -21,6 +23,8 @@ import type { CharRow } from './characterTypes'
 import type { StrKey } from '@/lib/i18n'
 import { createPortal } from 'react-dom'
 import { usePremium } from './LicenseProvider'
+import CustomFieldsSection from './CustomFieldsSection'
+import { CHAR_SECTION_KEYS } from '@/lib/charSections'
 import SoulBlock from './SoulBlock'
 
 const DEMO: { key: string; label: StrKey }[] = [
@@ -64,6 +68,7 @@ export default function CharacterModal({
 }) {
   const { t, lang } = useLang()
   const { unlocked: soulUnlocked } = usePremium('seriesRelations')
+  const { unlocked: customUnlocked } = usePremium('customFields')
   const router = useRouter()
   const [local, setLocal] = useState<CharRow | null>(character)
   const [genderDraft, setGenderDraft] = useState<string | null>(null)
@@ -76,6 +81,18 @@ export default function CharacterModal({
   const [chaptersWithMentions, setChaptersWithMentions] = useState(0)
   const [totalScenes, setTotalScenes] = useState(0)
   const [withScenes, setWithScenes] = useState(0)
+  const [secOrder, setSecOrder] = useState<string[]>([...CHAR_SECTION_KEYS])
+  const [secOpen, setSecOpen] = useState<Record<string, boolean>>({})
+
+  useEffect(() => {
+    let alive = true
+    void getCharSectionsOrder(bookId).then((o) => {
+      if (alive) setSecOrder(o)
+    })
+    return () => {
+      alive = false
+    }
+  }, [bookId])
 
   useEffect(() => {
     setLocal(character)
@@ -127,10 +144,56 @@ export default function CharacterModal({
 
   const others = allCharacters.filter((c) => c.id !== local?.id)
 
+  const nonEmpty = (keys: { key: string }[]): boolean =>
+    Boolean(local) && keys.some((f) => String((local as unknown as Record<string, unknown>)?.[f.key] ?? '').trim().length > 0)
+
+  const sectionDefault = (key: string): boolean => {
+    if (key === 'demographics') return nonEmpty(DEMO) || String(local?.age ?? '').trim().length > 0
+    if (key === 'personality') return nonEmpty(PERSON)
+    if (key === 'appearance') return nonEmpty(LOOK) || String(local?.appearance ?? '').trim().length > 0
+    if (key === 'custom') return true
+    return true
+  }
+  const isOpen = (key: string): boolean => secOpen[key] ?? sectionDefault(key)
+  const toggleSec = (key: string) => setSecOpen((prev) => ({ ...prev, [key]: !isOpen(key) }))
+
+  const moveSection = (key: string, dir: -1 | 1) => {
+    if (key === 'main') return
+    const idx = secOrder.indexOf(key)
+    const to = idx + dir
+    if (idx < 0 || to < 0 || to >= secOrder.length) return
+    const next = [...secOrder]
+    const [cur] = next.splice(idx, 1)
+    next.splice(to, 0, cur)
+    setSecOrder(next)
+    void setCharSectionsOrder(bookId, next)
+  }
+
+  const secHead = (key: string, label: StrKey, collapsible: boolean) => (
+    <div className="charpage-section-title flex items-center gap-1.5">
+      {collapsible ? (
+        <button type="button" className="mini-btn" title={t('cfSecToggle')} onClick={() => toggleSec(key)}>
+          <ChevronRight size={15} className={isOpen(key) ? 'acc-chev-open' : ''} />
+        </button>
+      ) : null}
+      <span className="flex-1">{t(label)}</span>
+      {collapsible && (
+        <span className="flex gap-1">
+          <button type="button" className="mini-btn" title={t('cfUp')} onClick={() => moveSection(key, -1)}>
+            <ArrowUp size={13} />
+          </button>
+          <button type="button" className="mini-btn" title={t('cfDown')} onClick={() => moveSection(key, 1)}>
+            <ArrowDown size={13} />
+          </button>
+        </span>
+      )}
+    </div>
+  )
+
   const profile = local ? (
     <form
       id="charpage-form"
-      className="space-y-8"
+      style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}
       action={async (fd: FormData) => {
         await saveCharacter(local.id, {
           name: (fd.get('name') as string) || local.name,
@@ -172,7 +235,7 @@ export default function CharacterModal({
       seriesCharId={local.seriesCharId ?? null}
       unlocked={soulUnlocked}
     />
-      <section className="charpage-section">
+      <section className="charpage-section" style={{ order: secOrder.indexOf('main') }} data-sec="main">
         <div className="charpage-section-title">{t('cdMain')}</div>
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <input name="name" defaultValue={local.name} className="input font-semibold max-w-xs" />
@@ -204,15 +267,19 @@ export default function CharacterModal({
           />
         </div>
       </section>
-      <section className="charpage-section">
-        <div className="charpage-section-title">{t('cdDemographics')}</div>
-        <div className="charpage-grid">
-          {field('age', 'cdAge')}
-          {DEMO.map((f) => field(f.key, f.label))}
-        </div>
+      <section className="charpage-section" style={{ order: secOrder.indexOf('demographics') }} data-sec="demographics">
+        {secHead('demographics', 'cdDemographics', true)}
+        {isOpen('demographics') && (
+          <div className="charpage-grid">
+            {field('age', 'cdAge')}
+            {DEMO.map((f) => field(f.key, f.label))}
+          </div>
+        )}
       </section>
-      <section className="charpage-section">
-        <div className="charpage-section-title">{t('cdPersonalityDetails')}</div>
+      <section className="charpage-section" style={{ order: secOrder.indexOf('personality') }} data-sec="personality">
+        {secHead('personality', 'cdPersonalityDetails', true)}
+        {isOpen('personality') && (
+          <>
         <div className="charpage-grid mb-4">
           {PERSON.map((f) => field(f.key, f.label))}
         </div>
@@ -248,9 +315,13 @@ export default function CharacterModal({
             />
           </div>
         </div>
+        </>
+        )}
       </section>
-      <section className="charpage-section">
-        <div className="charpage-section-title">{t('cdAppearanceLook')}</div>
+      <section className="charpage-section" style={{ order: secOrder.indexOf('appearance') }} data-sec="appearance">
+        {secHead('appearance', 'cdAppearanceLook', true)}
+        {isOpen('appearance') && (
+          <>
         <div className="charpage-grid mb-4">
           {LOOK.map((f) => field(f.key, f.label))}
         </div>
@@ -264,7 +335,15 @@ export default function CharacterModal({
             placeholder={t('ccAppearancePh')}
           />
         </div>
+        </>
+        )}
       </section>
+      {customUnlocked && (
+        <section className="charpage-section" style={{ order: secOrder.indexOf('custom') }} data-sec="custom">
+          {secHead('custom', 'cfSection', true)}
+          <CustomFieldsSection characterId={local.id} bookId={bookId} open={isOpen('custom')} />
+        </section>
+      )}
     </form>
   ) : null
 

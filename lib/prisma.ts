@@ -74,6 +74,11 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE Book ADD COLUMN goalDaily INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE Book ADD COLUMN goalWeekly INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE Book ADD COLUMN goalMonthly INTEGER NOT NULL DEFAULT 0",
+  "CREATE TABLE IF NOT EXISTS CustomFieldDef (id TEXT NOT NULL PRIMARY KEY, bookId TEXT NOT NULL, label TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'text', \"order\" INTEGER NOT NULL DEFAULT 0)",
+  "CREATE INDEX IF NOT EXISTS CustomFieldDef_bookId_idx ON CustomFieldDef (bookId)",
+  "CREATE TABLE IF NOT EXISTS CustomFieldValue (id TEXT NOT NULL PRIMARY KEY, characterId TEXT NOT NULL, fieldId TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', CONSTRAINT CustomFieldValue_fieldId_fkey FOREIGN KEY (fieldId) REFERENCES CustomFieldDef (id) ON DELETE CASCADE ON UPDATE CASCADE)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS CustomFieldValue_characterId_fieldId_key ON CustomFieldValue (characterId, fieldId)",
+  "ALTER TABLE Book ADD COLUMN charSectionsOrder TEXT NOT NULL DEFAULT ''",
 ]
 
 async function runMigrations() {

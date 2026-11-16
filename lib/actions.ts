@@ -14,6 +14,7 @@ import { packBook } from './projectPack'
 import { mdSlug } from './markdown'
 import { parseFb2 } from './fb2'
 import { getPlotTemplate } from './plottemplates'
+import { CHAR_SECTION_KEYS } from './charSections'
 
 const validRole = (role: string): string =>
   ROLES.some((r) => r.key === role) ? role : 'secondary'
@@ -1038,6 +1039,127 @@ async function familyPremiumOk(): Promise<boolean> {
   const ls = await getLicenseState()
   if (ls.isPro) return true
   return false
+}
+
+async function customFieldsPremiumOk(): Promise<boolean> {
+  if (process.env.NODE_ENV === 'development') return true
+  const ls = await getLicenseState()
+  if (ls.isPro) return true
+  return false
+}
+
+export type CustomFieldRow = { fieldId: string; label: string; kind: string; order: number; value: string }
+
+export async function getCustomFieldDefs(bookId: string) {
+  await schemaReady
+  return prisma.customFieldDef.findMany({
+    where: { bookId },
+    orderBy: [{ order: 'asc' }, { label: 'asc' }],
+    select: { id: true, label: true, kind: true, order: true },
+  })
+}
+
+export async function getCustomFieldValues(characterId: string): Promise<CustomFieldRow[]> {
+  await schemaReady
+  const ch = await prisma.character.findUnique({ where: { id: characterId }, select: { bookId: true } })
+  if (!ch) return []
+  const defs = await prisma.customFieldDef.findMany({
+    where: { bookId: ch.bookId },
+    orderBy: [{ order: 'asc' }, { label: 'asc' }],
+    select: { id: true, label: true, kind: true, order: true },
+  })
+  const vals = await prisma.customFieldValue.findMany({
+    where: { characterId },
+    select: { fieldId: true, value: true },
+  })
+  const byId = new Map(vals.map((v) => [v.fieldId, v.value]))
+  return defs.map((d) => ({ fieldId: d.id, label: d.label, kind: d.kind, order: d.order, value: byId.get(d.id) ?? '' }))
+}
+
+export async function setCustomFieldDefs(
+  bookId: string,
+  defs: { id: string | null; label: string; kind: string }[],
+): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'bad_input' }> {
+  await schemaReady
+  if (!(await customFieldsPremiumOk())) return { ok: false, error: 'no_premium' }
+  const kinds = new Set(['text', 'area', 'number'])
+  const clean = defs
+    .map((d) => ({ id: d.id, label: d.label.trim(), kind: kinds.has(d.kind) ? d.kind : 'text' }))
+    .filter((d) => d.label.length > 0)
+  const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } })
+  if (!book) return { ok: false, error: 'bad_input' }
+  const existing = await prisma.customFieldDef.findMany({ where: { bookId }, select: { id: true } })
+  const keep = new Set(clean.filter((d) => d.id).map((d) => d.id as string))
+  const drop = existing.filter((e) => !keep.has(e.id)).map((e) => e.id)
+  if (drop.length > 0) await prisma.customFieldDef.deleteMany({ where: { id: { in: drop } } })
+  let order = 0
+  for (const d of clean) {
+    order += 1
+    if (d.id) {
+      await prisma.customFieldDef.update({ where: { id: d.id }, data: { label: d.label, kind: d.kind, order } })
+    } else {
+      await prisma.customFieldDef.create({ data: { bookId, label: d.label, kind: d.kind, order } })
+    }
+  }
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true }
+}
+
+function normalizeSectionOrder(raw: string): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const k of raw.split(',')) {
+    const key = k.trim()
+    if (!key || seen.has(key) || !(CHAR_SECTION_KEYS as readonly string[]).includes(key)) continue
+    seen.add(key)
+    out.push(key)
+  }
+  for (const k of CHAR_SECTION_KEYS) if (!seen.has(k)) out.push(k)
+  return out
+}
+
+export async function getCharSectionsOrder(bookId: string): Promise<string[]> {
+  await schemaReady
+  const b = await prisma.book.findUnique({ where: { id: bookId }, select: { charSectionsOrder: true } })
+  return normalizeSectionOrder(b?.charSectionsOrder ?? '')
+}
+
+export async function setCharSectionsOrder(
+  bookId: string,
+  order: string[],
+): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'bad_order' }> {
+  await schemaReady
+  if (!(await customFieldsPremiumOk())) return { ok: false, error: 'no_premium' }
+  const canon = new Set<string>(CHAR_SECTION_KEYS)
+  const uniq = new Set(order)
+  if (uniq.size !== order.length || order.some((k) => !canon.has(k))) return { ok: false, error: 'bad_order' }
+  const full = normalizeSectionOrder(order.join(','))
+  await prisma.book.update({ where: { id: bookId }, data: { charSectionsOrder: full.join(',') } })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true }
+}
+
+export async function saveCustomFieldValues(
+  characterId: string,
+  entries: { fieldId: string; value: string }[],
+): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'not_found' }> {
+  await schemaReady
+  if (!(await customFieldsPremiumOk())) return { ok: false, error: 'no_premium' }
+  const ch = await prisma.character.findUnique({ where: { id: characterId }, select: { bookId: true } })
+  if (!ch) return { ok: false, error: 'not_found' }
+  const allowed = new Set(
+    (await prisma.customFieldDef.findMany({ where: { bookId: ch.bookId }, select: { id: true } })).map((d) => d.id),
+  )
+  for (const e of entries) {
+    if (!allowed.has(e.fieldId)) continue
+    await prisma.customFieldValue.upsert({
+      where: { characterId_fieldId: { characterId, fieldId: e.fieldId } },
+      update: { value: e.value },
+      create: { characterId, fieldId: e.fieldId, value: e.value },
+    })
+  }
+  revalidatePath(`/book/${ch.bookId}`)
+  return { ok: true }
 }
 export async function createSoulFromCharacter(charId: string) {
   await schemaReady

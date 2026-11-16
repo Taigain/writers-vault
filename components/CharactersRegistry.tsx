@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { Users, LayoutGrid, Network, GitBranch, Search, Plus, X } from 'lucide-react'
+import { Users, LayoutGrid, Network, GitBranch, Search, Plus, X, Settings2 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
-import { addCharacterRelation, getSeriesCast, getKinTree, setKinLink, clearKinLink } from '@/lib/actions'
+import { addCharacterRelation, getSeriesCast, getKinTree, setKinLink, clearKinLink, getCustomFieldDefs } from '@/lib/actions'
 import type { SeriesCast, KinRelation, KinChar } from '@/lib/actions'
 import { usePremium } from './LicenseProvider'
 import CharacterTile from './CharacterTile'
@@ -14,6 +14,7 @@ import CharacterModal from './CharacterModal'
 import RelateDialog from './RelateDialog'
 import SeriesCastDialog from './SeriesCastDialog'
 import FamilyTree from './FamilyTree'
+import CustomFieldsDialog from './CustomFieldsDialog'
 import type { CharRow, CharRelation } from './characterTypes'
 
 export default function CharactersRegistry({
@@ -36,6 +37,9 @@ export default function CharactersRegistry({
   const [relatePair, setRelatePair] = useState<{ a: string; b: string } | null>(null)
   const { unlocked: castUnlocked } = usePremium('seriesRelations')
   const { unlocked: treeUnlocked } = usePremium('familyTree')
+  const { unlocked: customUnlocked } = usePremium('customFields')
+  const [cfOpen, setCfOpen] = useState(false)
+  const [cfDefs, setCfDefs] = useState<{ id: string; label: string; kind: string }[]>([])
   const [kin, setKin] = useState<{ relations: KinRelation[]; characters: KinChar[] }>({
     relations: [],
     characters: [],
@@ -111,6 +115,20 @@ export default function CharactersRegistry({
         {castUnlocked && cast && cast.souls.length > 0 && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCastOpen(true)}>
             <Users size={13} /> {t('scCastTitle')}
+          </button>
+        )}
+        {customUnlocked && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            data-custom-fields="1"
+            onClick={async () => {
+              const defs = await getCustomFieldDefs(bookId)
+              setCfDefs(defs)
+              setCfOpen(true)
+            }}
+          >
+            <Settings2 size={13} /> {t('cfManage')}
           </button>
         )}
       </div>
@@ -227,6 +245,14 @@ export default function CharactersRegistry({
             setCast(await getSeriesCast(bookId))
             router.refresh()
           }}
+        />
+      )}
+      {cfOpen && (
+        <CustomFieldsDialog
+          bookId={bookId}
+          initial={cfDefs}
+          onClose={() => setCfOpen(false)}
+          onApplied={() => router.refresh()}
         />
       )}
     </div>
