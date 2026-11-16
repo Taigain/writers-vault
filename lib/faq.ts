@@ -319,6 +319,12 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       q: 'Профиль автора: имя, псевдонимы, жанры и статистика',
       a: 'Страница «Профиль» (иконка человека в сайдбаре и карточка-ссылка в настройках) — кабинет автора: имя, псевдонимы и предпочитаемые жанры сохраняются кнопкой «Сохранить» и используются приложением — паспорт книги предлагает выбрать имя автора из настоящего имени и псевдонимов профиля. Карточка «План и подписка» пока честная заглушка: кнопки оплаты, триала и PRO появятся с запуском подписки. Панель «Активность» считает по всем книгам: написанные слова (сумма по главам), книги, серии, персонажи, события и сцены — чистые счётчики без вех и полос: награды и прогресс-бары вернутся вместе с достижениями позже. Дата «В системе с …» — дата создания профиля на этом компьютере.',
     },
+    {
+      group: 'Профиль автора',
+      q: 'Окна и диалоги поверх страницы',
+      a: 'Все всплывающие окна приложения — шаблоны сюжета, родство и связи персонажей, снимки книги, заметки доски идей, записи мира — открываются поверх всей страницы: окно центрируется по экрану, затемнение покрывает его целиком, а содержимое длиннее экрана уходит во внутреннюю прокрутку. Окна не зависят от прокрутки раздела и анимаций переключения вкладок, поэтому не смещаются и не обрезаются.',
+    },
+
   ],
   en: [
     {
@@ -636,5 +642,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       q: 'Author profile: name, pen names, genres and statistics',
       a: 'The "Profile" page (the person icon in the sidebar and the link card in Settings) is the author cabinet: name, pen names and preferred genres are saved by the "Save" button and used by the app — the book passport offers the author name pick from the profile real name and pen names. The "Plan & subscription" card is an honest placeholder for now: payment, trial and PRO buttons will appear when subscriptions launch. The "Activity" panel counts across all books: words written (summed over chapters), books, series, characters, events and scenes — pure counters without milestones and bars for now: awards and progress bars arrive later with achievements. The "With us since …" date is the profile creation date on this computer.',
     },
+    {
+      group: 'Author profile',
+      q: 'Windows and dialogs above the page',
+      a: 'Every pop-up window in the app — plot templates, character kinship and relations, book snapshots, idea board notes, world lore entries — opens above the whole page: the window is centered on the screen, the dim covers it entirely, and content taller than the screen scrolls inside the window. The windows do not depend on section scrolling or tab-switch animations, so they never shift or clip.',
+    },
+
   ],
 }
