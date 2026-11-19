@@ -136,7 +136,18 @@ export default function WorldMap({
     })
   }
 
-  const fit = () => setData((d) => ({ ...d, view: { zoom: 1, panX: 0, panY: 0 } }))
+  const fit = () => {
+    const el = canvasNodeRef.current
+    // Актуальный rect холста: в fullscreen узел другой, а после зума/панорамы размер тот же,
+    // но view сбрасывается от фактической геометрии, а не от констант мира
+    const rect = el ? el.getBoundingClientRect() : null
+    const w = rect?.width || WM_W
+    const h = rect?.height || WM_H
+    const zoom = Math.max(0.4, Math.min(1, Math.min(w / WM_W, h / WM_H)))
+    const panX = (w - WM_W * zoom) / 2
+    const panY = (h - WM_H * zoom) / 2
+    setData((d) => ({ ...d, view: { zoom, panX, panY } }))
+  }
 
   const closeRegion = () => {
     const pts = draftRef.current
@@ -548,9 +559,11 @@ export default function WorldMap({
           </label>
         ))}
         <span className="flex-1" />
-        <button type="button" className="mini-btn" title={t('wmFit')} onClick={fit}>
-          <Expand size={14} />
-        </button>
+        {fullscreen && (
+          <button type="button" className="mini-btn" title={t('wmFit')} onClick={fit}>
+            <Expand size={14} />
+          </button>
+        )}
         <button type="button" className="mini-btn" onClick={() => zoomBy(1 / 1.2)}>
           <Minus size={14} />
         </button>
@@ -882,11 +895,6 @@ export default function WorldMap({
       style={{ zIndex: 40, background: 'var(--paper)' }}
       data-wm-fullscreen-wrap="1"
     >
-      <div className="flex items-center justify-end p-2">
-        <button type="button" className="mini-btn" title={t('wmExitFullscreen')} onClick={() => setFullscreen(false)}>
-          <Minimize2 size={15} />
-        </button>
-      </div>
       <div className="flex-1 min-h-0 flex flex-col">{body}</div>
     </div>,
     document.body,
