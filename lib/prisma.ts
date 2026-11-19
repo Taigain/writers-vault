@@ -79,6 +79,7 @@ const MIGRATIONS: string[] = [
   "CREATE TABLE IF NOT EXISTS CustomFieldValue (id TEXT NOT NULL PRIMARY KEY, characterId TEXT NOT NULL, fieldId TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', CONSTRAINT CustomFieldValue_fieldId_fkey FOREIGN KEY (fieldId) REFERENCES CustomFieldDef (id) ON DELETE CASCADE ON UPDATE CASCADE)",
   "CREATE UNIQUE INDEX IF NOT EXISTS CustomFieldValue_characterId_fieldId_key ON CustomFieldValue (characterId, fieldId)",
   "ALTER TABLE Book ADD COLUMN charSectionsOrder TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE Book ADD COLUMN worldMapData TEXT NOT NULL DEFAULT ''",
 ]
 
 async function runMigrations() {

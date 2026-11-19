@@ -230,6 +230,12 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       a: 'Облако само находит сообщества плотно связанных сущностей и раскладывает их островами с пунктирным контуром и подписью «Кластер N · K»: видно, из каких кусков состоит история и где они соприкасаются длинными перемычками. Клик по контуру или чипу кластера изолирует его (остальное приглушается), повторный клик или клик по фону возвращает всё. В настройках раздел палитр меняет цветовой язык визуализаций: тёплая по умолчанию, дальтоник-безопасная и моно-контрастная для тёмной темы; выбранные цвета одинаково применяются к кластерам облака и нитям карты сюжета. Цвета узлов по типам (главы, персонажи, события) остаются фиксированными — это легенда типов.',
     },
     {
+      group: 'Сюжет и мир',
+      q: 'Карта мира: рельеф, метки и дороги',
+      a: 'Карта живёт во вкладке «Мир» в режиме «Карта» и доступна в премиуме. Кнопка «Создать основу» рождает континенты: зерно и ползунки уровня моря и гор управляют генерацией, кисть дорисовывает или стирает рельеф гексами восьми биомов — земля, вода, лес, песок, степь, горы, снег, болото. Поверх рельефа наносятся регионы-полигоны, метки с привязкой к местам книги и дороги между метками; слои включаются и выключаются, колесо мыши зумит к курсору, фон панорамируется, полноэкранный режим оставляет панели управления на экране, а экспорт PNG сохраняет карту файлом по имени книги. Двойной клик по метке с привязкой открывает карточку места.',
+    },
+
+    {
       group: 'Словарь и языки',
       q: 'Словарь: как работает замена слов',
       a: 'В словаре книги у каждой записи есть три поля: «Слово» (термин-цель, что подставляется), «Значение» (человеческое слово, по которому строится ключ [~значение]) и пары форм (человеческие словоформы → терминоформы). В тексте главы используйте явный маркер [~значение] — в предпросмотре, чтении и DOCX-экспорте он заменяется термином с сохранением регистра: «эльф» → «Тир\'ион», «ЭЛЬФ» → «ТИР\'ИОН». Счётчик «N исп.» рядом с записью показывает, сколько раз маркер встретился в главах — так сразу видно, какие термины живые, а какие забыты. Ошибки добавления показываются текстом под формой: ключ формируется из значения, при совпадении к нему автоматически дописывается номер.',
@@ -320,7 +326,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       a: 'Страница «Профиль» (иконка человека в сайдбаре и карточка-ссылка в настройках) — кабинет автора: имя, псевдонимы и предпочитаемые жанры сохраняются кнопкой «Сохранить» и используются приложением — паспорт книги предлагает выбрать имя автора из настоящего имени и псевдонимов профиля. Карточка «План и подписка» пока честная заглушка: кнопки оплаты, триала и PRO появятся с запуском подписки. Панель «Активность» считает по всем книгам: написанные слова (сумма по главам), книги, серии, персонажи, события и сцены — чистые счётчики без вех и полос: награды и прогресс-бары вернутся вместе с достижениями позже. Дата «В системе с …» — дата создания профиля на этом компьютере.',
     },
     {
-      group: 'Профиль автора',
+      group: 'Интерфейс',
       q: 'Окна и диалоги поверх страницы',
       a: 'Все всплывающие окна приложения — шаблоны сюжета, родство и связи персонажей, снимки книги, заметки доски идей, записи мира — открываются поверх всей страницы: окно центрируется по экрану, затемнение покрывает его целиком, а содержимое длиннее экрана уходит во внутреннюю прокрутку. Окна не зависят от прокрутки раздела и анимаций переключения вкладок, поэтому не смещаются и не обрезаются.',
     },
@@ -553,6 +559,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       a: 'The cloud detects communities of tightly linked entities on its own and lays them out as islands with a dashed hull and a "Cluster N · K" label: you see which pieces the story consists of and where they touch via long bridges. Clicking a hull or a cluster chip isolates it (the rest dims); clicking again or clicking the background restores everything. In settings, the palette section changes the visual color language: warm by default, color-blind safe, and mono contrast for the dark theme; the chosen colors apply equally to cloud clusters and story-map threads. Node colors by type (chapters, characters, events) stay fixed — that is the type legend.',
     },
     {
+      group: 'Plot & world',
+      q: 'World map: terrain, labels and roads',
+      a: 'The map lives in the "World" tab in "Map" mode and belongs to premium. The "Generate base" button births continents: the seed and the sea-level and mountain-level sliders drive the generation, and the brush paints or erases hex terrain of eight biomes — land, water, forest, sand, steppe, mountains, snow, swamp. Over the terrain you draw polygon regions, labels linked to the book places and roads between labels; layers toggle on and off, the mouse wheel zooms to the cursor, the background pans, fullscreen keeps the control panels on screen, and PNG export saves the map as a file named after the book. Double-clicking a linked label opens the place card.',
+    },
+    {
       group: 'Dictionary & languages',
       q: 'Dictionary: how word substitution works',
       a: 'Every entry in a book\'s dictionary has three fields: "Word" (the target term that gets inserted), "Meaning" (the human word from which the [~meaning] key is built) and form pairs (human wordforms → term wordforms). In a chapter\'s text, use an explicit [~meaning] mark — in preview, reading and DOCX export it is replaced by the term with case preserved: "elf" → "Tir\'ion", "ELF" → "TIR\'ION". The "N uses" counter next to an entry tells how many times the mark appeared across chapters, so live terms and forgotten ones are visible at a glance. Addition errors show as text below the form: the key is built from the meaning, and on a collision a number is appended automatically.',
@@ -643,7 +654,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       a: 'The "Profile" page (the person icon in the sidebar and the link card in Settings) is the author cabinet: name, pen names and preferred genres are saved by the "Save" button and used by the app — the book passport offers the author name pick from the profile real name and pen names. The "Plan & subscription" card is an honest placeholder for now: payment, trial and PRO buttons will appear when subscriptions launch. The "Activity" panel counts across all books: words written (summed over chapters), books, series, characters, events and scenes — pure counters without milestones and bars for now: awards and progress bars arrive later with achievements. The "With us since …" date is the profile creation date on this computer.',
     },
     {
-      group: 'Author profile',
+      group: 'Interface',
       q: 'Windows and dialogs above the page',
       a: 'Every pop-up window in the app — plot templates, character kinship and relations, book snapshots, idea board notes, world lore entries — opens above the whole page: the window is centered on the screen, the dim covers it entirely, and content taller than the screen scrolls inside the window. The windows do not depend on section scrolling or tab-switch animations, so they never shift or clip.',
     },

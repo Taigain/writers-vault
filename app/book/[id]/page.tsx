@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Save, Plus, MapPin, Globe2, BookOpen, Feather, Users, Type, ChevronRight } from 'lucide-react'
-import LoreSection from '@/components/LoreSection'
+import WorldSection from '@/components/WorldSection'
 import TimelineSection from '@/components/TimelineSection'
 import GraphCloud from '@/components/GraphCloud'
 import BookPassport from '@/components/BookPassport'
@@ -35,6 +35,7 @@ import {
   getCharacters,
   createCharacter,
   getLocations,
+  getWorldMap,
   saveLocation,
   createLocation,
   removeLocationImage,
@@ -85,6 +86,7 @@ export default async function BookPage({
     getGraphData(id),
   ])
   const notes = await getNotes(id)
+  const worldMapData = await getWorldMap(id)
   const lines = await getStorylines(id)
   const allBeats = await getBookBeats(id)
   const dictRows = await getDict(id)
@@ -221,7 +223,13 @@ const charactersSection = (
   /* ---------- МИР ---------- */
   const worldSection = (
     <section>
-      <LoreSection bookId={id} entries={lore} />
+      <WorldSection
+        bookId={id}
+        bookName={book?.title ?? ''}
+        entries={lore}
+        locations={locations}
+        mapData={worldMapData}
+      />
     </section>
   )
 
@@ -247,7 +255,7 @@ const charactersSection = (
       )}
         <div className="masonry">
         {locations.map((loc) => (
-          <details key={loc.id} className="acc">
+          <details key={loc.id} className="acc" id={`loc-${loc.id}`}>
             <summary className="acc-head">
               <ChevronRight size={18} className="acc-chev" />
               <span className="w-8 h-8 rounded-lg bg-[#f1e9db] text-[#7a5c22] flex items-center justify-center shrink-0">

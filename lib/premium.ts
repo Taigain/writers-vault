@@ -8,6 +8,7 @@ export type PremiumKey =
   | 'goals'
   | 'plotTemplates'
 | 'customFields'
+| 'worldMap'
 
 export const PREMIUM_LAUNCH = true
 
@@ -24,6 +25,7 @@ export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' |
   goals: { visible: 'public' },
   plotTemplates: { visible: 'public' },
   customFields: { visible: 'public' },
+  worldMap: { visible: 'public' },
 }
 
 export const premiumShown = (k: PremiumKey) =>

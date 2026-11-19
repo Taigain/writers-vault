@@ -1,5 +1,5 @@
 # Writer's Vault — операционное состояние
-Обновлено: 16.11.2026 (фиксация №30). Точка правды: релиз 1.7.0 ожидает команды автора.
+Обновлено: 19.11.2026 (фиксация №31). Точка правды: релиз 1.7.0 ожидает команды автора.
 
 ## Выпущено
 - ≤ 1.6.11: ядро, словарь, линтер, экспорты, снимки книг, сканер меток, сноски F1+F2 с
@@ -77,6 +77,11 @@ setCustomFieldDefs/saveCustomFieldValues с гейтом; семантика set
 списка; CustomFieldsDialog через createPortal с плиткой добавления и автофокусом;
 CustomFieldsSection беззаголовочная с пропом open; складные секции досье и порядок групп через
 Book.charSectionsOrder; CHAR_SECTION_KEYS в lib/charSections.ts.
+Карта мира (премиум worldMap): Book.worldMapData JSON (terrain-строка 1120 кодов, гексы 40x28
+pointy-top, HEX_W=50), lib/worldmap.ts с hexCenter/hexPoints/hexDistance/hexAtPoint и
+seeded-генератором generateTerrain; components/WorldMap.tsx с polygon-рендером и
+userSpaceOnUse-паттернами, кистью по hexDistance, портал-fullscreen с панелями и Escape,
+PNG-экспортом; WorldSection с режимом в localStorage post-mount.
 
 ### Блоки, требующие работы до релиза
 - Релизный цикл 1.7.0: bump версии, dist:win, три состояния лицензионных флагов, тег v1.7.0,
@@ -115,6 +120,9 @@ Book.charSectionsOrder; CHAR_SECTION_KEYS в lib/charSections.ts.
   общие константы сервера и клиента живут в модулях без директив. Экшены с семантикой полной
   замены списка обязывают клиента отправлять полный список: инициализация форм диалогов всегда
   из актуального состояния плюс новые строки.
+- **Ручные слушатели:** wheel (passive:false) и ResizeObserver привязываются к смене DOM-узла через
+  callback-ref: переключение инлайн/портал пересоздаёт узел холста, и mount-only эффект оставляет
+  слушатель на отсоединённом узле (колесо мертво до перемонтирования).
 
 ## Не проверено после последних правок
 - Визуальная приёмка древа автором (раскладка, дуги, подписи степеней, нить на доске при
@@ -138,6 +146,13 @@ Book.charSectionsOrder; CHAR_SECTION_KEYS в lib/charSections.ts.
 - lib/premium.ts: LICENSE_NET и PAYMENTS_ENABLED из env, premiumShown с dev-разблокировкой.
 - vault-api: rate-limit для /admin (10 попыток/минуту), DEVICE_LIMIT из env, mark-paid роут,
   cabinet-token одноразовый, webhook всегда 200.
+- components/CustomFieldsDialog.tsx: строки инициализируются только из актуального initial плюс
+  preset-строка; onApplied обязан перечитывать defs (reload), потому что setCustomFieldDefs —
+  полнозаменяющая семантика.
+- Порядок секций досье (charSectionsOrder): серверная нормализация канона в actions, CSS order в
+  CharacterModal, константа ключей только в lib/charSections.ts.
+- WorldMap: wheel/ResizeObserver на callback-ref, fullscreen-портал zIndex 40, terrain-длина 1120
+  неизменна при смене геометрии рендера.
 
 ## Бэклог (после 1.7.0)
 - **F3:** Markdown-сноски [^n] с определениями в конце главы.

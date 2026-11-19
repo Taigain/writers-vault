@@ -15,6 +15,7 @@ import { mdSlug } from './markdown'
 import { parseFb2 } from './fb2'
 import { getPlotTemplate } from './plottemplates'
 import { CHAR_SECTION_KEYS } from './charSections'
+import { parseWorldMap, validateWorldMap, type WorldMapData } from './worldmap'
 
 const validRole = (role: string): string =>
   ROLES.some((r) => r.key === role) ? role : 'secondary'
@@ -1137,6 +1138,34 @@ export async function setCharSectionsOrder(
   await prisma.book.update({ where: { id: bookId }, data: { charSectionsOrder: full.join(',') } })
   revalidatePath(`/book/${bookId}`)
   return { ok: true }
+}
+
+export async function getWorldMap(bookId: string): Promise<WorldMapData> {
+  await schemaReady
+  const b = await prisma.book.findUnique({ where: { id: bookId }, select: { worldMapData: true } })
+  return parseWorldMap(b?.worldMapData)
+}
+
+export async function saveWorldMap(
+  bookId: string,
+  data: WorldMapData,
+): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'bad_map' }> {
+  await schemaReady
+  if (!(await worldMapPremiumOk())) return { ok: false, error: 'no_premium' }
+  const problem = validateWorldMap(data)
+  if (problem) return { ok: false, error: 'bad_map' }
+  const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } })
+  if (!book) return { ok: false, error: 'bad_map' }
+  await prisma.book.update({ where: { id: bookId }, data: { worldMapData: JSON.stringify(data) } })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true }
+}
+
+async function worldMapPremiumOk(): Promise<boolean> {
+  if (process.env.NODE_ENV === 'development') return true
+  const ls = await getLicenseState()
+  if (ls.isPro) return true
+  return false
 }
 
 export async function saveCustomFieldValues(

@@ -45,6 +45,7 @@ model Book {
   goalWeekly  Int     @default(0)
   goalMonthly Int     @default(0)
   charSectionsOrder String @default("")
+  worldMapData String @default("")
 }
 
 model DictGroup {

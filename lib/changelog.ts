@@ -24,6 +24,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'Списочный режим сюжета: сетка битов с переносом по рядам и перетаскиванием для перестановки порядка вместо обрезавшейся SVG-полосы; оверлеи всех секционных диалогов выведены через порталы, поэтому окна больше не зависят от анимаций вкладок',
       'Панель повторов в редакторе главы: повторяющиеся слова и формы в окнах 100 и 35 слов, диалогольные глаголы по леммам, одинаковые начала предложений подряд и смежные дубли с кнопкой удаления; встроенные офлайн-пакеты синонимов и замен для частых слов',
       'Настраиваемые поля персонажей (премиум): собственные поля проекта с типами «текст», «заметка» и «число», управление списком полей из досье и реестра, складные группы досье с перестановкой секций и сохранением порядка на книгу',
+      'Карта мира (премиум): гексагональный рельеф с восемью биомами и процедурной основой по зерну, кисть рельефа, регионы-полигоны, метки с привязкой к местам книги, дороги, слои, полноэкранный режим с панелями управления и экспорт PNG по имени книги',
       'Серверные гейты облачного резерва (cloudPremiumOk), чистка маркеров погибших сцен, двухступенчатые флаги лицензионного контура',
     ],
     en: [
@@ -41,6 +42,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'Plot list mode: a beat grid with row wrapping and drag-to-reorder instead of the clipped SVG strip; all section dialog overlays are portaled, so windows no longer depend on tab animations',
       'A repeats panel in the chapter editor: repeated words and forms in 100- and 35-word windows, dialogue verbs by lemma, consecutive identical sentence openings and adjacent duplicates with a remove button; built-in offline synonym and replacement packs for frequent words',
       'Custom character fields (premium): project-owned fields of text, note and number types, field list management from the dossier and the registry, collapsible dossier groups with section reordering saved per book',
+      'World map (premium): hex terrain with eight biomes and a seeded procedural base, terrain brush, polygon regions, labels linked to the book places, roads, layers, fullscreen mode with control panels and PNG export named after the book',
       'Server side gates for cloud backup (cloudPremiumOk), marker sweeps for dead scenes, two-step license-contour flags',
     ],
   },
