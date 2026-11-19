@@ -170,7 +170,10 @@ export const STR = {
     wmFullscreen: 'Полный экран',
     wmExitFullscreen: 'Выйти из полного экрана',
 
-    wmGenHint: 'Генерация заменит только рельеф: регионы, метки и дороги останутся на местах.',
+    wmIsland: 'Островность',
+    wmRivers: 'Реки',
+
+    wmGenHint: 'Генерация заменит только рельеф: регионы, метки и дороги останутся на местах. Островность стягивает сушу к центру, реки прокладываются от высоких гексов к воде.',
 
     wmDashed: 'Пунктирная дорога',
 
@@ -1048,7 +1051,9 @@ export const STR = {
     wmFullscreen: 'Fullscreen',
     wmExitFullscreen: 'Exit fullscreen',
 
-    wmGenHint: 'Generation replaces only the terrain: regions, labels and roads stay in place.',
+    wmGenHint: 'Generation replaces only the terrain: regions, labels and roads stay in place. Islandness pulls the landmass toward the centre, rivers run from high hexes down to water.',
+    wmIsland: 'Islandness',
+    wmRivers: 'Rivers',
 
     wmDashed: 'Dashed road',
 

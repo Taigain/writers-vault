@@ -232,7 +232,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Сюжет и мир',
       q: 'Карта мира: рельеф, метки и дороги',
-      a: 'Карта живёт во вкладке «Мир» в режиме «Карта» и доступна в премиуме. Кнопка «Создать основу» рождает континенты: зерно и ползунки уровня моря и гор управляют генерацией, кисть дорисовывает или стирает рельеф гексами восьми биомов — земля, вода, лес, песок, степь, горы, снег, болото. Поверх рельефа наносятся регионы-полигоны, метки с привязкой к местам книги и дороги между метками; слои включаются и выключаются, колесо мыши зумит к курсору, фон панорамируется, полноэкранный режим оставляет панели управления на экране, а экспорт PNG сохраняет карту файлом по имени книги. Двойной клик по метке с привязкой открывает карточку места.',
+      a: 'Карта живёт во вкладке «Мир» в режиме «Карта» и доступна в премиуме. Кнопка «Создать основу» рождает континенты: зерно, уровень моря, высота гор, островность и число рек управляют генерацией; реки стекают с высот к морю, кисть дорисовывает или стирает рельеф гексами восьми биомов — земля, вода, лес, песок, степь, горы, снег, болото. Поверх рельефа наносятся регионы-полигоны, метки с привязкой к местам книги и дороги между метками; слои включаются и выключаются, колесо мыши зумит к курсору, фон панорамируется, полноэкранный режим оставляет панели управления на экране, а экспорт PNG сохраняет карту файлом по имени книги. Двойной клик по метке с привязкой открывает карточку места.',
     },
 
     {
@@ -561,7 +561,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Plot & world',
       q: 'World map: terrain, labels and roads',
-      a: 'The map lives in the "World" tab in "Map" mode and belongs to premium. The "Generate base" button births continents: the seed and the sea-level and mountain-level sliders drive the generation, and the brush paints or erases hex terrain of eight biomes — land, water, forest, sand, steppe, mountains, snow, swamp. Over the terrain you draw polygon regions, labels linked to the book places and roads between labels; layers toggle on and off, the mouse wheel zooms to the cursor, the background pans, fullscreen keeps the control panels on screen, and PNG export saves the map as a file named after the book. Double-clicking a linked label opens the place card.',
+      a: 'The map lives in the "World" tab in "Map" mode and belongs to premium. The "Generate base" button births continents: the seed, the sea level, the mountain level, the islandness and the number of rivers drive the generation; rivers run down from high ground to the sea, and the brush paints or erases hex terrain of eight biomes — land, water, forest, sand, steppe, mountains, snow, swamp. Over the terrain you draw polygon regions, labels linked to the book places and roads between labels; layers toggle on and off, the mouse wheel zooms to the cursor, the background pans, fullscreen keeps the control panels on screen, and PNG export saves the map as a file named after the book. Double-clicking a linked label opens the place card.',
     },
     {
       group: 'Dictionary & languages',

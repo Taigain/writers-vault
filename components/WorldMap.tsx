@@ -19,18 +19,22 @@ import {
 import { useLang } from '@/lib/useLang'
 import { saveWorldMap } from '@/lib/actions'
 import {
+  HEX_R,
   TERRAIN_COLS,
   TERRAIN_DEFS,
   TERRAIN_ROWS,
   WM_H,
   WM_PALETTE,
   WM_W,
+  coastEdges,
   emptyWorldMap,
   generateTerrain,
   hexAtPoint,
   hexCenter,
   hexDistance,
   hexPoints,
+  mulberry32,
+  neighborsOf,
   type LocationOpt,
   type WmLabel,
   type WmPoint,
@@ -78,7 +82,9 @@ export default function WorldMap({
   const [brush, setBrush] = useState(1)
   const [seed, setSeed] = useState(42)
   const [sea, setSea] = useState(0.42)
-  const [mount, setMount] = useState(0.78)
+  const [mount, setMount] = useState(initial?.gen?.mount ?? 0.78)
+  const [island, setIsland] = useState(initial?.gen?.island ?? 0.15)
+  const [rivers, setRiverCount] = useState(initial?.gen?.rivers ?? 2)
   const [genArm, setGenArm] = useState(false)
   const [clearArm, setClearArm] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
@@ -222,16 +228,35 @@ export default function WorldMap({
         : '0'.repeat(TERRAIN_COLS * TERRAIN_ROWS)
       ).split('')
       const span = Math.max(1, r - 1)
+      const elevArr = (d.elev && d.elev.length === TERRAIN_COLS * TERRAIN_ROWS ? d.elev : 'O'.repeat(TERRAIN_COLS * TERRAIN_ROWS)).split('')
+      const moistArr = (d.moist && d.moist.length === TERRAIN_COLS * TERRAIN_ROWS ? d.moist : 'O'.repeat(TERRAIN_COLS * TERRAIN_ROWS)).split('')
+      const avgAround = (col: number, row: number, arr: string[]): string => {
+        let sum = 0
+        let count = 0
+        for (const nb of neighborsOf(col, row)) {
+          const ni = nb.row * TERRAIN_COLS + nb.col
+          if (Number(chars[ni]) === 0) continue
+          sum += arr[ni].charCodeAt(0) - 32
+          count += 1
+        }
+        return String.fromCharCode(32 + Math.round(count ? sum / count : 47))
+      }
       for (let dy = -span - 1; dy <= span + 1; dy += 1) {
         for (let dx = -span - 1; dx <= span + 1; dx += 1) {
           const col = hit.col + dx
           const row = hit.row + dy
           if (col < 0 || row < 0 || col >= TERRAIN_COLS || row >= TERRAIN_ROWS) continue
           if (hexDistance(hit, { col, row }) > r - 1) continue
-          chars[row * TERRAIN_COLS + col] = String(biome)
+          const ci = row * TERRAIN_COLS + col
+          // пустой гекс получает средние поля соседей; ненулевой сохраняет свои, ластик поля не трогает
+          if (Number(chars[ci]) === 0 && biome !== 0) {
+            elevArr[ci] = avgAround(col, row, elevArr)
+            moistArr[ci] = avgAround(col, row, moistArr)
+          }
+          chars[ci] = String(biome)
         }
       }
-      return { ...d, terrain: chars.join('') }
+      return { ...d, terrain: chars.join(''), elev: elevArr.join(''), moist: moistArr.join('') }
     })
     setDirty(true)
     setSavedAt(false)
@@ -463,14 +488,199 @@ export default function WorldMap({
     return out
   }, [terr])
 
+  const elevField = data.elev && data.elev.length === TERRAIN_COLS * TERRAIN_ROWS ? data.elev : ''
+  const moistField = data.moist && data.moist.length === TERRAIN_COLS * TERRAIN_ROWS ? data.moist : ''
+
+  const shade = (hex: string, delta: number): string => {
+    const num = parseInt(hex.replace('#', ''), 16)
+    const r0 = (num >> 16) & 255
+    const g0 = (num >> 8) & 255
+    const b0 = num & 255
+    const target = delta >= 0 ? { r: 255, g: 255, b: 255 } : { r: 30, g: 42, b: 50 }
+    const k = Math.min(1, Math.abs(delta) * 1.4)
+    const r = Math.round(r0 + (target.r - r0) * k)
+    const g = Math.round(g0 + (target.g - g0) * k)
+    const b = Math.round(b0 + (target.b - b0) * k)
+    return `rgb(${r},${g},${b})`
+  }
+
+  const hexByIdx = (i: number) => ({ col: i % TERRAIN_COLS, row: Math.floor(i / TERRAIN_COLS) })
+
+
+  const glyphs = useMemo(() => {
+    const out: { key: string; node: React.ReactNode }[] = []
+    for (const cell of runs) {
+      const idx = cell.row * TERRAIN_COLS + cell.col
+      const e = elevField ? (elevField.charCodeAt(idx) - 32) / 94 : 0.5
+      const m = moistField ? (moistField.charCodeAt(idx) - 32) / 94 : 0.5
+      const rnd = mulberry32((data.gen?.seed ?? 42) * 31 + cell.col * 7 + cell.row * 131)
+      const key = `wm-tg-${cell.row * TERRAIN_COLS + cell.col}`
+      if (cell.code === 6) {
+        const peaks = 1 + Math.floor(rnd() * 3)
+        const parts: React.ReactNode[] = []
+        for (let p = 0; p < peaks; p += 1) {
+          const x = cell.cx + (p - (peaks - 1) / 2) * 11
+          const h = 10 + e * 16
+          const y = cell.cy + 6
+          parts.push(<polygon key={`p${p}`} points={`${x},${y - h} ${x + 7},${y} ${x - 7},${y}`} fill="#6b6158" />)
+          if (e > 0.85) {
+            parts.push(<polygon key={`s${p}`} points={`${x},${y - h} ${x + 3},${y - h + 5} ${x - 3},${y - h + 5}`} fill="#f4f2ee" />)
+          }
+        }
+        out.push({ key, node: <g key={key}>{parts}</g> })
+      } else if (cell.code === 3) {
+        const trees = 2 + Math.floor(rnd() * 3)
+        const parts: React.ReactNode[] = []
+        for (let t = 0; t < trees; t += 1) {
+          const x = cell.cx - 8 + rnd() * 16
+          const y = cell.cy - 8 + rnd() * 16
+          parts.push(<polygon key={`t${t}`} points={`${x},${y - 7} ${x + 4},${y} ${x - 4},${y}`} fill="#3f6a45" />)
+          parts.push(<rect key={`r${t}`} x={x - 0.8} y={y} width={1.6} height={3} fill="#5a4a32" />)
+        }
+        out.push({ key, node: <g key={key} opacity={0.55 + m * 0.4}>{parts}</g> })
+      } else if (cell.code === 2) {
+        const depth = Math.min(1, Math.max(0, (data.gen?.sea ?? 0.42) - e) / 0.3)
+        const waves = 1 + Math.floor(rnd() * 3)
+        const parts: React.ReactNode[] = []
+        for (let w = 0; w < waves; w += 1) {
+          const yy = cell.cy - 8 + w * 8
+          parts.push(
+            <path
+              key={`w${w}`}
+              d={`M ${cell.cx - 9} ${yy} q 4.5 -4 9 0 t 9 0`}
+              fill="none"
+              stroke="#4f7fa8"
+              strokeWidth={1.2}
+              opacity={0.5 + depth * 0.3}
+            />,
+          )
+        }
+        out.push({ key, node: <g key={key}>{parts}</g> })
+      } else if (cell.code === 4) {
+        const dots = 3 + Math.floor(rnd() * 4)
+        const parts: React.ReactNode[] = []
+        for (let d = 0; d < dots; d += 1) {
+          parts.push(<circle key={`d${d}`} cx={cell.cx - 9 + rnd() * 18} cy={cell.cy - 9 + rnd() * 18} r={1.1} fill="#a8894a" />)
+        }
+        out.push({ key, node: <g key={key}>{parts}</g> })
+      } else if (cell.code === 5) {
+        const parts: React.ReactNode[] = []
+        for (let s = 0; s < 4; s += 1) {
+          parts.push(<path key={`s${s}`} d={`M ${cell.cx - 8 + s * 5} ${cell.cy + 6} l 1.5 -7`} stroke="#8a7a2e" strokeWidth={1.1} fill="none" />)
+        }
+        out.push({ key, node: <g key={key}>{parts}</g> })
+      } else if (cell.code === 8) {
+        out.push({
+          key,
+          node: (
+            <g key={key}>
+              <ellipse cx={cell.cx} cy={cell.cy + 2} rx={12} ry={7} fill="#4f6247" opacity={0.45} />
+              <path
+                d={`M ${cell.cx - 7} ${cell.cy + 7} l 1 -8 M ${cell.cx - 2} ${cell.cy + 7} l 1 -6 M ${cell.cx + 4} ${cell.cy + 7} l 1 -7`}
+                stroke="#3f5a3a"
+                strokeWidth={1.2}
+                fill="none"
+              />
+            </g>
+          ),
+        })
+      } else if (cell.code === 7) {
+        out.push({
+          key,
+          node: (
+            <g key={key} stroke="#9aa6b0" strokeWidth={1} opacity={0.7}>
+              <path d={`M ${cell.cx - 4} ${cell.cy} h 8 M ${cell.cx} ${cell.cy - 4} v 8`} />
+            </g>
+          ),
+        })
+      } else if (cell.code === 1 && rnd() > 0.7) {
+        out.push({ key, node: <circle key={key} cx={cell.cx + rnd() * 10 - 5} cy={cell.cy + rnd() * 10 - 5} r={1} fill="#8a9a58" /> })
+      }
+    }
+    return out
+  }, [runs, elevField, moistField, data.gen?.seed, data.gen?.sea])
+
+  const shoreEdges = useMemo(() => {
+    const edges: { a: number; b: number; kind: 'sand' | 'shallow'; x1: number; y1: number; x2: number; y2: number }[] = []
+    for (const e of coastEdges(terr)) {
+      const la = hexByIdx(e.land)
+      const wa = hexByIdx(e.a === e.land ? e.b : e.a)
+      const lc = hexCenter(la.col, la.row)
+      const wc = hexCenter(wa.col, wa.row)
+      const mx = (lc.x + wc.x) / 2
+      const my = (lc.y + wc.y) / 2
+      const dx = wc.x - lc.x
+      const dy = wc.y - lc.y
+      const len = Math.hypot(dx, dy) || 1
+      // нормаль грани — перпендикуляр к направлению «суша → вода»
+      const nx = -dy / len
+      const ny = dx / len
+      const half = HEX_R * 0.62
+      // песчаная кромка — точно по грани; мелководье смещено внутрь водного гекса на 2px
+      edges.push({
+        a: e.a,
+        b: e.b,
+        kind: 'sand',
+        x1: mx - nx * half,
+        y1: my - ny * half,
+        x2: mx + nx * half,
+        y2: my + ny * half,
+      })
+      edges.push({
+        a: e.a,
+        b: e.b,
+        kind: 'shallow',
+        x1: mx - nx * half + (dx / len) * 2,
+        y1: my - ny * half + (dy / len) * 2,
+        x2: mx + nx * half + (dx / len) * 2,
+        y2: my + ny * half + (dy / len) * 2,
+      })
+    }
+    return edges
+  }, [terr])
+
+  const riverSegments = useMemo(() => {
+    const out: { ri: number; si: number; d: string; width: number }[] = []
+    ;(data.rivers ?? []).forEach((path, ri) => {
+      if (path.length < 2) return
+      const pts = path.map((i) => {
+        const h = hexByIdx(i)
+        return hexCenter(h.col, h.row)
+      })
+      const n = pts.length
+      for (let i = 0; i < n - 1; i += 1) {
+        const p = pts[i]
+        const q = pts[i + 1]
+        const prev = pts[i - 1] ?? p
+        const midIn = { x: (prev.x + p.x) / 2, y: (prev.y + p.y) / 2 }
+        const midOut = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+        const d = `M ${midIn.x.toFixed(1)} ${midIn.y.toFixed(1)} Q ${p.x.toFixed(1)} ${p.y.toFixed(1)} ${midOut.x.toFixed(1)} ${midOut.y.toFixed(1)}`
+        const width = 1.5 + (3 - 1.5) * (i / Math.max(1, n - 2))
+        out.push({ ri, si: i, d, width })
+      }
+    })
+    return out
+  }, [data.rivers])
+
+
+
+
   const doGen = () => {
     if (!genArm) {
       setGenArm(true)
       return
     }
     setGenArm(false)
-    const next = generateTerrain(seed, sea, mount)
-    setData((d) => ({ ...d, terrain: next }))
+    const g = { seed, sea, mount, island, rivers }
+    const res = generateTerrain(g)
+    setData((d) => ({
+      ...d,
+      terrain: res.cells,
+      elev: res.elev,
+      moist: res.moist,
+      rivers: res.rivers,
+      gen: g,
+    }))
     touch()
   }
 
@@ -480,7 +690,7 @@ export default function WorldMap({
       return
     }
     setClearArm(false)
-    setData((d) => ({ ...d, terrain: '' }))
+    setData((d) => ({ ...d, terrain: '', rivers: [] }))
     touch()
   }
 
@@ -649,6 +859,16 @@ export default function WorldMap({
         <input type="range" min={0} max={1} step={0.01} value={sea} onChange={(e) => setSea(Number(e.target.value))} />
         <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('wmMount')}</span>
         <input type="range" min={0} max={1} step={0.01} value={mount} onChange={(e) => setMount(Number(e.target.value))} />
+        <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('wmIsland')}</span>
+        <input type="range" min={0} max={1} step={0.01} value={island} onChange={(e) => setIsland(Number(e.target.value))} />
+        <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('wmRivers')}</span>
+        <button type="button" className="mini-btn" onClick={() => setRiverCount((n) => Math.max(0, n - 1))}>
+          <Minus size={13} />
+        </button>
+        <span className="text-xs">{rivers}</span>
+        <button type="button" className="mini-btn" onClick={() => setRiverCount((n) => Math.min(4, n + 1))}>
+          <Plus size={13} />
+        </button>
         <span className="tb-sep" />
         <button type="button" className="btn btn-ghost btn-sm" onClick={doGen}>
           {genArm ? t('wmGenArm') : t('wmGen')}
@@ -691,47 +911,55 @@ export default function WorldMap({
           </div>
         )}
         <svg width="100%" height="100%">
-          <defs>
-            <pattern id="wm-pat-waves" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M0 6 Q2.5 3 5 6 T10 6" fill="none" stroke="#3f6a8c" strokeWidth="1.1" />
-            </pattern>
-            <pattern id="wm-pat-trees" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M5 1 L8 8 L2 8 Z" fill="#3f6a45" opacity="0.85" />
-            </pattern>
-            <pattern id="wm-pat-peaks" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M1 8 L5 2 L9 8" fill="none" stroke="#5c534b" strokeWidth="1.2" />
-            </pattern>
-            <pattern id="wm-pat-dots" width="10" height="10" patternUnits="userSpaceOnUse">
-              <circle cx="3" cy="3" r="1" fill="#9a7f45" />
-              <circle cx="8" cy="7" r="1" fill="#9a7f45" />
-            </pattern>
-            <pattern id="wm-pat-dashes" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M1 5 H4 M6 8 H9" stroke="#8f7a2e" strokeWidth="1.2" />
-            </pattern>
-            <pattern id="wm-pat-snow" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M5 2 V8 M2 5 H8" stroke="#8f979c" strokeWidth="1" />
-            </pattern>
-            <pattern id="wm-pat-reeds" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M3 9 V4 M6 9 V5 M8 9 V6" stroke="#4f6247" strokeWidth="1.1" />
-            </pattern>
-          </defs>
           <g transform={`translate(${data.view.panX} ${data.view.panY}) scale(${data.view.zoom})`}>
             {data.layers.terrain &&
               runs.map((cell) => {
                 const def = TERRAIN_DEFS[cell.code]
+                const idx = cell.row * TERRAIN_COLS + cell.col
+                const e = elevField ? (elevField.charCodeAt(idx) - 32) / 94 : 0.5
+                const deep = cell.code === 2 && (data.gen?.sea ?? 0.42) - e > 0.15
                 return (
-                  <g key={`t${cell.col}-${cell.row}`} data-noexport="0">
-                    <polygon points={cell.points} fill={def.color} opacity={0.5} />
-                    {def.pattern && (
-                      <polygon points={cell.points} fill={`url(#wm-pat-${def.pattern})`} opacity={0.8} />
-                    )}
-                  </g>
+                  <polygon
+                    key={`wm-tf-${cell.row * TERRAIN_COLS + cell.col}`}
+                    points={cell.points}
+                    fill={shade(def.color, (e - 0.5) * 0.5 - (deep ? 0.25 : 0))}
+                    opacity={0.55}
+                    data-noexport="0"
+                  />
                 )
               })}
+            {data.layers.terrain &&
+              shoreEdges.map((ed) => (
+                <line
+                  key={ed.kind === 'sand' ? `wm-cs-${ed.a}-${ed.b}` : `wm-cw-${ed.a}-${ed.b}`}
+                  x1={ed.x1}
+                  y1={ed.y1}
+                  x2={ed.x2}
+                  y2={ed.y2}
+                  stroke={ed.kind === 'sand' ? '#d9c08a' : '#a8c6dd'}
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                  data-noexport="0"
+                />
+              ))}
+            {data.layers.terrain &&
+              riverSegments.map((seg) => (
+                <path
+                  key={`wm-rv-${seg.ri}-${seg.si}`}
+                  d={seg.d}
+                  fill="none"
+                  stroke="#6f9ec9"
+                  strokeWidth={seg.width}
+                  strokeLinecap="round"
+                  opacity={0.8}
+                  data-noexport="0"
+                />
+              ))}
+            {data.layers.terrain && glyphs.map((gl) => gl.node)}
             {data.layers.regions &&
               data.regions.map((r) => (
                 <polygon
-                  key={r.id}
+                  key={`wm-rg-${r.id}`}
                   points={r.points.map((p) => `${p.x},${p.y}`).join(' ')}
                   fill={r.color}
                   fillOpacity={0.32}
@@ -752,7 +980,7 @@ export default function WorldMap({
                 if (!a || !b) return null
                 return (
                   <line
-                    key={rd.id}
+                    key={`wm-rd-${rd.id}`}
                     x1={a.x}
                     y1={a.y}
                     x2={b.x}
@@ -768,7 +996,7 @@ export default function WorldMap({
             {data.layers.labels &&
               data.labels.map((l) => (
                 <g
-                  key={l.id}
+                  key={`wm-lb-${l.id}`}
                   onMouseDown={(e) => onLabelClick(e, l)}
                   onDoubleClick={(e) => {
                     e.stopPropagation()

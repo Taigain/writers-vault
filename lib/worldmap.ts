@@ -10,6 +10,8 @@ export type WmLayers = {
   names: boolean
   terrain: boolean
 }
+export type WmGen = { seed: number; sea: number; mount: number; island: number; rivers: number }
+
 export type WorldMapData = {
   regions: WmRegion[]
   labels: WmLabel[]
@@ -17,7 +19,13 @@ export type WorldMapData = {
   view: { zoom: number; panX: number; panY: number }
   layers: WmLayers
   terrain: string
+  gen?: WmGen
+  elev?: string
+  moist?: string
+  rivers?: number[][]
 }
+
+export type TerrainResult = { cells: string; elev: string; moist: string; rivers: number[][] }
 
 export const WM_W = 2000
 export const WM_H = 1400
@@ -99,7 +107,7 @@ export const TERRAIN_DEFS: { color: string; pattern: TerrainPattern; nameKey: st
   { color: '#8a9a7a', pattern: 'reeds', nameKey: 'wmTerrSwamp' },
 ]
 
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed >>> 0
   return () => {
     a = (a + 0x6d2b79f5) >>> 0
@@ -127,67 +135,270 @@ function sampleNoise(grid: number[][], gx: number, gy: number): number {
   const bot = c + (d - c) * tx
   return top + (bot - top) * ty
 }
-
-export function generateTerrain(seed: number, sea = 0.42, mount = 0.78): string {
-  const rand = mulberry32(seed)
-  const gw = Math.ceil(WM_W / 8) + 2
-  const gh = Math.ceil(WM_H / 8) + 2
-  const gridA: number[][] = []
+function makeGrid(rand: () => number, step: number): number[][] {
+  // Возвращает 2D-решётку значений шума с шагом step (в пикселях мира).
+  const gw = Math.ceil(WM_W / step) + 2
+  const gh = Math.ceil(WM_H / step) + 2
+  const g: number[][] = []
   for (let gy = 0; gy < gh; gy += 1) {
     const row: number[] = []
     for (let gx = 0; gx < gw; gx += 1) row.push(rand())
-    gridA.push(row)
+    g.push(row)
   }
-  const gridB: number[][] = []
-  for (let gy = 0; gy < gh; gy += 1) {
-    const row: number[] = []
-    for (let gx = 0; gx < gw; gx += 1) row.push(rand())
-    gridB.push(row)
-  }
-  const moistRand = mulberry32((seed + 1) >>> 0)
-  const gridM: number[][] = []
-  for (let gy = 0; gy < gh; gy += 1) {
-    const row: number[] = []
-    for (let gx = 0; gx < gw; gx += 1) row.push(moistRand())
-    gridM.push(row)
-  }
+  return g
+}
 
-  const cells: { col: number; row: number; e: number; m: number }[] = []
+function fbm(grids: number[][][], px: number, py: number): number {
+  let sum = 0
+  let amp = 1
+  let norm = 0
+  for (let o = 0; o < grids.length; o += 1) {
+    const scale = 8 / 2 ** o
+    sum += sampleNoise(grids[o], px / scale, py / scale) * amp
+    norm += amp
+    amp *= 0.5
+  }
+  return sum / (norm || 1)
+}
+
+const idxOf = (col: number, row: number) => row * TERRAIN_COLS + col
+
+export function neighborsOf(col: number, row: number): { col: number; row: number }[] {
+  const even = row % 2 === 0
+  const deltas = even
+    ? [
+        { col: 1, row: 0 },
+        { col: -1, row: 0 },
+        { col: 0, row: 1 },
+        { col: -1, row: 1 },
+        { col: 0, row: -1 },
+        { col: -1, row: -1 },
+      ]
+    : [
+        { col: 1, row: 0 },
+        { col: -1, row: 0 },
+        { col: 1, row: 1 },
+        { col: 0, row: 1 },
+        { col: 1, row: -1 },
+        { col: 0, row: -1 },
+      ]
+  const out: { col: number; row: number }[] = []
+  for (const d of deltas) {
+    const c = col + d.col
+    const r = row + d.row
+    if (c < 0 || r < 0 || c >= TERRAIN_COLS || r >= TERRAIN_ROWS) continue
+    out.push({ col: c, row: r })
+  }
+  return out
+}
+
+
+
+export function generateTerrain(gen: WmGen): TerrainResult {
+  const { seed, sea, mount, island } = gen
+  const elevArr = new Float64Array(TERRAIN_COLS * TERRAIN_ROWS)
+  const moistArr = new Float64Array(TERRAIN_COLS * TERRAIN_ROWS)
+  const warpA = [makeGrid(mulberry32((seed * 7 + 3) >>> 0), 8), makeGrid(mulberry32((seed * 7 + 31) >>> 0), 4)]
+  const warpB = [makeGrid(mulberry32((seed * 13 + 11) >>> 0), 8), makeGrid(mulberry32((seed * 13 + 37) >>> 0), 4)]
+  const elevGrids = [
+    makeGrid(mulberry32(seed >>> 0), 8),
+    makeGrid(mulberry32((seed + 1) >>> 0), 4),
+    makeGrid(mulberry32((seed + 2) >>> 0), 2),
+    makeGrid(mulberry32((seed + 3) >>> 0), 2),
+  ]
+  const moistGrids = [
+    makeGrid(mulberry32((seed + 7) >>> 0), 8),
+    makeGrid(mulberry32((seed + 8) >>> 0), 4),
+    makeGrid(mulberry32((seed + 9) >>> 0), 2),
+    makeGrid(mulberry32((seed + 10) >>> 0), 2),
+  ]
+
   let minE = Infinity
   let maxE = -Infinity
-  let minM = Infinity
-  let maxM = -Infinity
   for (let row = 0; row < TERRAIN_ROWS; row += 1) {
     for (let col = 0; col < TERRAIN_COLS; col += 1) {
       const c = hexCenter(col, row)
-      const e = sampleNoise(gridA, c.x / 8, c.y / 8) + 0.5 * sampleNoise(gridB, c.x / 4, c.y / 4)
-      const m = sampleNoise(gridM, c.x / 6, c.y / 6)
+      const wa = fbm(warpA, c.x, c.y) - 0.5
+      const wb = fbm(warpB, c.x, c.y) - 0.5
+      const px = c.x + wa * 220
+      const py = c.y + wb * 220
+      let e = fbm(elevGrids, px, py)
+      const nx = c.x / WM_W - 0.5
+      const ny = c.y / WM_H - 0.5
+      const dist = Math.min(1, Math.sqrt(nx * nx + ny * ny) / 0.72)
+      // островность: радиальная маска режет высоту к краям мира сильнее, чем к центру
+      const mask = 1 - dist * dist
+      e = e * (1 - island) + e * mask * island * 0.85
+      const idx = idxOf(col, row)
+      elevArr[idx] = e
       if (e < minE) minE = e
       if (e > maxE) maxE = e
-      if (m < minM) minM = m
-      if (m > maxM) maxM = m
-      cells.push({ col, row, e, m })
     }
   }
   const span = maxE - minE || 1
-  const mspan = maxM - minM || 1
+  for (let i = 0; i < elevArr.length; i += 1) elevArr[i] = (elevArr[i] - minE) / span
 
-  const out = new Array<string>(TERRAIN_COLS * TERRAIN_ROWS)
-  for (const cell of cells) {
-    const e = (cell.e - minE) / span
-    const m = (cell.m - minM) / mspan
-    let code = 1
-    if (e < sea) code = 2
-    else if (e > mount) code = 6
-    else if (cell.row < 3 || cell.row > TERRAIN_ROWS - 4) code = 7
-    else if (m > 0.62) code = 3
-    else if (m < 0.3) code = e < sea + 0.12 ? 4 : 5
-    else if (m < 0.42 && e < sea + 0.2) code = 8
-    out[cell.row * TERRAIN_COLS + cell.col] = String(code)
+  let minM = Infinity
+  let maxM = -Infinity
+  const rawM = new Float64Array(TERRAIN_COLS * TERRAIN_ROWS)
+  for (let row = 0; row < TERRAIN_ROWS; row += 1) {
+    for (let col = 0; col < TERRAIN_COLS; col += 1) {
+      const c = hexCenter(col, row)
+      const wa = fbm(warpB, c.x, c.y) - 0.5
+      const wb = fbm(warpA, c.x, c.y) - 0.5
+      const m = fbm(moistGrids, c.x + wa * 160, c.y + wb * 160)
+      rawM[idxOf(col, row)] = m
+      if (m < minM) minM = m
+      if (m > maxM) maxM = m
+    }
   }
-  return out.join('')
+  const mspan = maxM - minM || 1
+  for (let row = 0; row < TERRAIN_ROWS; row += 1) {
+    for (let col = 0; col < TERRAIN_COLS; col += 1) {
+      const idx = idxOf(col, row)
+      let m = (rawM[idx] - minM) / mspan
+      const e = elevArr[idx]
+      let nearWater = false
+      for (const nb of neighborsOf(col, row)) {
+        if (elevArr[idxOf(nb.col, nb.row)] < sea) {
+          nearWater = true
+          break
+        }
+      }
+      if (!nearWater) {
+        for (const nb of neighborsOf(col, row)) {
+          for (const nb2 of neighborsOf(nb.col, nb.row)) {
+            if (elevArr[idxOf(nb2.col, nb2.row)] < sea) {
+              nearWater = true
+              break
+            }
+          }
+          if (nearWater) break
+        }
+      }
+      if (nearWater) m = m * 0.8 + 0.2
+      moistArr[idx] = Math.max(0, Math.min(1, m))
+      void e
+    }
+  }
+
+  const cells = new Array<string>(TERRAIN_COLS * TERRAIN_ROWS)
+  for (let row = 0; row < TERRAIN_ROWS; row += 1) {
+    for (let col = 0; col < TERRAIN_COLS; col += 1) {
+      const idx = idxOf(col, row)
+      const e = elevArr[idx]
+      const m = moistArr[idx]
+      const temp = 1 - (Math.abs(row - TERRAIN_ROWS / 2) / (TERRAIN_ROWS / 2)) * 0.9 - e * 0.35
+      let code = 1
+      if (e < sea) code = 2
+      else if (e < sea + 0.03) code = 4
+      else if (e > mount) code = 6
+      else if (temp < 0.25 || e > 0.9) code = 7
+      else if (m > 0.6) code = 3
+      else if (m < 0.35) code = 5
+      else if (e < sea + 0.12 && m > 0.5) code = 8
+      cells[idx] = String(code)
+    }
+  }
+
+  const rivers: number[][] = []
+  const count = Math.max(0, Math.min(4, Math.round(gen.rivers)))
+  if (count > 0) {
+    const land: number[] = []
+    for (let i = 0; i < cells.length; i += 1) if (Number(cells[i]) !== 2) land.push(i)
+    land.sort((a, b) => elevArr[b] - elevArr[a])
+    const used = new Set<number>()
+    const targets = Math.min(count, land.length)
+    for (let k = 0; k < targets; k += 1) {
+      const start = land[Math.min(land.length - 1, Math.floor(((k + 0.5) * land.length) / targets))]
+      if (used.has(start)) continue
+      used.add(start)
+      const path: number[] = [start]
+      const seen = new Set<number>([start])
+      let cur = start
+      for (let step = 0; step < 200; step += 1) {
+        if (Number(cells[cur]) === 2) break
+        const col = cur % TERRAIN_COLS
+        const row = Math.floor(cur / TERRAIN_COLS)
+        let best = -1
+        let bestE = elevArr[cur]
+        for (const nb of neighborsOf(col, row)) {
+          const ni = idxOf(nb.col, nb.row)
+          if (seen.has(ni)) continue
+          if (elevArr[ni] < bestE) {
+            bestE = elevArr[ni]
+            best = ni
+          }
+        }
+        if (best < 0) break
+        path.push(best)
+        seen.add(best)
+        used.add(best)
+        cur = best
+      }
+      if (path.length > 1) rivers.push(path)
+    }
+  }
+
+  const enc = (arr: Float64Array): string => {
+    let s = ''
+    for (let i = 0; i < arr.length; i += 1) s += String.fromCharCode(32 + Math.round(arr[i] * 94))
+    return s
+  }
+
+  return { cells: cells.join(''), elev: enc(elevArr), moist: enc(moistArr), rivers }
 }
 
+export const DEFAULT_GEN: WmGen = { seed: 42, sea: 0.42, mount: 0.78, island: 0.15, rivers: 2 }
+
+export type CoastEdge = { a: number; b: number; land: number }
+
+export function coastEdges(cells: string): CoastEdge[] {
+  const out: CoastEdge[] = []
+  const total = TERRAIN_COLS * TERRAIN_ROWS
+  if (!cells || cells.length !== total) return out
+  for (let idx = 0; idx < total; idx += 1) {
+    const code = Number(cells[idx])
+    if (code <= 0) continue
+    const col = idx % TERRAIN_COLS
+    const row = Math.floor(idx / TERRAIN_COLS)
+    for (const nb of neighborsOf(col, row)) {
+      const other = idxOf(nb.col, nb.row)
+      if (other <= idx) continue
+      const oc = Number(cells[other])
+      if (oc <= 0) continue
+      const aWater = code === 2
+      const bWater = oc === 2
+      if (aWater === bWater) continue
+      out.push({ a: idx, b: other, land: aWater ? other : idx })
+    }
+  }
+  return out
+}
+
+export function collectRenderKeys(data: WorldMapData): string[] {
+  const keys: string[] = []
+  const cells = data.terrain && data.terrain.length === TERRAIN_COLS * TERRAIN_ROWS ? data.terrain : ''
+  for (let idx = 0; idx < TERRAIN_COLS * TERRAIN_ROWS; idx += 1) {
+    if (Number(cells[idx] ?? 0) <= 0) continue
+    keys.push(`wm-tf-${idx}`)
+    keys.push(`wm-tg-${idx}`)
+  }
+  for (const e of coastEdges(cells)) {
+    keys.push(`wm-cs-${e.a}-${e.b}`)
+    keys.push(`wm-cw-${e.a}-${e.b}`)
+  }
+  ;(data.rivers ?? []).forEach((path, ri) => {
+    for (let si = 0; si < Math.max(0, path.length - 1); si += 1) keys.push(`wm-rv-${ri}-${si}`)
+  })
+  for (const r of data.regions) keys.push(`wm-rg-${r.id}`)
+  for (const r of data.roads) keys.push(`wm-rd-${r.id}`)
+  for (const l of data.labels) keys.push(`wm-lb-${l.id}`)
+  return keys
+}
+
+
+const MID_FIELD = 'O'.repeat(TERRAIN_COLS * TERRAIN_ROWS)
 
 export function emptyWorldMap(): WorldMapData {
   return {
@@ -197,6 +408,10 @@ export function emptyWorldMap(): WorldMapData {
     view: { zoom: 1, panX: 0, panY: 0 },
     layers: { regions: true, roads: true, labels: true, grid: true, names: true, terrain: true },
     terrain: '',
+    gen: { ...DEFAULT_GEN },
+    elev: MID_FIELD,
+    moist: MID_FIELD,
+    rivers: [],
   }
 }
 
@@ -205,13 +420,29 @@ export function parseWorldMap(raw: string | null | undefined): WorldMapData {
   try {
     const v = JSON.parse(raw) as Partial<WorldMapData>
     const base = emptyWorldMap()
+    const gen = v.gen && typeof v.gen.seed === 'number' ? { ...DEFAULT_GEN, ...v.gen } : undefined
+    const terrain = typeof v.terrain === 'string' ? v.terrain : ''
+    let elev = typeof v.elev === 'string' && v.elev.length === TERRAIN_COLS * TERRAIN_ROWS ? v.elev : undefined
+    let moist = typeof v.moist === 'string' && v.moist.length === TERRAIN_COLS * TERRAIN_ROWS ? v.moist : undefined
+    let rivers = Array.isArray(v.rivers) ? (v.rivers as number[][]) : undefined
+    if ((!elev || !moist) && gen) {
+      // legacy-книга: пересчитываем только поля высот/влажности и реки, коды биомов не трогаем
+      const computed = generateTerrain(gen)
+      elev = elev ?? computed.elev
+      moist = moist ?? computed.moist
+      rivers = rivers ?? computed.rivers
+    }
     return {
       regions: Array.isArray(v.regions) ? v.regions : base.regions,
       labels: Array.isArray(v.labels) ? v.labels : base.labels,
       roads: Array.isArray(v.roads) ? v.roads : base.roads,
       view: v.view && typeof v.view.zoom === 'number' ? v.view : base.view,
       layers: v.layers ? { ...base.layers, ...v.layers } : base.layers,
-      terrain: typeof v.terrain === 'string' ? v.terrain : '',
+      terrain,
+      gen: gen ?? { ...DEFAULT_GEN },
+      elev: elev ?? base.elev!,
+      moist: moist ?? base.moist!,
+      rivers: rivers ?? [],
     }
   } catch {
     return emptyWorldMap()
@@ -240,6 +471,32 @@ export function validateWorldMap(data: WorldMapData): string | null {
     for (const ch of t) {
       if (ch < '0' || ch > '8') return 'bad_terrain'
     }
+  }
+  const total = TERRAIN_COLS * TERRAIN_ROWS
+  for (const field of [data.elev, data.moist]) {
+    if (field === undefined) continue
+    if (typeof field !== 'string' || field.length !== total) return 'bad_field'
+    for (const ch of field) {
+      const code = ch.charCodeAt(0) - 32
+      if (code < 0 || code > 94) return 'bad_field'
+    }
+  }
+  if (data.rivers !== undefined) {
+    if (!Array.isArray(data.rivers)) return 'bad_rivers'
+    for (const path of data.rivers) {
+      if (!Array.isArray(path) || path.length === 0) return 'bad_rivers'
+      for (const i of path) {
+        if (!Number.isInteger(i) || i < 0 || i >= total) return 'bad_rivers'
+      }
+    }
+  }
+  if (data.gen !== undefined) {
+    const g = data.gen
+    if (!Number.isFinite(g.seed)) return 'bad_gen'
+    if (!Number.isFinite(g.sea) || g.sea < 0 || g.sea > 1) return 'bad_gen'
+    if (!Number.isFinite(g.mount) || g.mount < 0 || g.mount > 1) return 'bad_gen'
+    if (!Number.isFinite(g.island) || g.island < 0 || g.island > 1) return 'bad_gen'
+    if (!Number.isFinite(g.rivers) || g.rivers < 0 || g.rivers > 4) return 'bad_gen'
   }
   return null
 }
