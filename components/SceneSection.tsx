@@ -1,14 +1,17 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { Clapperboard, Save, ArrowRight } from 'lucide-react'
+import { ArrowDown, ArrowUp, Clapperboard, Save, ArrowRight, Scissors } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { HL_COLORS } from '@/lib/scenes'
 import {
   updateSceneText,
   setSceneCharacters,
   getSceneImages,
+  mergeScenes,
+  splitScene,
   type SceneRow,
   type SceneImageRow,
 } from '@/lib/actions'
@@ -27,6 +30,9 @@ function SceneCard({
   dict,
   images,
   imgsUnlocked,
+  picked,
+  onPick,
+  onSplit,
 }: {
   scene: SceneRow
   characters: { id: string; name: string }[]
@@ -36,6 +42,9 @@ function SceneCard({
   dict?: DictMap
   images?: Record<string, SceneImageRow>
   imgsUnlocked: boolean
+  picked: string[]
+  onPick: (id: string, on: boolean) => void
+  onSplit: (scene: SceneRow) => void
 }) {
   const { t } = useLang()
   const router = useRouter()
@@ -85,12 +94,21 @@ function SceneCard({
   return (
     <details className="acc" open={defaultOpen}>
       <summary className="acc-head">
+        <input
+          type="checkbox"
+          checked={picked.includes(scene.id)}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => onPick(scene.id, e.target.checked)}
+        />
         <Clapperboard size={15} style={{ color: 'var(--gold)' }} />
         <span className="acc-title">{scene.title || t('scAuto', { n: index + 1 })}</span>
         <span className="chip">{scene.chapterTitle}</span>
       </summary>
       <div className="acc-body space-y-3 pt-3">
         <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-ghost btn-sm" title={t('msSplit')} onClick={() => onSplit(scene)} data-ms-split="1">
+            <Scissors size={13} /> {t('msSplit')}
+          </button>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -201,8 +219,66 @@ export default function SceneSection({
   dict?: DictMap
 }) {
   const { t } = useLang()
+  const router = useRouter()
   const { unlocked: imgsUnlocked } = usePremium('inlineImages')
   const [imgMap, setImgMap] = useState<Record<string, SceneImageRow>>({})
+  const [picked, setPicked] = useState<string[]>([])
+  const [mergeOpen, setMergeOpen] = useState(false)
+  const [mergeTitle, setMergeTitle] = useState('')
+  const [mergeOrder, setMergeOrder] = useState<string[]>([])
+  const [splitFor, setSplitFor] = useState<SceneRow | null>(null)
+  const [splitPos, setSplitPos] = useState(0)
+  const [splitSecond, setSplitSecond] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+
+  const openMerge = () => {
+    setMergeOrder(picked)
+    setMergeTitle('')
+    setMsg(null)
+    setMergeOpen(true)
+  }
+
+  const moveInOrder = (i: number, dir: -1 | 1) => {
+    const to = i + dir
+    if (to < 0 || to >= mergeOrder.length) return
+    setMergeOrder((prev) => {
+      const next = [...prev]
+      const [cur] = next.splice(i, 1)
+      next.splice(to, 0, cur)
+      return next
+    })
+  }
+
+  const confirmMerge = async () => {
+    const first = scenes.find((s) => s.id === mergeOrder[0])
+    if (!first || !mergeTitle.trim() || mergeOrder.length < 2) return
+    setBusy(true)
+    const res = await mergeScenes(bookId, first.chapterId, mergeOrder, mergeTitle.trim())
+    setBusy(false)
+    if (res.ok) {
+      setPicked([])
+      setMergeOpen(false)
+      setMsg(t('msDone'))
+      router.refresh()
+    } else {
+      setMsg(res.error === 'bad_input' ? t('msNeedTwo') : t('msBadSplit'))
+    }
+  }
+
+  const confirmSplit = async () => {
+    if (!splitFor) return
+    setBusy(true)
+    const res = await splitScene(bookId, splitFor.chapterId, splitFor.id, splitPos, splitSecond.trim() || t('msPart2'))
+    setBusy(false)
+    if (res.ok) {
+      setSplitFor(null)
+      setMsg(t('msDone'))
+      router.refresh()
+    } else {
+      setMsg(t('msBadSplit'))
+    }
+  }
   useEffect(() => {
     if (!imgsUnlocked) {
       setImgMap({})
@@ -245,12 +321,129 @@ export default function SceneSection({
                   dict={dict}
                   images={imgMap}
                   imgsUnlocked={imgsUnlocked}
+                  picked={picked}
+                  onPick={(id, on) => setPicked((cur) => (on ? [...cur, id] : cur.filter((x) => x !== id)))}
+                  onSplit={(s) => {
+                    setSplitFor(s)
+                    setSplitPos(Math.floor(s.text.length / 2))
+                    setSplitSecond('')
+                    setMsg(null)
+                  }}
                 />
               ))}
             </div>
           </section>
         ))}
       </div>
+      {picked.length > 0 && (
+        <div className="card p-2 flex flex-wrap items-center gap-2 mt-3" data-scenes-panel="1">
+          <span className="chip text-xs">{t('msSelected', { n: String(picked.length) })}</span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={picked.length < 2}
+            onClick={openMerge}
+            data-ms-merge="1"
+          >
+            {t('msMergeScenes')}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicked([])}>
+            {t('msClearSel')}
+          </button>
+          {picked.length < 2 && <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('msNeedTwo')}</span>}
+          {msg && <span className="text-xs" style={{ color: 'var(--soft)' }}>{msg}</span>}
+        </div>
+      )}
+      {mergeOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-6"
+            style={{ background: 'rgba(20, 17, 14, 0.45)', zIndex: 360 }}
+            onClick={() => setMergeOpen(false)}
+          >
+            <div
+              className="card p-5 w-full max-w-lg space-y-3"
+              style={{ maxHeight: '86vh', overflowY: 'auto' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="font-bold">{t('msMergeScenes')}</div>
+              <label className="text-xs" style={{ color: 'var(--soft)' }}>{t('msTitle')}</label>
+              <input className="input" value={mergeTitle} onChange={(e) => setMergeTitle(e.target.value)} />
+              <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('msOrder')}</div>
+              <div className="space-y-1">
+                {mergeOrder.map((id, i) => (
+                  <div key={id} className="flex items-center gap-1.5 text-xs">
+                    <span className="flex-1 truncate">{scenes.find((s) => s.id === id)?.title ?? id}</span>
+                    <button type="button" className="mini-btn" onClick={() => moveInOrder(i, -1)}>
+                      <ArrowUp size={13} />
+                    </button>
+                    <button type="button" className="mini-btn" onClick={() => moveInOrder(i, 1)}>
+                      <ArrowDown size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMergeOpen(false)}>
+                  {t('msCancel')}
+                </button>
+                <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void confirmMerge()}>
+                  {t('msConfirm')}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+      {splitFor &&
+        createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-6"
+            style={{ background: 'rgba(20, 17, 14, 0.45)', zIndex: 360 }}
+            onClick={() => setSplitFor(null)}
+          >
+            <div
+              className="card p-5 w-full max-w-xl space-y-3"
+              style={{ maxHeight: '86vh', overflowY: 'auto' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="font-bold">{t('msSplit')}</div>
+              <textarea
+                className="textarea text-xs"
+                rows={6}
+                value={splitFor.text}
+                onClick={(e) => setSplitPos(e.currentTarget.selectionStart ?? 0)}
+                onKeyUp={(e) => setSplitPos(e.currentTarget.selectionStart ?? 0)}
+                onChange={() => {}}
+                readOnly
+              />
+              <div className="text-xs" style={{ color: 'var(--soft)' }}>
+                {t('msSplitAt')}: {splitPos}
+              </div>
+              <div className="text-xs">
+                <div>{t('msLeft')}: {splitFor.text.slice(0, splitPos).length} — «{splitFor.text.slice(Math.max(0, splitPos - 60), splitPos)}»</div>
+                <div>{t('msRight')}: {splitFor.text.slice(splitPos).length} — «{splitFor.text.slice(splitPos, splitPos + 60)}»</div>
+              </div>
+              <label className="text-xs" style={{ color: 'var(--soft)' }}>{t('msSecondTitle')}</label>
+              <input
+                className="input"
+                value={splitSecond}
+                placeholder={`${t('msSecondTitle')} 2`}
+                onChange={(e) => setSplitSecond(e.target.value)}
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSplitFor(null)}>
+                  {t('msCancel')}
+                </button>
+                <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void confirmSplit()}>
+                  {t('msSplitConfirm')}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
     </div>
   )
 }

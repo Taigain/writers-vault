@@ -169,6 +169,7 @@ export default async function Home() {
         >
           <IdeaBoard
             notes={ideaNotes.map((n) => ({ id: n.id, text: n.text, x: n.x, y: n.y, color: n.color }))}
+            books={books.map((b) => ({ id: b.id, title: b.title }))}
           />
           <p className="text-xs mt-2" style={{ color: 'var(--soft)' }}>{tr(lang, 'ibHint')}</p>
         </CollapsibleSection>

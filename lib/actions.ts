@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { prisma, schemaReady } from './prisma'
 import { revalidatePath } from 'next/cache'
@@ -15,6 +15,7 @@ import { mdSlug } from './markdown'
 import { parseFb2 } from './fb2'
 import { getPlotTemplate } from './plottemplates'
 import { CHAR_SECTION_KEYS } from './charSections'
+import { appendSceneBlock, joinInteriors, mergeSceneBlocks, parseSceneBlocks, splitSceneBlock } from './scenetools'
 import { parseWorldMap, validateWorldMap, type WorldMapData } from './worldmap'
 
 const validRole = (role: string): string =>
@@ -2863,6 +2864,110 @@ export async function updateIdeaNote(
 export async function deleteIdeaNote(id: string) {
   await schemaReady
   await prisma.ideaNote.delete({ where: { id } })
+}
+
+export async function getChapterOptions(bookId: string) {
+  await schemaReady
+  return prisma.chapter.findMany({
+    where: { bookId },
+    orderBy: { order: 'asc' },
+    select: { id: true, title: true, order: true },
+  })
+}
+
+export async function mergeIdeasToScene(
+  bookId: string,
+  chapterId: string,
+  title: string,
+  ideaIds: string[],
+  deleteAfter: boolean,
+): Promise<{ ok: true } | { ok: false; error: 'bad_input' | 'not_found' }> {
+  await schemaReady
+  const cleanTitle = title.trim()
+  if (!cleanTitle || ideaIds.length === 0) return { ok: false, error: 'bad_input' }
+  const ch = await prisma.chapter.findUnique({
+    where: { id: chapterId },
+    select: { id: true, title: true, content: true, bookId: true },
+  })
+  if (!ch || ch.bookId !== bookId) return { ok: false, error: 'not_found' }
+  const ideas = await prisma.ideaNote.findMany({ where: { id: { in: ideaIds } }, select: { id: true, text: true } })
+  if (ideas.length !== ideaIds.length) return { ok: false, error: 'not_found' }
+  const ordered = ideaIds.map((id) => ideas.find((x) => x.id === id)?.text ?? '')
+  const interior = joinInteriors(ordered.filter((t) => t.trim().length > 0))
+  if (!interior.trim()) return { ok: false, error: 'bad_input' }
+  await saveChapter(ch.id, ch.title, appendSceneBlock(ch.content, cleanTitle, interior), { noStats: true })
+  if (deleteAfter) await prisma.ideaNote.deleteMany({ where: { id: { in: ideaIds } } })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true }
+}
+
+export async function mergeScenes(
+  bookId: string,
+  chapterId: string,
+  sceneIds: string[],
+  title: string,
+): Promise<{ ok: true } | { ok: false; error: 'bad_input' | 'not_found' }> {
+  await schemaReady
+  const cleanTitle = title.trim()
+  if (!cleanTitle || sceneIds.length < 2) return { ok: false, error: 'bad_input' }
+  const ch = await prisma.chapter.findUnique({
+    where: { id: chapterId },
+    select: { id: true, title: true, content: true, bookId: true },
+  })
+  if (!ch || ch.bookId !== bookId) return { ok: false, error: 'not_found' }
+  const spans = await loadSceneSpans(chapterId)
+  const picked = sceneIds.map((id) => spans.find((s) => s.id === id))
+  if (picked.some((s) => !s)) return { ok: false, error: 'not_found' }
+  const blocks = parseSceneBlocks(ch.content)
+  const indices: number[] = []
+  for (const s of picked as SceneSpan[]) {
+    const idx = blocks.findIndex((b) => b.start === s.start && b.title === s.title)
+    if (idx < 0) return { ok: false, error: 'not_found' }
+    indices.push(idx)
+  }
+  const next = mergeSceneBlocks(ch.content, indices, cleanTitle)
+  await saveChapter(ch.id, ch.title, next, { noStats: true })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true }
+}
+
+export async function splitScene(
+  bookId: string,
+  chapterId: string,
+  sceneId: string,
+  pos: number,
+  secondTitle: string,
+): Promise<{ ok: true } | { ok: false; error: 'bad_input' | 'bad_split' | 'not_found' }> {
+  await schemaReady
+  const cleanSecond = secondTitle.trim()
+  if (!cleanSecond) return { ok: false, error: 'bad_input' }
+  const ch = await prisma.chapter.findUnique({
+    where: { id: chapterId },
+    select: { id: true, title: true, content: true, bookId: true },
+  })
+  if (!ch || ch.bookId !== bookId) return { ok: false, error: 'not_found' }
+  const spans = await loadSceneSpans(chapterId)
+  const target = spans.find((s) => s.id === sceneId)
+  if (!target) return { ok: false, error: 'not_found' }
+  const blocks = parseSceneBlocks(ch.content)
+  const idx = blocks.findIndex((b) => b.start === target.start && b.title === target.title)
+  if (idx < 0) return { ok: false, error: 'not_found' }
+  const res = splitSceneBlock(ch.content, idx, pos, cleanSecond)
+  if (!res.ok) return { ok: false, error: 'bad_split' }
+  await saveChapter(ch.id, ch.title, res.next, { noStats: true })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true }
+}
+
+type SceneSpan = { id: string; title: string; start: number; end: number; order: number }
+
+async function loadSceneSpans(chapterId: string): Promise<SceneSpan[]> {
+  const rows = await prisma.scene.findMany({
+    where: { chapterId },
+    select: { id: true, title: true, start: true, end: true, order: true },
+    orderBy: { order: 'asc' },
+  })
+  return rows
 }
 
 // --- AUTHOR PROFILE ---
