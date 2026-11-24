@@ -20,6 +20,42 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 }
 
+const PROTOCOL = 'writersvault'
+
+app.setAsDefaultProtocolClient(PROTOCOL)
+
+let pendingDeepLink = null
+
+function parsePaymentDeepLink(raw) {
+  if (typeof raw !== 'string' || !raw.startsWith(PROTOCOL + ':')) return null
+  try {
+    const url = new URL(raw)
+    if (url.hostname !== 'payment' || url.pathname.replace(/\/+$/, '') !== '/success') return null
+    const paymentId = url.searchParams.get('paymentId')
+    if (!paymentId) return null
+    return `/payment/success?paymentId=${encodeURIComponent(paymentId)}`
+  } catch (e) {
+    return null
+  }
+}
+
+function openDeepLink(raw) {
+  const route = parsePaymentDeepLink(raw)
+  if (!route) return
+  if (mainWindow && PORT) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+    mainWindow.loadURL(`http://${HOST}:${PORT}${route}`)
+  } else {
+    pendingDeepLink = route
+  }
+}
+
+app.on('open-url', (event, url) => {
+  event.preventDefault()
+  openDeepLink(url)
+})
+
 function log(msg) {
   if (!logStream) return
   try {
@@ -468,6 +504,8 @@ function setupSpellcheck(win) {
 }
 
 /* ---------- старт ---------- */
+for (const arg of process.argv.slice(1)) openDeepLink(arg)
+
 app.whenReady().then(async () => {
   logStream = fs.createWriteStream(logFile(), { flags: 'w' })
   log('app ready, version ' + app.getVersion())
@@ -491,12 +529,20 @@ app.whenReady().then(async () => {
       mainWindow.loadURL(`http://${HOST}:${PORT}/`)
       setupSpellcheck(mainWindow)
       setupAutoUpdate()
+      if (pendingDeepLink) {
+        const route = pendingDeepLink
+        pendingDeepLink = null
+        mainWindow.loadURL(`http://${HOST}:${PORT}${route}`)
+      }
     },
     () => showFailure('Сервер не ответил за отведённое время.'),
   )
 })
 
-app.on('second-instance', () => {
+app.on('second-instance', (_event, argv) => {
+  if (Array.isArray(argv)) {
+    for (const arg of argv) openDeepLink(arg)
+  }
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore()
     mainWindow.focus()

@@ -51,6 +51,12 @@
     "artifactName": "Writers-Vault-Setup-${version}.${ext}",
     "copyright": "© 2026 Taiga Develop",
     "compression": "maximum",
+    "protocols": [
+      {
+        "name": "Writer's Vault Payment",
+        "schemes": ["writersvault"]
+      }
+    ],
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
