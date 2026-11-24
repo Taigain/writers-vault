@@ -14,7 +14,7 @@ import {
   type LicenseDevice,
   type LicenseKind,
 } from '@/lib/licenseClient'
-import { premiumShown, type PremiumKey } from '@/lib/premium'
+import { PREMIUM_OPEN, premiumShown, type PremiumKey } from '@/lib/premium'
 import LicenseDialog from './LicenseDialog'
 
 export type LicenseUIState = {
@@ -51,9 +51,10 @@ export function usePremium(key: PremiumKey) {
   const { state, open } = useLicense()
   const dev = process.env.NODE_ENV === 'development'
   const shown = dev || premiumShown(key)
+  if (PREMIUM_OPEN) return { shown, unlocked: shown, open, openMode: true }
   const adminPremium = state.isAdmin && state.adminView === 'premium'
   const unlocked = shown && (dev || adminPremium || state.kind === 'pro' || inTrial(state))
-  return { shown, unlocked, open }
+  return { shown, unlocked, open, openMode: false }
 }
 
 function initialView(): 'premium' | 'free' {
@@ -86,6 +87,7 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
   }, [])
 
   const refresh = useCallback(async () => {
+    if (PREMIUM_OPEN) return
     applyCache()
     try {
       const hb = await heartbeat(isStatsOptIn() ? buildCounters({ words: 0, chapters: 0, footnotes: 0, images: 0, cloudUploads: 0 }) : undefined)
@@ -113,6 +115,7 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
   }, [applyCache])
 
   useEffect(() => {
+    if (PREMIUM_OPEN) return
     applyCache()
     void getDeviceId()
     void refresh()

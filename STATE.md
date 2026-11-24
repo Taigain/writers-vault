@@ -1,5 +1,5 @@
 # Writer's Vault — операционное состояние
-Обновлено: 19.11.2026 (фиксация №32). Точка правды: релиз 1.7.0 ожидает команды автора.
+Обновлено: 19.11.2026 (фиксация №33). Точка правды: релиз 1.7.0 ожидает команды автора.
 
 ## Выпущено
 - ≤ 1.6.11: ядро, словарь, линтер, экспорты, снимки книг, сканер меток, сноски F1+F2 с
@@ -90,6 +90,12 @@ PNG-экспортом; WorldSection с режимом в localStorage post-moun
 appendSceneBlock/safeSplitPos; экшены mergeScenes/splitScene/mergeIdeasToScene без гейтов, noStats,
 снимок штатный; выбор чекбоксами в SceneSection и IdeaBoard, диалоги через порталы; позиция
 объединённого блока — у самой левой выбранной сцены.
+Платёжный контур (ЮKassa): vault-api расширен маршрутами create (POST, email+deviceId, чек 54-ФЗ
+с vat_code из env), webhook (перезапрос платежа GET /payments/{id}, идемпотентность через
+ProcessedEvent), status (polling ключа) и refund (админ-гейт, refunds.create); PAYMENTS_ENABLED
+и YOOKASSA_RETURN_URL/VAT_CODE в env. writer-app: checkout с обязательным email и ссылкой на
+оферту, страницы /payment/success (polling 60 с + копирование ключа) и /payment/fail, оферта
+/offer (14 дней возврата), FAQ «Оплата, чек и возврат», exit-режим NEXT_PUBLIC_PREMIUM_OPEN.
 
 ### Блоки, требующие работы до релиза
 - Релизный цикл 1.7.0: bump версии, dist:win, три состояния лицензионных флагов, тег v1.7.0,
@@ -136,6 +142,8 @@ appendSceneBlock/safeSplitPos; экшены mergeScenes/splitScene/mergeIdeasToS
   ключей проверяется юнитом collectRenderKeys.
 - **Перестройка контента:** перестройка контента главы только через parse-rebuild одним проходом;
   splice по сохранённым start/end запрещён (офсеты съезжают после первой замены).
+- **Webhook ЮKassa:** проверяется перезапросом платежа из API; тело уведомления не является
+  источником истины.
 
 
 ## Не проверено после последних правок
@@ -181,6 +189,8 @@ appendSceneBlock/safeSplitPos; экшены mergeScenes/splitScene/mergeIdeasToS
   BookBar; эстетический проход; Yandex Speller opt-in.
 - **Доска идей:** переработать смысл и привязку к книге (IdeaNote без bookId), ценность слияния
   идей→сцена под вопросом.
+- **Мобильные платежи 2.0:** IAP сторов или веб-покупка + лицензионный файл; SDK ЮKassa для
+  цифрового разблока в приложении не применять.
 
 ## Процедура релиза
 Документарный пакет (эта задача) → bump 1.7.0 в package.json и lib/appinfo.ts → dist:win →

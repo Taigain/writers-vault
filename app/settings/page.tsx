@@ -305,6 +305,9 @@ export default function SettingsPage() {
             <input type="checkbox" checked={statsOn} onChange={(e) => toggleStats(e.target.checked)} />
             {t('licStatsOptin')}
           </label>
+          <a className="text-xs" href="/offer" style={{ color: 'var(--soft)' }} data-offer-link="1">
+            {t('licOfferLink')}
+          </a>
         </div>
       </section>
       )}

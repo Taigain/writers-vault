@@ -147,6 +147,37 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 
 const normalizeKind = (s: unknown): LicenseKind => (s === 'trial' || s === 'pro' ? s : 'free')
 
+export async function createCheckout(
+  email: string,
+  promo?: string,
+): Promise<{ ok: true; confirmationUrl: string; paymentId: string } | { ok: false; error: string }> {
+  const r = await post<{ confirmation_url?: string; paymentId?: string; error?: string }>(
+    '/api/v1/payment/yookassa/create',
+    { email, deviceId: getDeviceId(), promo },
+  )
+  if (!r.confirmation_url || !r.paymentId) return { ok: false, error: r.error ?? 'payments_unavailable' }
+  return { ok: true, confirmationUrl: r.confirmation_url, paymentId: r.paymentId }
+}
+
+export async function paymentStatus(
+  paymentId: string,
+): Promise<{ status: string; licenseKey: string | null }> {
+  const base = licenseApiBase()
+  if (!base) throw new LicenseNetError('no_api_base')
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+  try {
+    const res = await fetch(`${base}/api/v1/payment/yookassa/status?paymentId=${encodeURIComponent(paymentId)}`, {
+      signal: ctrl.signal,
+    })
+    if (!res.ok) throw new LicenseNetError('http_' + res.status)
+    const data = (await res.json()) as { status?: string; licenseKey?: string | null }
+    return { status: data.status ?? 'pending', licenseKey: data.licenseKey ?? null }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function trial(email?: string): Promise<TrialResult> {
   const r = await post<{
     ok?: boolean

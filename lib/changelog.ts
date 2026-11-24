@@ -26,6 +26,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'Настраиваемые поля персонажей (премиум): собственные поля проекта с типами «текст», «заметка» и «число», управление списком полей из досье и реестра, складные группы досье с перестановкой секций и сохранением порядка на книгу',
       'Карта мира (премиум): гексагональный рельеф с восемью биомами и процедурной основой по зерну, кисть рельефа, регионы-полигоны, метки с привязкой к местам книги, дороги, слои, полноэкранный режим с панелями управления и экспорт PNG по имени книги',
       'Слияние и разделение сцен: несколько сцен главы объединяются в одну с сохранением порядка и всех маркеров, большая сцена делится кликом по тексту на две части; заметки доски идей можно собрать в сцену выбранной главы; операции создают снимок для отката и не накручивают цели',
+      'Оплата премиума через ЮKassa: чек 54-ФЗ, возврат 14 дней, ключ в кабинете',
       'Серверные гейты облачного резерва (cloudPremiumOk), чистка маркеров погибших сцен, двухступенчатые флаги лицензионного контура',
     ],
     en: [
@@ -45,6 +46,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'Custom character fields (premium): project-owned fields of text, note and number types, field list management from the dossier and the registry, collapsible dossier groups with section reordering saved per book',
       'World map (premium): hex terrain with eight biomes and a seeded procedural base, terrain brush, polygon regions, labels linked to the book places, roads, layers, fullscreen mode with control panels and PNG export named after the book',
       'Scene merge and split: several scenes of a chapter merge into one preserving order and all markers, a large scene splits into two parts at a click in the text; idea-board notes can be gathered into a scene of a chosen chapter; operations create a snapshot for undo and do not inflate goals',
+      'Premium payments via YooKassa: 54-FZ receipt, 14-day refund, key in the cabinet',
       'Server side gates for cloud backup (cloudPremiumOk), marker sweeps for dead scenes, two-step license-contour flags',
     ],
   },

@@ -8,17 +8,17 @@ import {
   LicenseNetError,
   activate,
   cabinetToken,
+  createCheckout,
   getDeviceId,
   isConfigured,
   licenseApiBase,
-  paymentUrl,
   readCache,
   releaseDevice,
   setToken,
   trial,
   writeCache,
 } from '@/lib/licenseClient'
-import { PAYMENTS_ENABLED } from '@/lib/premium'
+import { PAYMENTS_ENABLED, PREMIUM_OPEN } from '@/lib/premium'
 import { APP_URL, DONATE_LINKS } from '@/lib/appinfo'
 
 export default function LicenseDialog({ onClose }: { onClose: () => void }) {
@@ -28,6 +28,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [promo, setPromo] = useState<string | null>(null)
+  const [buyEmail, setBuyEmail] = useState('')
   const left = state.trialEndsAt
     ? Math.max(0, Math.ceil((new Date(state.trialEndsAt).getTime() - Date.now()) / 86400000))
     : 0
@@ -66,15 +67,24 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
     }
   }
   const doBuy = async () => {
-    setBusy(true)
-    setErr(null)
-    const check = await paymentUrl(promo ?? undefined)
-    setBusy(false)
-    if (!check.ok) {
-      setErr(t('licPayUnavailable'))
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(buyEmail.trim())) {
+      setErr(t('licEmailRequired'))
       return
     }
-    window.open(check.url, '_blank', 'noopener,noreferrer')
+    setBusy(true)
+    setErr(null)
+    try {
+      const r = await createCheckout(buyEmail.trim(), promo ?? undefined)
+      if (!r.ok) {
+        setErr(t('licPayUnavailable'))
+        return
+      }
+      window.location.href = r.confirmationUrl
+    } catch (e) {
+      if (e instanceof LicenseNetError) setErr(t('licPayUnavailable'))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const doActivate = async () => {
@@ -142,7 +152,9 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="text-sm" style={{ color: 'var(--soft)' }}>{statusLine}</div>
-        {!isConfigured() ? (
+        {PREMIUM_OPEN ? (
+          <div className="text-sm" data-lic-open-banner="1">{t('licOpenBanner')}</div>
+        ) : !isConfigured() ? (
           <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('licNetStub')}</div>
         ) : (
           <>
@@ -158,9 +170,21 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
         )}
         <div className="flex flex-wrap gap-2">
           {PAYMENTS_ENABLED ? (
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={doBuy}>
-              {t('licBuy')}
-            </button>
+            <>
+              <input
+                className="input flex-1"
+                placeholder={t('licEmailPh')}
+                value={buyEmail}
+                onChange={(e) => setBuyEmail(e.target.value)}
+                data-checkout-email="1"
+              />
+              <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={doBuy}>
+                {t('licBuy')}
+              </button>
+              <a className="text-xs self-center" href="/offer" style={{ color: 'var(--soft)' }} data-offer-link="1">
+                {t('licOfferLink')}
+              </a>
+            </>
           ) : (
             <button disabled className="btn btn-ghost btn-sm" title={t('licPaySoon')}>
               {t('licBuy')}

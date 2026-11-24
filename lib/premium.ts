@@ -14,6 +14,12 @@ export const PREMIUM_LAUNCH = true
 
 export const LICENSE_NET = Boolean(process.env.NEXT_PUBLIC_LICENSE_API_URL)
 export const PAYMENTS_ENABLED = process.env.NEXT_PUBLIC_PAYMENTS_ENABLED === '1'
+/**
+ * Exit-режим: премиум открыт всем без сервера лицензий.
+ * Включается NEXT_PUBLIC_PREMIUM_OPEN=1 — покупка/триал/кабинет скрыты,
+ * heartbeat не выполняется, данные и текст остаются локальными.
+ */
+export const PREMIUM_OPEN = process.env.NEXT_PUBLIC_PREMIUM_OPEN === '1'
 
 export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' | 'public' }> = {
   cloudSync: { visible: 'public' },
@@ -29,4 +35,5 @@ export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' |
 }
 
 export const premiumShown = (k: PremiumKey) =>
-  PREMIUM_CATALOG[k].visible !== 'hidden' && (process.env.NODE_ENV === 'development' || LICENSE_NET)
+  PREMIUM_CATALOG[k].visible !== 'hidden' &&
+  (PREMIUM_OPEN || process.env.NODE_ENV === 'development' || LICENSE_NET)

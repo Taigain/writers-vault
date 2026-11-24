@@ -96,6 +96,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     },
     {
       group: 'Редактор и текст',
+      q: 'Оплата, чек и возврат',
+      a: 'Оплата проходит через ЮKassa; чек по 54-ФЗ приходит на почту, указанную при оплате. Лицензия пожизненная и привязана к кабинету: после оплаты статус Pro появляется в кабинете автоматически, ключ можно скопировать там же. Возврат возможен в течение 14 дней без объяснения причин — запрос на support@writersvault.ru, возврат тем же способом оплаты. Условия полностью изложены в публичной оферте (ссылка в кабинете). При выходе проекта из поддержки премиум может быть открыт всем пользователям без сервера — данные и текст остаются локальными у автора.',
+    },
+    {
+      group: 'Редактор и текст',
       q: 'Приватность и обезличенная статистика',
       a: 'Все ваши книги, персонажи, заметки и тексты хранятся только локально в SQLite-базе приложения. Облачный резерв (премиум) выгружает пакеты .wvproj в папки ваших облачных клиентов — приложение не видит содержимое файлов и не хранит их на своих серверах. Обезличенная статистика (бакеты количества слов/глав, счётчики использования сносок, иллюстраций, облачных выгрузок, версия приложения и операционная система) отправляется на сервер лицензий только при включённом тумблере в настройках. Мы никогда не собираем названия книг, тексты, имена персонажей, пути к файлам или любые другие данные, которые могли бы идентифицировать вас или ваш контент. Тумблер можно выключить в любой момент, статистика перестаёт отправляться немедленно.',
     },
@@ -422,6 +427,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       group: 'Editor & text',
       q: 'License, trial and personal cabinet',
       a: 'The app grants a full 14-day trial without limits. After the trial or during it you can buy a lifetime license (1890₽, promo 1490₽ until the trial ends) via YooKassa. The license is bound to a device (a UUID in localStorage) and supports up to three devices with unlinking from the personal cabinet. A heartbeat every 7 days and whenever the network returns refreshes the status; lost connectivity never disables a paid premium — the cache of the last check keeps the state indefinitely. The personal cabinet opens from a button in the license window (only in the Pro status) and lists devices, activation codes and payment history. The admin toggle "View: Regular" temporarily hides premium slices for display control. Anonymized statistics (word/chapter buckets, feature counters, version and OS) are sent only while the toggle in settings is on and never contain titles, texts, names or paths.',
+    },
+    {
+      group: 'Editor & text',
+      q: 'Payment, receipt and refund',
+      a: 'Payment goes through YooKassa; the 54-FZ receipt is emailed to the address given at checkout. The licence is lifetime and bound to the cabinet: after payment the Pro status appears in the cabinet automatically, and the key can be copied there. A refund is possible within 14 days without explanation — email support@writersvault.ru; the refund is issued by the original payment method. The full terms are in the public offer (link in the cabinet). If the project ever leaves support, premium may be opened to all users without a server — data and text stay local to the author.',
     },
     {
       group: 'Editor & text',
