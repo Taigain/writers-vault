@@ -14,7 +14,9 @@
     "start": "next start",
     "lint": "next lint",
     "seed": "prisma db push --skip-generate",
-    "dist:win": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --win --x64 --dir && node scripts/inject-server.mjs && electron-builder --win --x64 --prepackaged dist/win-unpacked"
+    "dist:win": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --win --x64 --dir && node scripts/inject-server.mjs && electron-builder --win --x64 --prepackaged dist/win-unpacked",
+    "dist:mac": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --mac --x64",
+    "dist:linux": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --linux --x64"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
