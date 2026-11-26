@@ -14,6 +14,13 @@ export default function PaymentSuccessPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+    const promoKey = params.get('key')
+    const isPromo = params.get('promo') === '1'
+    if (isPromo && promoKey) {
+      setKey(promoKey)
+      setState('done')
+      return
+    }
     const paymentId = params.get('paymentId') ?? ''
     if (!paymentId) {
       setState('timeout')

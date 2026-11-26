@@ -27,6 +27,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'Карта мира (премиум): гексагональный рельеф с восемью биомами и процедурной основой по зерну, кисть рельефа, регионы-полигоны, метки с привязкой к местам книги, дороги, слои, полноэкранный режим с панелями управления и экспорт PNG по имени книги',
       'Слияние и разделение сцен: несколько сцен главы объединяются в одну с сохранением порядка и всех маркеров, большая сцена делится кликом по тексту на две части; заметки доски идей можно собрать в сцену выбранной главы; операции создают снимок для отката и не накручивают цели',
       'Оплата премиума через ЮKassa: чек 54-ФЗ, возврат 14 дней, ключ в кабинете',
+      'Промокоды на скидку до 100%: создание в админке, применение при оплате, бесплатная активация по промокоду без платежа',
       'Серверные гейты облачного резерва (cloudPremiumOk), чистка маркеров погибших сцен, двухступенчатые флаги лицензионного контура',
     ],
     en: [
@@ -47,6 +48,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'World map (premium): hex terrain with eight biomes and a seeded procedural base, terrain brush, polygon regions, labels linked to the book places, roads, layers, fullscreen mode with control panels and PNG export named after the book',
       'Scene merge and split: several scenes of a chapter merge into one preserving order and all markers, a large scene splits into two parts at a click in the text; idea-board notes can be gathered into a scene of a chosen chapter; operations create a snapshot for undo and do not inflate goals',
       'Premium payments via YooKassa: 54-FZ receipt, 14-day refund, key in the cabinet',
+      'Discount promo codes up to 100%: created in the admin panel, applied at checkout, free activation by promo code without a payment',
       'Server side gates for cloud backup (cloudPremiumOk), marker sweeps for dead scenes, two-step license-contour flags',
     ],
   },

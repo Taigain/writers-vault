@@ -30,20 +30,28 @@ const SECTIONS: { h: string; p: string[] }[] = [
     ],
   },
   {
-    h: '5. Возврат средств',
+    h: '5. Скидки и промокоды',
+    p: [
+      'Скидка предоставляется промокодом, который вводится при оплате. Размер скидки — от нескольких процентов до 100% стоимости лицензии; при скидке 100% лицензия активируется без платежа, чек не формируется.',
+      'Промокод действует однократно на устройство и может быть ограничен сроком действия и общим числом использований.',
+    ],
+  },
+  {
+    h: '6. Возврат средств',
     p: [
       'Возврат возможен в течение 14 дней с момента оплаты без объяснения причин.',
+      'При возврате уплаченная сумма возвращается полностью, в том числе если оплата была произведена со скидкой по промокоду: возвращается фактически уплаченная сумма.',
       'Для возврата направьте запрос на support@writersvault.ru с указанием почты, использованной при оплате. Возврат производится тем же способом оплаты, которым была произведена покупка.',
     ],
   },
   {
-    h: '6. Данные и приватность',
+    h: '7. Данные и приватность',
     p: [
       'Книги, персонажи, заметки и тексты хранятся локально на устройстве автора. Сервер лицензий хранит только статус лицензии, список устройств и обезличенную статистику при включённом тумблере.',
     ],
   },
   {
-    h: '7. Реквизиты',
+    h: '8. Реквизиты',
     p: ['Продавец: реквизиты указаны в чеке и в личном кабинете.', 'Поддержка: support@writersvault.ru'],
   },
 ]
@@ -60,11 +68,15 @@ const SECTIONS_EN: { h: string; p: string[] }[] = [
   { h: '3. Pro licence scope', p: ['Cloud backup through client folders, dictionary groups, series relations, inline illustrations, family tree, writing goals, plot templates, custom fields, world map. Everything else is free.'] },
   { h: '4. Devices', p: ['The licence is bound to the personal cabinet and supports up to three devices.'] },
   {
-    h: '5. Refunds',
-    p: ['Refunds are available within 14 days without explanation — email support@writersvault.ru; the refund is issued by the original payment method.'],
+    h: '5. Discounts and promo codes',
+    p: ['A discount is granted by a promo code entered at checkout. The discount ranges from a few percent up to 100%; at a 100% discount the licence activates without payment and no receipt is issued. A promo code works once per device and may be limited by expiry date and total usage.'],
   },
-  { h: '6. Data', p: ['Books and texts stay local; the licence server stores only the licence status, devices and anonymized statistics.'] },
-  { h: '7. Details', p: ['Seller details are in the receipt and the cabinet. Support: support@writersvault.ru'] },
+  {
+    h: '6. Refunds',
+    p: ['Refunds are available within 14 days without explanation — email support@writersvault.ru; the refund is issued by the original payment method. The amount actually paid is refunded in full, including purchases made with a promo discount.'],
+  },
+  { h: '7. Data', p: ['Books and texts stay local; the licence server stores only the licence status, devices and anonymized statistics.'] },
+  { h: '8. Details', p: ['Seller details are in the receipt and the cabinet. Support: support@writersvault.ru'] },
 ]
 
 export default function OfferPage() {

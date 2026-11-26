@@ -7,6 +7,7 @@ import { useLicense } from './LicenseProvider'
 import {
   LicenseNetError,
   activate,
+  applyPromo,
   cabinetToken,
   createCheckout,
   getDeviceId,
@@ -29,6 +30,11 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [promo, setPromo] = useState<string | null>(null)
   const [buyEmail, setBuyEmail] = useState('')
+  const [promoInput, setPromoInput] = useState('')
+  const [promoInfo, setPromoInfo] = useState<
+    { valid: true; percent: number; finalAmount: number } | { valid: false; reason: string } | null
+  >(null)
+  const [promoBusy, setPromoBusy] = useState(false)
   const left = state.trialEndsAt
     ? Math.max(0, Math.ceil((new Date(state.trialEndsAt).getTime() - Date.now()) / 86400000))
     : 0
@@ -66,6 +72,21 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
       setBusy(false)
     }
   }
+  const doApplyPromo = async () => {
+    const code = promoInput.trim()
+    if (!code) return
+    setPromoBusy(true)
+    setErr(null)
+    try {
+      const r = await applyPromo(code)
+      setPromoInfo(r)
+    } catch (e) {
+      if (e instanceof LicenseNetError) setErr(t('licPayUnavailable'))
+    } finally {
+      setPromoBusy(false)
+    }
+  }
+
   const doBuy = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(buyEmail.trim())) {
       setErr(t('licEmailRequired'))
@@ -74,9 +95,18 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
     setBusy(true)
     setErr(null)
     try {
-      const r = await createCheckout(buyEmail.trim(), promo ?? undefined)
+      const r = await createCheckout(
+        buyEmail.trim(),
+        promo ?? undefined,
+        promoInfo?.valid ? promoInput.trim().toUpperCase() : undefined,
+      )
       if (!r.ok) {
         setErr(t('licPayUnavailable'))
+        return
+      }
+      if ('promoActivated' in r) {
+        await refresh()
+        window.location.href = `/payment/success?promo=1&key=${encodeURIComponent(r.licenseKey)}`
         return
       }
       window.location.href = r.confirmationUrl
@@ -167,6 +197,45 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
           <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={doTrial}>
             <Sparkles size={14} /> {t('licTrialStart')}
           </button>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="input flex-1"
+            placeholder={t('promoLabel')}
+            value={promoInput}
+            onChange={(e) => {
+              setPromoInput(e.target.value)
+              setPromoInfo(null)
+            }}
+            data-promo-input="1"
+          />
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={promoBusy || !promoInput.trim()}
+            onClick={doApplyPromo}
+            data-promo-apply="1"
+          >
+            {t('promoApply')}
+          </button>
+        </div>
+        {promoInfo?.valid && (
+          <div className="text-xs" style={{ color: 'var(--gold)' }} data-promo-valid="1">
+            {promoInfo.percent >= 100
+              ? `${t('promoFree')} · ${t('promoValid')}`
+              : `${t('promoValid')} · ${t('promoPrice', { amount: String(promoInfo.finalAmount) })}`}
+          </div>
+        )}
+        {promoInfo && !promoInfo.valid && (
+          <div className="text-xs" style={{ color: '#8c3a2b' }} data-promo-invalid="1">
+            {promoInfo.reason === 'expired'
+              ? t('promoExpired')
+              : promoInfo.reason === 'exhausted'
+                ? t('promoExhausted')
+                : promoInfo.reason === 'used'
+                  ? t('promoUsed')
+                  : t('promoInvalid')}
+          </div>
         )}
         <div className="flex flex-wrap gap-2">
           {PAYMENTS_ENABLED ? (

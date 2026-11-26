@@ -101,6 +101,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     },
     {
       group: 'Редактор и текст',
+      q: 'Промокоды и скидка',
+      a: 'Промокод даёт скидку на пожизненную лицензию — от нескольких процентов до полной стоимости. Введите код в окне лицензии и нажмите «Применить»: панель покажет цену со скидкой, а при скидке 100% — бесплатную активацию. Скидка 100% активирует лицензию сразу, без платежа и без перехода в ЮKassa: ключ появляется в кабинете, чек не формируется, потому что платёж не проводился. Промокод действует один раз на устройство; если он просрочен, выключен или лимит использований исчерпан, панель объяснит причину. Учёт использований ведётся только после успешной оплаты или активации — применение кода без покупки ничего не расходует.',
+    },
+    {
+      group: 'Редактор и текст',
       q: 'Приватность и обезличенная статистика',
       a: 'Все ваши книги, персонажи, заметки и тексты хранятся только локально в SQLite-базе приложения. Облачный резерв (премиум) выгружает пакеты .wvproj в папки ваших облачных клиентов — приложение не видит содержимое файлов и не хранит их на своих серверах. Обезличенная статистика (бакеты количества слов/глав, счётчики использования сносок, иллюстраций, облачных выгрузок, версия приложения и операционная система) отправляется на сервер лицензий только при включённом тумблере в настройках. Мы никогда не собираем названия книг, тексты, имена персонажей, пути к файлам или любые другие данные, которые могли бы идентифицировать вас или ваш контент. Тумблер можно выключить в любой момент, статистика перестаёт отправляться немедленно.',
     },
@@ -432,6 +437,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       group: 'Editor & text',
       q: 'Payment, receipt and refund',
       a: 'Payment goes through YooKassa; the 54-FZ receipt is emailed to the address given at checkout. The licence is lifetime and bound to the cabinet: after payment the Pro status appears in the cabinet automatically, and the key can be copied there. A refund is possible within 14 days without explanation — email support@writersvault.ru; the refund is issued by the original payment method. The full terms are in the public offer (link in the cabinet). If the project ever leaves support, premium may be opened to all users without a server — data and text stay local to the author.',
+    },
+    {
+      group: 'Editor & text',
+      q: 'Promo codes and discounts',
+      a: 'A promo code gives a discount on the lifetime licence — from a few percent up to the full price. Enter the code in the licence window and press "Apply": the panel shows the discounted price, and at a 100% discount it shows free activation. A 100% discount activates the licence immediately, with no payment and no redirect to YooKassa: the key appears in the cabinet and no receipt is issued because no payment was made. The promo code works once per device; if it has expired, is disabled or its usage limit is reached, the panel explains the reason. Usage is counted only after a successful payment or activation — applying a code without buying consumes nothing.',
     },
     {
       group: 'Editor & text',

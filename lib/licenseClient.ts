@@ -147,14 +147,36 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 
 const normalizeKind = (s: unknown): LicenseKind => (s === 'trial' || s === 'pro' ? s : 'free')
 
+export async function applyPromo(
+  code: string,
+): Promise<{ valid: true; percent: number; finalAmount: number } | { valid: false; reason: string }> {
+  const r = await post<{ valid?: boolean; percent?: number; finalAmount?: number; reason?: string }>(
+    '/api/v1/payment/yookassa/apply-promo',
+    { code, deviceId: getDeviceId() },
+  )
+  if (r.valid && typeof r.percent === 'number' && typeof r.finalAmount === 'number') {
+    return { valid: true, percent: r.percent, finalAmount: r.finalAmount }
+  }
+  return { valid: false, reason: r.reason ?? 'invalid' }
+}
+
 export async function createCheckout(
   email: string,
   promo?: string,
-): Promise<{ ok: true; confirmationUrl: string; paymentId: string } | { ok: false; error: string }> {
-  const r = await post<{ confirmation_url?: string; paymentId?: string; error?: string }>(
-    '/api/v1/payment/yookassa/create',
-    { email, deviceId: getDeviceId(), promo },
-  )
+  promoCode?: string,
+): Promise<
+  | { ok: true; confirmationUrl: string; paymentId: string }
+  | { ok: true; promoActivated: true; licenseKey: string }
+  | { ok: false; error: string }
+> {
+  const r = await post<{
+    confirmation_url?: string
+    paymentId?: string | null
+    promoActivated?: boolean
+    licenseKey?: string
+    error?: string
+  }>('/api/v1/payment/yookassa/create', { email, deviceId: getDeviceId(), promo, promoCode })
+  if (r.promoActivated && r.licenseKey) return { ok: true, promoActivated: true, licenseKey: r.licenseKey }
   if (!r.confirmation_url || !r.paymentId) return { ok: false, error: r.error ?? 'payments_unavailable' }
   return { ok: true, confirmationUrl: r.confirmation_url, paymentId: r.paymentId }
 }
