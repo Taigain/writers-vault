@@ -34,6 +34,7 @@ const SECTIONS: { h: string; p: string[] }[] = [
     p: [
       'Скидка предоставляется промокодом, который вводится при оплате. Размер скидки — от нескольких процентов до 100% стоимости лицензии; при скидке 100% лицензия активируется без платежа, чек не формируется.',
       'Промокод действует однократно на устройство и может быть ограничен сроком действия и общим числом использований.',
+      'При возврате уплаченной суммы использование промокода не восстанавливается: код остаётся израсходованным.',
     ],
   },
   {
@@ -69,7 +70,7 @@ const SECTIONS_EN: { h: string; p: string[] }[] = [
   { h: '4. Devices', p: ['The licence is bound to the personal cabinet and supports up to three devices.'] },
   {
     h: '5. Discounts and promo codes',
-    p: ['A discount is granted by a promo code entered at checkout. The discount ranges from a few percent up to 100%; at a 100% discount the licence activates without payment and no receipt is issued. A promo code works once per device and may be limited by expiry date and total usage.'],
+    p: ['A discount is granted by a promo code entered at checkout. The discount ranges from a few percent up to 100%; at a 100% discount the licence activates without payment and no receipt is issued. A promo code works once per device and may be limited by expiry date and total usage. When a paid amount is refunded, the promo code usage is not restored: the code stays consumed.'],
   },
   {
     h: '6. Refunds',
