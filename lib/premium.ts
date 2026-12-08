@@ -12,7 +12,9 @@ export type PremiumKey =
 
 export const PREMIUM_LAUNCH = true
 
-export const LICENSE_NET = Boolean(process.env.NEXT_PUBLIC_LICENSE_API_URL)
+const LICENSE_RAW = (process.env.NEXT_PUBLIC_LICENSE_API_URL ?? '').trim()
+export const LICENSE_API_URL = LICENSE_RAW && LICENSE_RAW.toLowerCase() !== 'off' ? LICENSE_RAW : ''
+export const LICENSE_NET = Boolean(LICENSE_API_URL)
 export const PAYMENTS_ENABLED = process.env.NEXT_PUBLIC_PAYMENTS_ENABLED === '1'
 /**
  * Exit-режим: премиум открыт всем без сервера лицензий.

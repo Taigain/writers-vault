@@ -11,6 +11,9 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build",
+    "build:state1": "cross-env NEXT_PUBLIC_LICENSE_API_URL=off next build",
+    "build:state2": "cross-env NEXT_PUBLIC_PAYMENTS_ENABLED=0 next build",
+    "build:release": "next build",
     "start": "next start",
     "lint": "next lint",
     "seed": "prisma db push --skip-generate",
@@ -38,6 +41,7 @@
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "cross-env": "^10.1.0",
     "electron": "^34.0.0",
     "electron-builder": "^26.15.3",
     "eslint": "^9.39.5",
@@ -56,7 +60,9 @@
     "protocols": [
       {
         "name": "Writer's Vault Payment",
-        "schemes": ["writersvault"]
+        "schemes": [
+          "writersvault"
+        ]
       }
     ],
     "nsis": {
