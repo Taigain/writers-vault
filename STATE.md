@@ -1,117 +1,20 @@
-# Writer's Vault — операционное состояние
-Обновлено: 25.11.2026 (фиксация №35). Точка правды: релиз 1.7.0 ожидает команды автора.
+﻿# Writer's Vault — операционное состояние
+Обновлено: 08.12.2026 (фиксация №36). Точка правды: релиз 1.7.0 выпущен.
 
 ## Выпущено
 - ≤ 1.6.11: ядро, словарь, линтер, экспорты, снимки книг, сканер меток, сноски F1+F2 с
   Word-экспортом, иллюстрации сцен I1, облачный резерв C1, кнопка создания в плитках.
+- **1.7.0 (08.12.2026):** премиум-контур и кабинет (vault-api, триал 14 дней, лицензия 1890₽,
+  промо 1490₽, устройства и коды активации, двухступенчатые флаги LICENSE_NET/PAYMENTS_ENABLED,
+  exit-режим PREMIUM_OPEN); доска связей с зумом, панорамой и темизацией; экспорт и импорт FB2;
+  генеалогическое древо персонажей; панель форматирования в редакторе сцен; цели письма с
+  тепловой картой; шаблоны сюжета и сеточный таймлайн с drag-перестановкой; порталы секционных
+  оверлеев; панель повторов; кастомные поля персонажей; карта мира с гексагональным рельефом;
+  слияние и разделение сцен; промокоды; оплата ЮKassa с чеками 54-ФЗ.
 
 ## Рабочий набор 1.7.0 (готовится к релизу)
-**Премьера премиум-системы:** триал 14 дней, пожизненная лицензия 1890₽ (промо 1490₽ до конца
-триала), оплата через ЮKassa, личный кабинет с управлением устройствами и кодами активации.
 
-### Уже в дереве (прошло через оркестрацию)
-- **Лицензионный контур:** server vault-api (Next.js + Prisma + SQLite) с контрактом API v1
-  (trial/heartbeat/activate/cabinet-token/devices/release/payment/create/webhook); клиент
-  lib/licenseClient.ts с deviceId в localStorage, heartbeat раз в 7 дней + при появлении сети,
-  кэш последней проверки (absence связи не отключает оплаченный премиум); двухступенчатые флаги
-  LICENSE_NET (видимость премиума) и PAYMENTS_ENABLED (кнопка оплаты) для безопасного релиза
-  без готового сервера; админ-тумблер «Вид: Премиум / Обычный» для контроля отображения.
-- **Доска связей:** зум колесом мыши (0.35–2.5×) с центром в курсоре, панорама перетаскиванием
-  фона, кнопки «+/−/вписать», точечная сетка с чувством масштаба (backgroundSize/Position зависят
-  от zoom/pan), закреплённый UI («Новый персонаж», кнопки зума) вне трансформируемого слоя.
-- **Матрица иллюстраций:** коллекция в карточке сцены базовая (без гейта), постановка в текст
-  сцены премиум (кнопка редактора + рендер фигур в предпросмотре/чтении); серверных гейтов у
-  среза нет осознанно (исключение из правила).
-- **Облачный резерв:** server-гейт cloudPremiumOk в detectCloudClients/addCloudTarget/
-  cloudBackupBook; UI-гейт usePremium('cloudSync'); маршрут .wvproj свободен осознанно.
-- **Чистка маркеров:** помощник sweepDeadSceneImages в saveChapter и restoreSnapshot;
-  sweepImageMarkers в deleteSceneImage.
-
-(a) FB2: 'Экспорт и импорт FB2 (lib/fb2.ts, маршрут export-fb2, кнопки ExportFb2Button/
-ImportFb2Button): родные сноски формата body name="notes", иллюстрации и обложка бинарными
-блоками, акты частями, сцены позиционными subtitle (нарезка сегментов по офсетам parseScenes до
-словаря), единый тег author с middle-name, фильтр пустых блоков; импорт глав/актов/сносок в
-текущую книгу; fast-xml-parser; бесплатно без гейта.'
-(b) Доска и палитры: 'Доска связей темизирована переменными --board-bg/--board-dot/--board-frame/
---board-inset (:root и [data-theme=dark]); премиум-палитры (warm/cb/mono) — только наборы цветов
-графов, поверхностей не касаются, поэтому доска следует теме при любой палитре (правило: палитра
-не меняет светлоту интерфейса). Коричневых hex/rgba в стилях доски не осталось.'
-Генеалогическое древо (премиум familyTree): CharacterRelation + kinType/kinDegree (MIGRATIONS
-63 оператора), экшены getKinTree/setKinLink/clearKinLink с гейтом familyPremiumOk и кодом
-no_premium, components/FamilyTree.tsx с чистой функцией layoutKin (поколения по предковым
-степеням, уравнивание братьев/супругов, детект цикла с brokenEdge), режим Tree в
-CharactersRegistry с KinDialog; родство пишется одной направленной записью kind="family" и видно
-нитью на доске; v1 строгая модель: одна пара — одна родственная запись, родство поверх обычной
-связи — бэклог v2.
-Цели письма (премиум goals): model WritingStat (@@unique bookId+day) + колонки Book
-goalMetric/goalDaily/goalWeekly/goalMonthly (MIGRATIONS 69 операторов); накопление
-положительными дельтами в saveChapter (opts.noStats для restoreSnapshot), главы по порогу
-15000 символов; getWritingStats/setBookGoals с гейтом goalsPremiumOk; components/GoalsCard.tsx:
-складная карточка, тепловая карта 26 недель на палитре HM_LEVELS (level 0 = var(--hm-empty)),
-плитки прогресса .goals-tiles (max-width 66%), форма «метрика+период+значение»; стек тостов
-justCompleted в ChapterEditor.
-Панель сцен: lib/texttools.ts (чистые функции оберток: wrapApply/toggleWrap/wrapPair/alignLines/
-sizeWrap/clearFormat/eventWrap) + components/TextToolbar.tsx (контейнер .tb один-в-один с главой,
-без Clapperboard/поиска/зена/пунктуации), встроена в SceneSection над textarea сцены; живой чип
-зоны через caret/onSelect; onManage зонного меню ведёт в словарь; премиум-кнопка иллюстрации и
-сноска доступны из панели.
-Шаблоны сюжета (премиум plotTemplates): lib/plottemplates.ts (четыре структуры RU/EN —
-three-act, hero, detective, romance) + applyPlotTemplate(bookId, templateId, lang) с гейтом
-plotTemplatesPremiumOk (код no_premium, bad_template), создаёт одну линию с битами по порядку,
-существующие линии не трогает, повтор даёт имя с суффиксом «(N)»; components/PlotTemplateDialog.tsx
-(карточки с чипом ptBeats и превью трёх битов, скролл по maxHeight 86vh), кнопка ptTemplates в шапке
-StorylineSection при usePremium('plotTemplates').
-Списочный таймлайн сюжета: components/TimelineGrid.tsx (ряды по ширине контейнера, номера порядка,
-стрелки переноса, drag-перестановка через reorderBeats, слот конца) вместо SVG-полосы в режиме
-«Список»; StoryGraph удалён как мёртвый код.
-Панель повторов (бесплатно): lib/repeats.ts — маска разметки с сохранением офсетов посимвольным
-сканом, детекты без морфологии: word 4+/100, tag 3+/100 по кураторским леммам DIALOGUE_LEMMAS,
-start 3 подряд, double смежные цепочки (3+ буквы, без стоп-исключений), узкое окно 35 слов 2+
-(word только строчные формы, tag по лемме); дедупликация: широкий подавляет узкий, double
-подавляет узкий word; SYN_PACKS — кураторские офлайн-пакеты синонимов (10 лемм диалога + 22
-частотных слова); components/RepeatsPanel.tsx с прыжками по вхождениям и заменами, кнопка
-«Убрать дубль».
-Кастомные поля персонажей (премиум customFields): модели CustomFieldDef/CustomFieldValue
-(MIGRATIONS 74, Cascade значений), экшены getCustomFieldDefs/getCustomFieldValues без гейта и
-setCustomFieldDefs/saveCustomFieldValues с гейтом; семантика setCustomFieldDefs — полная замена
-списка; CustomFieldsDialog через createPortal с плиткой добавления и автофокусом;
-CustomFieldsSection беззаголовочная с пропом open; складные секции досье и порядок групп через
-Book.charSectionsOrder; CHAR_SECTION_KEYS в lib/charSections.ts.
-Карта мира (премиум worldMap): Book.worldMapData JSON (terrain-строка 1120 кодов, гексы 40x28
-pointy-top, HEX_W=50), lib/worldmap.ts с hexCenter/hexPoints/hexDistance/hexAtPoint и
-seeded-генератором generateTerrain; components/WorldMap.tsx с polygon-рендером и
-userSpaceOnUse-паттернами, кистью по hexDistance, портал-fullscreen с панелями и Escape,
-PNG-экспортом; WorldSection с режимом в localStorage post-mount.
-поля elev/moist (95 уровней, символ 32+round(v*94)), реки-пути индексов со спуском по высотам,
-островность радиальной маской; coastEdges — одна эмиссия общей грани; ключи рендера с префиксом
-слоя (wm-tf/tg/cs/cw/rv/rg/rd/lb), уникальность проверяется collectRenderKeys; кисть пустого
-гекса берёт elev/moist средним соседей.
-Слияние и разделение (база): lib/scenetools.ts parseSceneBlocks/mergeSceneBlocks/splitSceneBlock/
-appendSceneBlock/safeSplitPos; экшены mergeScenes/splitScene/mergeIdeasToScene без гейтов, noStats,
-снимок штатный; выбор чекбоксами в SceneSection и IdeaBoard, диалоги через порталы; позиция
-объединённого блока — у самой левой выбранной сцены.
-Платёжный контур (ЮKassa): vault-api расширен маршрутами create (POST, email+deviceId, чек 54-ФЗ
-с vat_code из env), webhook (перезапрос платежа GET /payments/{id}, идемпотентность через
-ProcessedEvent), status (polling ключа) и refund (админ-гейт, refunds.create); PAYMENTS_ENABLED
-и YOOKASSA_RETURN_URL/VAT_CODE в env. writer-app: checkout с обязательным email и ссылкой на
-оферту, страницы /payment/success (polling 60 с + копирование ключа) и /payment/fail, оферта
-/offer (14 дней возврата), FAQ «Оплата, чек и возврат», exit-режим NEXT_PUBLIC_PREMIUM_OPEN.
-Промокоды на скидку (vault-api): модели PromoCode/PromoRedemption (percent 0..100, maxUses=0 без
-лимита, expiresAt, active), миграция promocodes; админ-API /api/v1/admin/promo (POST/GET/PATCH,
-basic-auth) + секция в /admin; /api/v1/payment/yookassa/apply-promo (проверка без учёта);
-create принимает promoCode, перепроверяет, считает скидку, при 100% активирует лицензию без
-ЮKassa (source='promo'); webhook учитывает использование один раз через ProcessedEvent +
-unique(promoId, deviceId). writer-app: поле промокода в окне лицензии, цена со скидкой, бесплатная
-активация, страница успеха с promo-параметром.
-
-### Блоки, требующие работы до релиза
-- Релизный цикл 1.7.0: bump версии, dist:win, три состояния лицензионных флагов, тег v1.7.0,
-  push обоих репозиториев и публикация GH — ожидает команды автора после поднятия НРИ-сервера.
-- Визуальная приёмка автором: генеалогическое древо (раскладка поколений, дуги братьев, двойные
-  линии супругов, баннер цикла) — открыта до релиза.
-- Документарные фиксации №22–№30 выполнены полностью: сквозной аудит покрытия тринадцати срезов
-  1.7.0 по changelog/FAQ/STATE закрыл все пробелы, кроме пользовательских статей, не требуемых
-  срезами.
+— (пусто: релиз 1.7.0 выпущен 08.12.2026)
 
 ## Правила проекта
 Все правила ревизии 21 сохраняются. Дополнения:
