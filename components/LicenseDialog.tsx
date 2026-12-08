@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Sparkles, KeyRound, Crown, X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { useLicense } from './LicenseProvider'
@@ -20,7 +20,7 @@ import {
   writeCache,
 } from '@/lib/licenseClient'
 import { usePlanStatus } from '@/lib/planStatus'
-import { APP_URL, DONATE_LINKS } from '@/lib/appinfo'
+import { APP_URL } from '@/lib/appinfo'
 
 export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const { t } = useLang()
@@ -30,6 +30,8 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const [codeOpen, setCodeOpen] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [emailErr, setEmailErr] = useState(false)
+  const emailRef = useRef<HTMLInputElement>(null)
   const [promo, setPromo] = useState<string | null>(null)
   const [buyEmail, setBuyEmail] = useState('')
   const [promoInput, setPromoInput] = useState('')
@@ -94,8 +96,12 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const doBuy = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(buyEmail.trim())) {
       setErr(t('licEmailRequired'))
+      setEmailErr(true)
+      emailRef.current?.focus()
       return
     }
+    setErr(null)
+    setEmailErr(false)
     setBusy(true)
     setErr(null)
     try {
@@ -250,13 +256,20 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
           <>
             <div className="text-xs" style={{ color: 'var(--soft)' }} data-auto-hint="1">{t('licAutoHint')}</div>
             <input
+              ref={emailRef}
               className="input w-full"
               style={{ display: 'block', width: '100%' }}
               placeholder={t('licEmailPh')}
               value={buyEmail}
-              onChange={(e) => setBuyEmail(e.target.value)}
+              onChange={(e) => {
+                setBuyEmail(e.target.value)
+                setEmailErr(false)
+              }}
               data-checkout-email="1"
             />
+            {emailErr && (
+              <div className="text-xs" style={{ color: '#8c3a2b' }} data-email-error="1">{t('licEmailRequired')}</div>
+            )}
             <div className="flex items-center gap-2">
               <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={doBuy} data-buy-btn="1">
                 <Crown size={13} /> {t('licBuy')}
@@ -288,11 +301,6 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
               {t('licCabinet')}
             </button>
           )}
-          {DONATE_LINKS.map((l) => (
-            <a key={l.url} className="btn btn-ghost btn-sm" href={l.url} target="_blank" rel="noopener noreferrer">
-              {l.label}
-            </a>
-          ))}
         </div>
         <button
           type="button"
