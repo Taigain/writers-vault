@@ -3,6 +3,8 @@ export type ChangeEntry = {
   date: string
   ru: string[]
   en: string[]
+  /** Служебные пункты: не рендерятся в UI, только для GH-заметок и STATE. */
+  internal?: string[]
 }
 
 export const CHANGELOG: ChangeEntry[] = [ 
@@ -10,10 +12,7 @@ export const CHANGELOG: ChangeEntry[] = [
     version: '1.7.0',
     date: '08.12.2026',
     ru: [
-      'Премьера премиум-системы: триал 14 дней с промо-ценой 1490₽, пожизненная лицензия 1890₽, личный кабинет с управлением устройствами и кодами активации',
-      'Двухступенчатые флаги: LICENSE_NET (видимость премиума) и PAYMENTS_ENABLED (кнопка оплаты), переключение без правок кода',
-      'Админ-тумблер «Вид: Премиум / Обычный» для контроля отображения после обновлений',
-      'Офлайн-политика heartbeat: раз в 7 дней + при появлении сети, отсутствие связи не отключает оплаченный премиум',
+      'Премьера премиум-системы: триал 14 дней с промо-ценой 1490₽, пожизненная лицензия 1890₽',
       'Доска связей: зум колесом мыши (0.35–2.5×), панорама перетаскиванием, кнопки «+/−/вписать», масштабируемая точечная сетка и темизированная поверхность (бумажная в светлой теме, тёмная в тёмной), закреплённый служебный UI вне трансформации',
       'Экспорт и импорт FB2: родные сноски формата (body name="notes"), иллюстрации и обложка двоичными блоками, акты частями книги, сцены подзаголовками на своих местах; импорт глав, актов и сносок из .fb2 в текущую книгу',
       'Генеалогическое древо персонажей (премиум): режим «Древо» в реестре персонажей с автоматической раскладкой по поколениям; степень родства задаёт вертикальное расстояние предковых связей, братья и супруги размещаются в одном поколении; циклы родства обнаруживаются и подсвечиваются предупреждением с временным скрытием длинного ребра',
@@ -26,15 +25,25 @@ export const CHANGELOG: ChangeEntry[] = [
       'Настраиваемые поля персонажей (премиум): собственные поля проекта с типами «текст», «заметка» и «число», управление списком полей из досье и реестра, складные группы досье с перестановкой секций и сохранением порядка на книгу',
       'Карта мира (премиум): гексагональный рельеф с восемью биомами и процедурной основой по зерну, кисть рельефа, регионы-полигоны, метки с привязкой к местам книги, дороги, слои, полноэкранный режим с панелями управления и экспорт PNG по имени книги',
       'Слияние и разделение сцен: несколько сцен главы объединяются в одну с сохранением порядка и всех маркеров, большая сцена делится кликом по тексту на две части; заметки доски идей можно собрать в сцену выбранной главы; операции создают снимок для отката и не накручивают цели',
+    ],
+    internal: [
+      'Личный кабинет с управлением устройствами и кодами активации',
+      'Двухступенчатые флаги: LICENSE_NET (видимость премиума) и PAYMENTS_ENABLED (кнопка оплаты), переключение без правок кода',
+      'Админ-тумблер «Вид: Премиум / Обычный» для контроля отображения после обновлений',
+      'Офлайн-политика heartbeat: раз в 7 дней + при появлении сети, отсутствие связи не отключает оплаченный премиум',
       'Оплата премиума через ЮKassa: чек 54-ФЗ, возврат 14 дней, ключ в кабинете',
       'Промокоды на скидку до 100%: создание в админке, применение при оплате, бесплатная активация по промокоду без платежа',
       'Серверные гейты облачного резерва (cloudPremiumOk), чистка маркеров погибших сцен, двухступенчатые флаги лицензионного контура',
-    ],
-    en: [
-      'Premium system premiere: a 14-day trial with a promo price of 1490₽, a lifetime license for 1890₽, and a personal cabinet with device and activation-code management',
+      'A personal cabinet with device and activation-code management',
       'Two-step build flags: LICENSE_NET (premium visibility) and PAYMENTS_ENABLED (payment button), switched without code changes',
       'Admin toggle "View: Premium / Regular" to control what users see after updates',
       'Offline heartbeat policy: once every 7 days and whenever the network returns; lost connectivity never disables a paid premium',
+      'Premium payments via YooKassa: 54-FZ receipt, 14-day refund, key in the cabinet',
+      'Discount promo codes up to 100%: created in the admin panel, applied at checkout, free activation by promo code without a payment',
+      'Server side gates for cloud backup (cloudPremiumOk), marker sweeps for dead scenes, two-step license-contour flags',
+    ],
+    en: [
+      'Premium system premiere: a 14-day trial with a promo price of 1490₽, a lifetime license for 1890₽',
       'Character board: mouse-wheel zoom (0.35–2.5×), drag panning, +/−/fit buttons, a scalable dot grid and a themed surface (paper in light theme, dark in dark theme), pinned service UI outside the transform',
       'FB2 export and import: native format footnotes (body name="notes"), illustrations and cover as binary blocks, acts as book parts, scenes as subtitles in place; import of chapters, acts and footnotes from .fb2 into the current book',
       'Character family tree (premium): a "Tree" mode in the characters registry with automatic generation layout; the kinship degree sets the vertical distance of ancestor links, siblings and spouses share a generation; kinship cycles are detected and highlighted with a warning that temporarily hides the long edge',
@@ -47,9 +56,6 @@ export const CHANGELOG: ChangeEntry[] = [
       'Custom character fields (premium): project-owned fields of text, note and number types, field list management from the dossier and the registry, collapsible dossier groups with section reordering saved per book',
       'World map (premium): hex terrain with eight biomes and a seeded procedural base, terrain brush, polygon regions, labels linked to the book places, roads, layers, fullscreen mode with control panels and PNG export named after the book',
       'Scene merge and split: several scenes of a chapter merge into one preserving order and all markers, a large scene splits into two parts at a click in the text; idea-board notes can be gathered into a scene of a chosen chapter; operations create a snapshot for undo and do not inflate goals',
-      'Premium payments via YooKassa: 54-FZ receipt, 14-day refund, key in the cabinet',
-      'Discount promo codes up to 100%: created in the admin panel, applied at checkout, free activation by promo code without a payment',
-      'Server side gates for cloud backup (cloudPremiumOk), marker sweeps for dead scenes, two-step license-contour flags',
     ],
   },
   {
