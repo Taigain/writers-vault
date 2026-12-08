@@ -30,7 +30,7 @@ import FontPicker from '@/components/FontPicker'
 import CloudBackupSection from '@/components/CloudBackupSection'
 import { useLicense } from '@/components/LicenseProvider'
 import { isStatsOptIn, setStatsOptIn } from '@/lib/licenseClient'
-import { LICENSE_NET, PREMIUM_OPEN } from '@/lib/premium'
+import { usePlanStatus } from '@/lib/planStatus'
 
 const UI_FONTS: { key: string; labelKey: StrKey; stack: string }[] = [
   { key: 'system', labelKey: 'fontSystem', stack: '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif' },
@@ -97,11 +97,12 @@ export default function SettingsPage() {
     setStatsOn(v)
     setStatsOptIn(v)
   }
-  const licenseStatus = PREMIUM_OPEN
+  const plan = usePlanStatus()
+  const licenseStatus = plan.view === 'open'
     ? t('licOpenBanner')
-    : state.kind === 'pro'
+    : plan.view === 'pro'
       ? t('licStatusPro')
-      : state.kind === 'trial'
+      : plan.view === 'trial'
         ? t('licStatusTrial', {
             d: String(
               state.trialEndsAt
@@ -292,7 +293,7 @@ export default function SettingsPage() {
       <div className="mb-6">
         <CloudBackupSection />
       </div>
-      {(LICENSE_NET || process.env.NODE_ENV === 'development' || PREMIUM_OPEN) && (
+      {(plan.view !== 'hidden' || process.env.NODE_ENV === 'development') && (
       <section className="card p-5 mb-6">
         <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
           <Sparkles size={16} /> {t('licSection')}

@@ -19,12 +19,13 @@ import {
   trial,
   writeCache,
 } from '@/lib/licenseClient'
-import { PAYMENTS_ENABLED, PREMIUM_OPEN } from '@/lib/premium'
+import { usePlanStatus } from '@/lib/planStatus'
 import { APP_URL, DONATE_LINKS } from '@/lib/appinfo'
 
 export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const { t } = useLang()
   const { state, devices, refresh, setAdminView, setDevices } = useLicense()
+  const plan = usePlanStatus()
   const [code, setCode] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -185,13 +186,13 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="text-sm" style={{ color: 'var(--soft)' }}>{statusLine}</div>
-        {PREMIUM_OPEN ? (
+        {plan.view === 'open' ? (
           <div className="text-sm" data-lic-open-banner="1">{t('licOpenBanner')}</div>
         ) : !isConfigured() ? (
           <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('licNetStub')}</div>
         ) : (
           <>
-        {state.kind === 'trial' && left > 0 && PAYMENTS_ENABLED && (
+        {state.kind === 'trial' && left > 0 && plan.canBuy && (
           <div className="text-xs" style={{ color: 'var(--gold)' }}>
             {t('licPromoLine', { n: String(left) })}
           </div>
@@ -245,7 +246,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          {PAYMENTS_ENABLED ? (
+          {plan.canBuy ? (
             <>
               <input
                 className="input flex-1"

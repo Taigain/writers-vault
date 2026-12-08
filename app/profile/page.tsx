@@ -1,7 +1,8 @@
-import { PenLine, BookOpen, Library, Users, CalendarClock, Clapperboard, Crown } from 'lucide-react'
+import { PenLine, BookOpen, Library, Users, CalendarClock, Clapperboard } from 'lucide-react'
 import { getAuthorProfile, getProfileStats, saveAuthorProfile } from '@/lib/actions'
 import { getLang } from '@/lib/lang-server'
 import { tr } from '@/lib/i18n'
+import ProfilePlanCard from '@/components/ProfilePlanCard'
 
 export default async function ProfilePage() {
   const lang = await getLang()
@@ -52,15 +53,7 @@ export default async function ProfilePage() {
             <button type="submit" className="btn btn-primary btn-sm">{tr(lang, 'pfSave')}</button>
           </div>
         </form>
-        <div className="card p-5 flex flex-col items-center justify-center gap-3 text-center">
-          <div className="field-label">{tr(lang, 'pfPlan')}</div>
-          <div className="pf-plan-name">{tr(lang, 'pfPlanFree')}</div>
-          <span className="chip">{tr(lang, 'pfInDev')}</span>
-          <button type="button" className="btn btn-primary btn-sm" disabled style={{ opacity: 0.55, cursor: 'not-allowed' }}>
-            <Crown size={13} /> {tr(lang, 'pfUpgrade')}
-          </button>
-          <div className="text-xs" style={{ color: 'var(--soft)' }}>{tr(lang, 'pfPlanHint')}</div>
-        </div>
+        <ProfilePlanCard />
       </div>
       <div className="pf-activity">
         <div className="pf-activity-title">{tr(lang, 'pfActivity')}</div>
