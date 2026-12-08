@@ -10,12 +10,14 @@ export default function PaymentSuccessPage() {
   const { t } = useLang()
   const [state, setState] = useState<'polling' | 'done' | 'timeout'>('polling')
   const [key, setKey] = useState<string | null>(null)
+  const [isAdminPromo, setIsAdminPromo] = useState(false)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const promoKey = params.get('key')
     const isPromo = params.get('promo') === '1'
+    setIsAdminPromo(params.get('admin') === '1')
     if (isPromo && promoKey) {
       setKey(promoKey)
       setState('done')
@@ -67,6 +69,11 @@ export default function PaymentSuccessPage() {
           <>
             <Check size={28} className="mx-auto" style={{ color: '#2f6f4c' }} />
             <div className="font-semibold">{t('payDone')}</div>
+            {isAdminPromo && (
+              <div className="chip text-xs inline-flex" style={{ color: 'var(--gold)' }} data-promo-admin="1">
+                ★ {t('promoAdminActivated')}
+              </div>
+            )}
             {key && (
               <div className="flex items-center gap-2 justify-center">
                 <code className="chip text-xs">{key}</code>

@@ -32,7 +32,9 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const [buyEmail, setBuyEmail] = useState('')
   const [promoInput, setPromoInput] = useState('')
   const [promoInfo, setPromoInfo] = useState<
-    { valid: true; percent: number; finalAmount: number } | { valid: false; reason: string } | null
+    | { valid: true; percent: number; finalAmount: number; is_admin?: boolean }
+    | { valid: false; reason: string }
+    | null
   >(null)
   const [promoBusy, setPromoBusy] = useState(false)
   const left = state.trialEndsAt
@@ -106,7 +108,8 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
       }
       if ('promoActivated' in r) {
         await refresh()
-        window.location.href = `/payment/success?promo=1&key=${encodeURIComponent(r.licenseKey)}`
+        const adminParam = r.isAdmin ? '&admin=1' : ''
+        window.location.href = `/payment/success?promo=1&key=${encodeURIComponent(r.licenseKey)}${adminParam}`
         return
       }
       window.location.href = r.confirmationUrl
@@ -221,9 +224,13 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
         </div>
         {promoInfo?.valid && (
           <div className="text-xs" style={{ color: 'var(--gold)' }} data-promo-valid="1">
-            {promoInfo.percent >= 100
-              ? `${t('promoFree')} · ${t('promoValid')}`
-              : `${t('promoValid')} · ${t('promoPrice', { amount: String(promoInfo.finalAmount) })}`}
+            {promoInfo.is_admin ? (
+              <span data-promo-admin="1">★ {t('promoAdminActivated')}</span>
+            ) : promoInfo.percent >= 100 ? (
+              `${t('promoFree')} · ${t('promoValid')}`
+            ) : (
+              `${t('promoValid')} · ${t('promoPrice', { amount: String(promoInfo.finalAmount) })}`
+            )}
           </div>
         )}
         {promoInfo && !promoInfo.valid && (

@@ -149,13 +149,16 @@ const normalizeKind = (s: unknown): LicenseKind => (s === 'trial' || s === 'pro'
 
 export async function applyPromo(
   code: string,
-): Promise<{ valid: true; percent: number; finalAmount: number } | { valid: false; reason: string }> {
-  const r = await post<{ valid?: boolean; percent?: number; finalAmount?: number; reason?: string }>(
+): Promise<
+  | { valid: true; percent: number; finalAmount: number; is_admin?: boolean }
+  | { valid: false; reason: string }
+> {
+  const r = await post<{ valid?: boolean; percent?: number; finalAmount?: number; reason?: string; is_admin?: boolean }>(
     '/api/v1/payment/yookassa/apply-promo',
     { code, deviceId: getDeviceId() },
   )
   if (r.valid && typeof r.percent === 'number' && typeof r.finalAmount === 'number') {
-    return { valid: true, percent: r.percent, finalAmount: r.finalAmount }
+    return { valid: true, percent: r.percent, finalAmount: r.finalAmount, ...(r.is_admin ? { is_admin: true } : {}) }
   }
   return { valid: false, reason: r.reason ?? 'invalid' }
 }
@@ -166,7 +169,7 @@ export async function createCheckout(
   promoCode?: string,
 ): Promise<
   | { ok: true; confirmationUrl: string; paymentId: string }
-  | { ok: true; promoActivated: true; licenseKey: string }
+  | { ok: true; promoActivated: true; licenseKey: string; isAdmin: boolean }
   | { ok: false; error: string }
 > {
   const r = await post<{
@@ -174,9 +177,12 @@ export async function createCheckout(
     paymentId?: string | null
     promoActivated?: boolean
     licenseKey?: string
+    is_admin?: boolean
     error?: string
   }>('/api/v1/payment/yookassa/create', { email, deviceId: getDeviceId(), promo, promoCode })
-  if (r.promoActivated && r.licenseKey) return { ok: true, promoActivated: true, licenseKey: r.licenseKey }
+  if (r.promoActivated && r.licenseKey) {
+    return { ok: true, promoActivated: true, licenseKey: r.licenseKey, isAdmin: Boolean(r.is_admin) }
+  }
   if (!r.confirmation_url || !r.paymentId) return { ok: false, error: r.error ?? 'payments_unavailable' }
   return { ok: true, confirmationUrl: r.confirmation_url, paymentId: r.paymentId }
 }
