@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Sparkles, KeyRound, X } from 'lucide-react'
+import { Sparkles, KeyRound, Crown, X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { useLicense } from './LicenseProvider'
 import {
@@ -27,6 +27,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const { state, devices, refresh, setAdminView, setDevices } = useLicense()
   const plan = usePlanStatus()
   const [code, setCode] = useState('')
+  const [codeOpen, setCodeOpen] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [promo, setPromo] = useState<string | null>(null)
@@ -245,31 +246,43 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
                   : t('promoInvalid')}
           </div>
         )}
-        <div className="flex flex-wrap gap-2">
-          {plan.canBuy ? (
-            <>
-              <input
-                className="input flex-1"
-                placeholder={t('licEmailPh')}
-                value={buyEmail}
-                onChange={(e) => setBuyEmail(e.target.value)}
-                data-checkout-email="1"
-              />
-              <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={doBuy}>
-                {t('licBuy')}
+        {plan.canBuy ? (
+          <>
+            <div className="text-xs" style={{ color: 'var(--soft)' }} data-auto-hint="1">{t('licAutoHint')}</div>
+            <input
+              className="input w-full"
+              style={{ display: 'block', width: '100%' }}
+              placeholder={t('licEmailPh')}
+              value={buyEmail}
+              onChange={(e) => setBuyEmail(e.target.value)}
+              data-checkout-email="1"
+            />
+            <div className="flex items-center gap-2">
+              <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={doBuy} data-buy-btn="1">
+                <Crown size={13} /> {t('licBuy')}
               </button>
+              <span className="chip text-xs" style={{ flex: 'none' }}>ЮKassa</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
               <a className="text-xs self-center" href="/offer" style={{ color: 'var(--soft)' }} data-offer-link="1">
                 {t('licOfferLink')}
               </a>
-            </>
-          ) : (
-            <button disabled className="btn btn-ghost btn-sm" title={t('licPaySoon')}>
+              <a className="btn btn-ghost btn-sm" href={APP_URL} target="_blank" rel="noopener noreferrer">
+                {t('licLearn')}
+              </a>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled className="btn btn-ghost btn-sm" title={t('licPaySoon')}>
               {t('licBuy')}
             </button>
-          )}
-          <a className="btn btn-ghost btn-sm" href={APP_URL} target="_blank" rel="noopener noreferrer">
-            {t('licLearn')}
-          </a>
+            <a className="btn btn-ghost btn-sm" href={APP_URL} target="_blank" rel="noopener noreferrer">
+              {t('licLearn')}
+            </a>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
           {state.kind === 'pro' && (
             <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={openCabinet}>
               {t('licCabinet')}
@@ -281,20 +294,31 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
             </a>
           ))}
         </div>
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            <input
-              className="input flex-1"
-              placeholder={t('licCodePh')}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={doActivate}>
-              <KeyRound size={13} /> {t('licActivate')}
-            </button>
+        <button
+          type="button"
+          className="text-xs text-left underline"
+          style={{ color: 'var(--soft)', background: 'none', border: 'none', padding: 0 }}
+          onClick={() => setCodeOpen((v) => !v)}
+          data-code-toggle="1"
+        >
+          {t('licHaveCode')}
+        </button>
+        {codeOpen && (
+          <div className="space-y-2" data-code-block="1">
+            <div className="flex gap-2">
+              <input
+                className="input flex-1"
+                placeholder={t('licCodePh')}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+              <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={doActivate}>
+                <KeyRound size={13} /> {t('licActivate')}
+              </button>
+            </div>
+            {err && <div className="text-xs" style={{ color: '#8c3a2b' }}>{err}</div>}
           </div>
-          {err && <div className="text-xs" style={{ color: '#8c3a2b' }}>{err}</div>}
-        </div>
+        )}
         {devices.length > 0 && (
           <div className="space-y-1">
             <div className="field-label">{t('licDevices')}</div>
