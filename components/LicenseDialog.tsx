@@ -96,6 +96,13 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
+  const payErrorMessage = (e: LicenseNetError): string => {
+    const code = (e as { code?: string }).code ?? ''
+    if (code === 'network' || code === 'no_api_base') return t('licPayNetwork')
+    if (code === 'unavailable') return t('licPayUnavailable')
+    return t('licPayServer')
+  }
+
   const doBuy = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(buyEmail.trim())) {
       setErr(t('licEmailRequired'))
@@ -130,7 +137,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
       }
       setPayOpened(true)
     } catch (e) {
-      if (e instanceof LicenseNetError) setErr(t('licPayUnavailable'))
+      if (e instanceof LicenseNetError) setErr(payErrorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -179,7 +186,9 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
         return
       }
       const url = `${licenseApiBase()}/cabinet/entry?ot=${encodeURIComponent(r.ot)}`
-      window.open(url, '_blank', 'noopener,noreferrer')
+      const desktop = (window as { wvDesktop?: { openExternal?: (u: string) => Promise<boolean> } }).wvDesktop
+      if (desktop?.openExternal) await desktop.openExternal(url)
+      else window.open(url, '_blank', 'noopener,noreferrer')
     } catch {
       console.warn('[license] cabinet-token request error')
     }

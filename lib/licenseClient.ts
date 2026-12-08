@@ -38,9 +38,11 @@ const CACHE_KEY = 'wv-license-cache'
 const TIMEOUT_MS = 8000
 
 export class LicenseNetError extends Error {
-  constructor(message = 'license_net_error') {
+  code: string
+  constructor(message = 'license_net_error', code?: string) {
     super(message)
     this.name = 'LicenseNetError'
+    this.code = code ?? message
   }
 }
 
@@ -128,20 +130,28 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   if (!base) throw new LicenseNetError('no_api_base')
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+  let res: Response
   try {
-    const res = await fetch(base + path, {
+    res = await fetch(base + path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: ctrl.signal,
     })
-    if (!res.ok) throw new LicenseNetError('http_' + res.status)
-    return (await res.json()) as T
   } catch (e) {
-    if (e instanceof LicenseNetError) throw e
-    throw new LicenseNetError(e instanceof Error ? e.message : 'net')
+    // Сетевой сбой / CORS / таймаут — до ответа дело не дошло.
+    throw new LicenseNetError('network', 'network')
   } finally {
     clearTimeout(timer)
+  }
+  if (!res.ok) {
+    if (res.status === 503) throw new LicenseNetError('unavailable', 'unavailable')
+    throw new LicenseNetError('server', 'server')
+  }
+  try {
+    return (await res.json()) as T
+  } catch (e) {
+    throw new LicenseNetError('server', 'server')
   }
 }
 
