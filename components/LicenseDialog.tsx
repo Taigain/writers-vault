@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Sparkles, KeyRound, Crown, X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { useLicense } from './LicenseProvider'
@@ -25,12 +26,14 @@ import { APP_URL } from '@/lib/appinfo'
 export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const { t } = useLang()
   const { state, devices, refresh, setAdminView, setDevices } = useLicense()
+  const router = useRouter()
   const plan = usePlanStatus()
   const [code, setCode] = useState('')
   const [codeOpen, setCodeOpen] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [emailErr, setEmailErr] = useState(false)
+  const [payOpened, setPayOpened] = useState(false)
   const emailRef = useRef<HTMLInputElement>(null)
   const [promo, setPromo] = useState<string | null>(null)
   const [buyEmail, setBuyEmail] = useState('')
@@ -103,7 +106,6 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
     setErr(null)
     setEmailErr(false)
     setBusy(true)
-    setErr(null)
     try {
       const r = await createCheckout(
         buyEmail.trim(),
@@ -117,10 +119,16 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
       if ('promoActivated' in r) {
         await refresh()
         const adminParam = r.isAdmin ? '&admin=1' : ''
-        window.location.href = `/payment/success?promo=1&key=${encodeURIComponent(r.licenseKey)}${adminParam}`
+        router.push(`/payment/success?promo=1&key=${encodeURIComponent(r.licenseKey)}${adminParam}`)
         return
       }
-      window.location.href = r.confirmationUrl
+      const desktop = (window as { wvDesktop?: { openExternal?: (url: string) => Promise<boolean> } }).wvDesktop
+      if (desktop?.openExternal) {
+        await desktop.openExternal(r.confirmationUrl)
+      } else {
+        window.open(r.confirmationUrl, '_blank', 'noopener')
+      }
+      setPayOpened(true)
     } catch (e) {
       if (e instanceof LicenseNetError) setErr(t('licPayUnavailable'))
     } finally {
@@ -272,10 +280,16 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
             )}
             <div className="flex items-center gap-2">
               <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={doBuy} data-buy-btn="1">
-                <Crown size={13} /> {t('licBuy')}
+                <Crown size={13} /> {busy ? t('licPayWaiting') : t('licBuy')}
               </button>
               <span className="chip text-xs" style={{ flex: 'none' }}>ЮKassa</span>
             </div>
+            {payOpened && (
+              <div className="text-xs" style={{ color: 'var(--soft)' }} data-pay-opened="1">{t('licPayOpened')}</div>
+            )}
+            {err && (
+              <div className="text-xs" style={{ color: '#8c3a2b' }} data-pay-error="1">{err}</div>
+            )}
             <div className="flex flex-wrap gap-2">
               <a className="text-xs self-center" href="/offer" style={{ color: 'var(--soft)' }} data-offer-link="1">
                 {t('licOfferLink')}

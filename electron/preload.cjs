@@ -10,3 +10,7 @@ contextBridge.exposeInMainWorld('wvBridge', {
     return () => ipcRenderer.removeListener('update:status', listener)
   },
 })
+
+contextBridge.exposeInMainWorld('wvDesktop', {
+  openExternal: (url) => ipcRenderer.invoke('wv-open-external', url),
+})

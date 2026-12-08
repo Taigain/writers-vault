@@ -300,6 +300,26 @@ function setupSeenBridge() {
   })
 }
 
+/** Внешний URL, разрешённый к открытию в системном браузере: только http/https. */
+function safeExternalUrl(raw) {
+  try {
+    const u = new URL(String(raw))
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+    return u.toString()
+  } catch (e) {
+    return null
+  }
+}
+
+function setupExternalBridge() {
+  ipcMain.handle('wv-open-external', async (_e, url) => {
+    const safe = safeExternalUrl(url)
+    if (!safe) return false
+    await shell.openExternal(safe)
+    return true
+  })
+}
+
 /* ---------- автообновление ---------- */
 function setupAutoUpdate() {
   if (!app.isPackaged) return
@@ -412,8 +432,18 @@ function createWindow() {
   })
   mainWindow.loadURL(loadingPage())
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    const safe = safeExternalUrl(url)
+    if (safe) shell.openExternal(safe)
     return { action: 'deny' }
+  })
+  mainWindow.webContents.on('will-navigate', (e, url) => {
+    const target = String(url)
+    const appUrl = mainWindow ? mainWindow.webContents.getURL() : ''
+    const sameOrigin = appUrl && target.startsWith(new URL(appUrl).origin)
+    if (sameOrigin) return
+    e.preventDefault()
+    const safe = safeExternalUrl(target)
+    if (safe) shell.openExternal(safe)
   })
   mainWindow.webContents.on('did-fail-load', (e, code, desc) => {
     log('did-fail-load: ' + code + ' ' + desc)
@@ -521,6 +551,7 @@ app.whenReady().then(async () => {
   setupCloseGuard()
   setupUpdateBridge()
   setupSeenBridge()
+  setupExternalBridge()
   startServer(PORT)
   waitForServer(
     PORT,
