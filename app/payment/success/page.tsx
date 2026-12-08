@@ -11,14 +11,16 @@ export default function PaymentSuccessPage() {
   const [state, setState] = useState<'polling' | 'done' | 'timeout'>('polling')
   const [key, setKey] = useState<string | null>(null)
   const [isAdminPromo, setIsAdminPromo] = useState(false)
+  const [isPromo, setIsPromo] = useState(false)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const promoKey = params.get('key')
-    const isPromo = params.get('promo') === '1'
+    const promoFlag = params.get('promo') === '1'
+    setIsPromo(promoFlag)
     setIsAdminPromo(params.get('admin') === '1')
-    if (isPromo && promoKey) {
+    if (promoFlag && promoKey) {
       setKey(promoKey)
       setState('done')
       return
@@ -68,18 +70,31 @@ export default function PaymentSuccessPage() {
         {state === 'done' && (
           <>
             <Check size={28} className="mx-auto" style={{ color: '#2f6f4c' }} />
-            <div className="font-semibold">{t('payDone')}</div>
+            <div className="font-semibold" data-success-title={isPromo ? 'promo' : 'paid'}>
+              {isPromo ? t('licPromoTitle') : t('payDone')}
+            </div>
+            {isPromo && (
+              <div className="chip text-xs inline-flex" style={{ color: 'var(--gold)' }} data-plan-pro="1">
+                ★ {t('pfPlanLifetime')}
+              </div>
+            )}
             {isAdminPromo && (
               <div className="chip text-xs inline-flex" style={{ color: 'var(--gold)' }} data-promo-admin="1">
                 ★ {t('promoAdminActivated')}
               </div>
             )}
             {key && (
-              <div className="flex items-center gap-2 justify-center">
-                <code className="chip text-xs">{key}</code>
+              <div className="flex flex-wrap items-center gap-2 justify-center" data-key-row="1">
+                <code
+                  className="chip text-xs"
+                  style={{ maxWidth: '100%', padding: '.3rem .6rem', wordBreak: 'break-all', whiteSpace: 'normal' }}
+                  data-license-key="1"
+                >
+                  {key}
+                </code>
                 <button
                   type="button"
-                  className="mini-btn"
+                  className="btn btn-ghost btn-sm"
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(key)
@@ -94,9 +109,14 @@ export default function PaymentSuccessPage() {
               </div>
             )}
             <div className="text-sm" style={{ color: 'var(--soft)' }}>{t('payKeyHint')}</div>
-            <Link className="btn btn-primary btn-sm inline-flex" href="/settings">
-              {t('payToCabinet')}
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link className="btn btn-primary btn-sm inline-flex" href="/settings">
+                {t('payToCabinet')}
+              </Link>
+              <Link className="btn btn-ghost btn-sm inline-flex" href="/" data-continue="1">
+                {t('licContinue')}
+              </Link>
+            </div>
           </>
         )}
         {state === 'timeout' && (
