@@ -9,6 +9,19 @@ export type ChangeEntry = {
 
 export const CHANGELOG: ChangeEntry[] = [ 
   {
+    version: '1.7.1',
+    date: '08.12.2026',
+    ru: [
+      'Открыта покупка премиума: кнопки оплаты, триала и поле промокода доступны в кабинете релизной сборки; промокоды дают скидку до 100% включая бесплатную активацию',
+    ],
+    en: [
+      'Premium purchase is open: payment, trial buttons and the promo code field are available in the cabinet of the release build; promo codes give discounts up to 100% including free activation',
+    ],
+    internal: [
+      'Продакшен-дефолты NEXT_PUBLIC_LICENSE_API_URL/PAYMENTS_ENABLED в .env.production; dev-переменные изолированы в .env.development.local',
+    ],
+  },
+  {
     version: '1.7.0',
     date: '08.12.2026',
     ru: [
