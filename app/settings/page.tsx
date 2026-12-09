@@ -14,6 +14,8 @@ import {
   PanelLeftClose,
   Sparkles,
   UserRound,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 import { saveDirHandle, getSavedDirName, clearSavedDir } from '@/lib/fsAccess'
 import { useLang, setLangEverywhere } from '@/lib/useLang'
@@ -93,6 +95,7 @@ export default function SettingsPage() {
   const licenseKey = state.licenseKey
   const [recoverOpen, setRecoverOpen] = useState(false)
   const [recovered, setRecovered] = useState(false)
+  const [keyOpen, setKeyOpen] = useState(false)
   const [statsOn, setStatsOn] = useState(true)
   useEffect(() => {
     setStatsOn(isStatsOptIn())
@@ -303,23 +306,39 @@ export default function SettingsPage() {
           <Sparkles size={16} /> {t('licSection')}
         </h2>
         <div className="text-sm mb-3" style={{ color: 'var(--soft)' }}>{licenseStatus}</div>
-        {plan.isPro && licenseKey && (
-          <div className="flex flex-wrap items-center gap-2 mb-3" data-key-row="1">
-            <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('licKeyRow')}</span>
-            <code className="chip text-xs" style={{ maxWidth: '100%', wordBreak: 'break-all', whiteSpace: 'normal' }}>
-              {licenseKey}
-            </code>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(licenseKey)
-              }}
-            >
-              {t('payCopy')}
-            </button>
-          </div>
-        )}
+        <div className="mb-3">
+          <button
+            type="button"
+            className="flex items-center gap-1 text-xs"
+            style={{ color: 'var(--soft)' }}
+            onClick={() => setKeyOpen((v) => !v)}
+            data-key-toggle="1"
+          >
+            {t('licShowKey')}
+            {keyOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </button>
+          {keyOpen && (
+            licenseKey ? (
+              <div className="flex flex-wrap items-center gap-2 mt-2" data-key-row="1">
+                <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('licKeyRow')}</span>
+                <code className="chip text-xs" style={{ maxWidth: '100%', wordBreak: 'break-all', whiteSpace: 'normal' }}>
+                  {licenseKey}
+                </code>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(licenseKey)
+                  }}
+                >
+                  {t('payCopy')}
+                </button>
+              </div>
+            ) : (
+              <div className="text-xs mt-2" style={{ color: 'var(--soft)' }} data-no-key="1">{t('licNoKey')}</div>
+            )
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className="btn btn-ghost btn-sm" onClick={open}>
             <Sparkles size={13} /> {t('licDialogTitle')}
