@@ -129,9 +129,19 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
       void refresh()
     }
     window.addEventListener('online', onOnline)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    const onFocus = () => {
+      void refresh()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onFocus)
     return () => {
       clearInterval(iv)
       window.removeEventListener('online', onOnline)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onFocus)
     }
   }, [applyCache, refresh])
 

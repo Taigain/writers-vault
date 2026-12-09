@@ -126,7 +126,8 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
       if ('promoActivated' in r) {
         await refresh()
         const adminParam = r.isAdmin ? '&admin=1' : ''
-        router.push(`/payment/success?promo=1&key=${encodeURIComponent(r.licenseKey)}${adminParam}`)
+        const emailParam = buyEmail.trim() ? `&email=${encodeURIComponent(buyEmail.trim())}` : ''
+        router.push(`/payment/success?promo=1&key=${encodeURIComponent(r.licenseKey)}${adminParam}${emailParam}`)
         return
       }
       const desktop = (window as { wvDesktop?: { openExternal?: (url: string) => Promise<boolean> } }).wvDesktop

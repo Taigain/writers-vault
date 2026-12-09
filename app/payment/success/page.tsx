@@ -4,14 +4,17 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Check, Copy, Loader2 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
-import { paymentStatus } from '@/lib/licenseClient'
+import { paymentStatus, heartbeat } from '@/lib/licenseClient'
+import { useLicense } from '@/components/LicenseProvider'
 
 export default function PaymentSuccessPage() {
   const { t } = useLang()
+  const { refresh } = useLicense()
   const [state, setState] = useState<'polling' | 'done' | 'timeout'>('polling')
   const [key, setKey] = useState<string | null>(null)
   const [isAdminPromo, setIsAdminPromo] = useState(false)
   const [isPromo, setIsPromo] = useState(false)
+  const [emailSent, setEmailSent] = useState('')
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
@@ -20,10 +23,31 @@ export default function PaymentSuccessPage() {
     const promoFlag = params.get('promo') === '1'
     setIsPromo(promoFlag)
     setIsAdminPromo(params.get('admin') === '1')
+    setEmailSent((params.get('email') ?? '').trim())
     if (promoFlag && promoKey) {
       setKey(promoKey)
       setState('done')
-      return
+      let alive = true
+      const started = Date.now()
+      const pollStatus = async () => {
+        if (!alive) return
+        try {
+          const hb = await heartbeat()
+          if (!alive) return
+          if (hb.ok && hb.status === 'pro') {
+            await refresh()
+            return
+          }
+        } catch {
+          /* сетевой сбой — продолжаем до лимита */
+        }
+        if (Date.now() - started > 10_000) return
+        window.setTimeout(pollStatus, 2000)
+      }
+      void pollStatus()
+      return () => {
+        alive = false
+      }
     }
     const paymentId = params.get('paymentId') ?? ''
     if (!paymentId) {
@@ -109,6 +133,11 @@ export default function PaymentSuccessPage() {
               </div>
             )}
             <div className="text-sm" style={{ color: 'var(--soft)' }}>{t('payKeyHint')}</div>
+            {emailSent && (
+              <div className="text-xs" style={{ color: 'var(--soft)' }} data-key-sent="1">
+                {t('licKeySent', { email: emailSent })}
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Link className="btn btn-primary btn-sm inline-flex" href="/settings">
                 {t('payToCabinet')}
