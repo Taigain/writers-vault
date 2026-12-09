@@ -27,6 +27,7 @@ export type HeartbeatResult = {
   isAdmin: boolean
   devices: LicenseDevice[]
   revoked: boolean
+  licenseKey?: string | null
 }
 
 export type ActivateResult = { ok: boolean; licenseToken: string | null; status: LicenseKind }
@@ -270,6 +271,14 @@ export async function releaseDevice(deviceId: string): Promise<LicenseDevice[]> 
     deviceId,
   })
   return Array.isArray(r.devices) ? r.devices : []
+}
+
+export async function recoverLicense(email: string): Promise<{ ok: boolean; message: string }> {
+  const r = await post<{ ok?: boolean; message?: string }>('/api/v1/license/recover', {
+    email: email.trim().toLowerCase(),
+    deviceId: getDeviceId(),
+  })
+  return { ok: Boolean(r.ok), message: r.message ?? '' }
 }
 
 export async function cabinetToken(): Promise<{ ok: boolean; ot: string | null }> {

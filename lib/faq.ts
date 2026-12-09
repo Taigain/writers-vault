@@ -1,4 +1,4 @@
-import type { Lang } from './i18n'
+﻿import type { Lang } from './i18n'
 
 export type FaqItem = { group?: string; q: string; a: string }
 
@@ -92,7 +92,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Редактор и текст',
       q: 'Лицензия, триал и личный кабинет',
-      a: 'Приложение даёт 14 дней полного триала без ограничений. После триала или во время него можно купить пожизненную лицензию (1890₽, промо 1490₽ до конца триала) через ЮKassa. Лицензия привязывается к устройству (UUID в localStorage), поддерживает до трёх устройств с возможностью отвязки из личного кабинета. Heartbeat раз в 7 дней и при появлении сети обновляет статус; отсутствие связи не отключает оплаченный премиум — кэш последней проверки держит состояние бесконечно. Личный кабинет открывается кнопкой из окна лицензии (только при статусе Pro), содержит список устройств, коды активации и историю платежей. Админ-тумблер «Вид: Обычный» позволяет временно скрыть премиум-срезы для контроля отображения. Обезличенная статистика (бакеты слов/глав, счётчики функций, версия и ОС) отправляется только при включённом тумблере в настройках, никогда не содержит названий, текстов, имён или путей.',
+      a: 'Приложение даёт 14 дней полного триала без ограничений. После триала или во время него можно купить пожизненную лицензию (1890₽, промо 1490₽ до конца триала) через ЮKassa. Лицензия привязывается к устройству (UUID в localStorage), поддерживает до трёх устройств с возможностью отвязки из личного кабинета. Heartbeat раз в 7 дней и при появлении сети обновляет статус; отсутствие связи не отключает оплаченный премиум — кэш последней проверки держит состояние бесконечно. Личный кабинет открывается кнопкой из окна лицензии (только при статусе Pro), содержит список устройств, коды активации и историю платежей. Админ-тумблер «Вид: Обычный» позволяет временно скрыть премиум-срезы для контроля отображения. Обезличенная статистика (бакеты слов/глав, счётчики функций, версия и ОС) отправляется только при включённом тумблере в настройках, никогда не содержит названий, текстов, имён или путей. Потеряли лицензию или сменили устройство — восстановите её по почте покупки: Настройки → Лицензия → «Уже покупали? Восстановить лицензию по почте», придёт одноразовый код на 30 минут.',
     },
     {
       group: 'Редактор и текст',
@@ -431,7 +431,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Editor & text',
       q: 'License, trial and personal cabinet',
-      a: 'The app grants a full 14-day trial without limits. After the trial or during it you can buy a lifetime license (1890₽, promo 1490₽ until the trial ends) via YooKassa. The license is bound to a device (a UUID in localStorage) and supports up to three devices with unlinking from the personal cabinet. A heartbeat every 7 days and whenever the network returns refreshes the status; lost connectivity never disables a paid premium — the cache of the last check keeps the state indefinitely. The personal cabinet opens from a button in the license window (only in the Pro status) and lists devices, activation codes and payment history. The admin toggle "View: Regular" temporarily hides premium slices for display control. Anonymized statistics (word/chapter buckets, feature counters, version and OS) are sent only while the toggle in settings is on and never contain titles, texts, names or paths.',
+      a: 'The app grants a full 14-day trial without limits. After the trial or during it you can buy a lifetime license (1890₽, promo 1490₽ until the trial ends) via YooKassa. The license is bound to a device (a UUID in localStorage) and supports up to three devices with unlinking from the personal cabinet. A heartbeat every 7 days and whenever the network returns refreshes the status; lost connectivity never disables a paid premium — the cache of the last check keeps the state indefinitely. The personal cabinet opens from a button in the license window (only in the Pro status) and lists devices, activation codes and payment history. The admin toggle "View: Regular" temporarily hides premium slices for display control. Anonymized statistics (word/chapter buckets, feature counters, version and OS) are sent only while the toggle in settings is on and never contain titles, texts, names or paths. Lost the license or changed devices? Restore it by the purchase email: Settings → License → "Already purchased? Restore license by email" and a one-time code valid for 30 minutes arrives.',
     },
     {
       group: 'Editor & text',

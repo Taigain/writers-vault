@@ -20,6 +20,7 @@ import { useLang, setLangEverywhere } from '@/lib/useLang'
 import type { Lang, StrKey } from '@/lib/i18n'
 import { APP_NAME, APP_VERSION, APP_AUTHOR, APP_YEAR, DONATE_LINKS, APP_URL } from '@/lib/appinfo'
 import AutosaveSetting from '@/components/AutosaveSetting'
+import RecoverDialog from '@/components/RecoverDialog'
 import CheckUpdatesButton from '@/components/CheckUpdatesButton'
 import ContactForm from '@/components/ContactForm'
 import ChangelogButton from '@/components/ChangelogButton'
@@ -89,6 +90,9 @@ export default function SettingsPage() {
   }
 
   const { state, open } = useLicense()
+  const licenseKey = state.licenseKey
+  const [recoverOpen, setRecoverOpen] = useState(false)
+  const [recovered, setRecovered] = useState(false)
   const [statsOn, setStatsOn] = useState(true)
   useEffect(() => {
     setStatsOn(isStatsOptIn())
@@ -299,10 +303,32 @@ export default function SettingsPage() {
           <Sparkles size={16} /> {t('licSection')}
         </h2>
         <div className="text-sm mb-3" style={{ color: 'var(--soft)' }}>{licenseStatus}</div>
+        {plan.isPro && licenseKey && (
+          <div className="flex flex-wrap items-center gap-2 mb-3" data-key-row="1">
+            <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('licKeyRow')}</span>
+            <code className="chip text-xs" style={{ maxWidth: '100%', wordBreak: 'break-all', whiteSpace: 'normal' }}>
+              {licenseKey}
+            </code>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                void navigator.clipboard.writeText(licenseKey)
+              }}
+            >
+              {t('payCopy')}
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className="btn btn-ghost btn-sm" onClick={open}>
             <Sparkles size={13} /> {t('licDialogTitle')}
           </button>
+          {!plan.isPro && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRecoverOpen(true)} data-recover-open="1">
+              {t('licRecover')}
+            </button>
+          )}
           <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--soft)' }}>
             <input type="checkbox" checked={statsOn} onChange={(e) => toggleStats(e.target.checked)} />
             {t('licStatsOptin')}
@@ -311,8 +337,12 @@ export default function SettingsPage() {
             {t('licOfferLink')}
           </a>
         </div>
+        {recovered && (
+          <div className="text-xs mt-2" style={{ color: '#2f6f4c' }} data-recovered="1">{t('licRecovered')}</div>
+        )}
       </section>
       )}
+      {recoverOpen && <RecoverDialog onClose={() => setRecoverOpen(false)} onRecovered={() => setRecovered(true)} />}
 
       <div className="set-label">{t('setGroupAbout')}</div>
       <div className="card set-card mb-6">

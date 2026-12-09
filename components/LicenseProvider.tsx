@@ -22,6 +22,7 @@ export type LicenseUIState = {
   trialEndsAt: string | null
   isAdmin: boolean
   adminView: 'premium' | 'free'
+  licenseKey: string | null
 }
 
 type Ctx = {
@@ -71,6 +72,7 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
     trialEndsAt: null,
     isAdmin: false,
     adminView: 'premium',
+    licenseKey: null,
   })
   const [devices, setDevices] = useState<LicenseDevice[]>([])
   const [openDlg, setOpenDlg] = useState(false)
@@ -106,7 +108,7 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
         lastOkAt: new Date().toISOString(),
       }
       writeCache(next)
-      setState((s) => ({ ...s, kind: hb.status, trialEndsAt: hb.trialEndsAt, isAdmin: hb.isAdmin }))
+      setState((s) => ({ ...s, kind: hb.status, trialEndsAt: hb.trialEndsAt, isAdmin: hb.isAdmin, licenseKey: hb.licenseKey ?? null }))
       setDevices(hb.devices)
     } catch (e) {
       if (e instanceof LicenseNetError) return
