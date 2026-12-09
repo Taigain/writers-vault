@@ -14,6 +14,11 @@ fs.rmSync(dest, { recursive: true, force: true })
 fs.mkdirSync(dest, { recursive: true })
 fs.cpSync(src, dest, { recursive: true })
 
+// Watchdog-бутстрап внутреннего сервера рядом с server.js (вне asar —
+// ELECTRON_RUN_AS_NODE надёжнее исполняет скрипты с реальной ФС).
+fs.copyFileSync(path.join(root, 'electron', 'server-bootstrap.cjs'), path.join(dest, 'server-bootstrap.cjs'))
+console.log('server-bootstrap.cjs скопирован в resources/server')
+
 if (!fs.existsSync(path.join(dest, 'node_modules', 'next', 'package.json'))) {
   console.error('Инъекция сервера не удалась: next не найден в win-unpacked.')
   process.exit(1)

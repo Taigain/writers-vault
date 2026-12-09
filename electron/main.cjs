@@ -10,15 +10,17 @@ let forceQuit = false
 
 const HOST = '127.0.0.1'
 
+let gotLock = true
+if (!app.requestSingleInstanceLock()) {
+  gotLock = false
+  app.quit()
+}
+
 let serverProcess = null
 let mainWindow = null
 let PORT = 0
 let logStream = null
 let settled = false
-
-if (!app.requestSingleInstanceLock()) {
-  app.quit()
-}
 
 const PROTOCOL = 'writersvault'
 
@@ -137,17 +139,28 @@ async function choosePort() {
   return p
 }
 
+function bootstrapScript(serverDirPath) {
+  // Упакованный билд: бутстрап скопирован inject-server.mjs рядом с server.js (вне asar).
+  const outside = path.join(serverDirPath, 'server-bootstrap.cjs')
+  if (fs.existsSync(outside)) return outside
+  return path.join(__dirname, 'server-bootstrap.cjs')
+}
+
 function startServer(port) {
   const dir = serverDir()
   prepareDatabase()
   log('spawning server from ' + dir)
-  serverProcess = spawn(process.execPath, [path.join(dir, 'server.js')], {
+  // Сервер запускается через бутстрап с watchdog по WV_PARENT_PID: при гибели
+  // основного процесса невидимый сервер-сирота не переживает установку апдейта.
+  serverProcess = spawn(process.execPath, [bootstrapScript(dir)], {
     cwd: dir,
     env: Object.assign({}, process.env, {
       ELECTRON_RUN_AS_NODE: '1',
       PORT: String(port),
       HOSTNAME: HOST,
       DATABASE_URL: 'file:' + dbFile(),
+      WV_PARENT_PID: String(process.pid),
+      WV_SERVER_SCRIPT: path.join(dir, 'server.js'),
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -573,6 +586,7 @@ function setupSpellcheck(win) {
 for (const arg of process.argv.slice(1)) openDeepLink(arg)
 
 app.whenReady().then(async () => {
+  if (!gotLock) return
   logStream = fs.createWriteStream(logFile(), { flags: 'w' })
   log('app ready, version ' + app.getVersion())
   await guardVersionCache()
