@@ -101,6 +101,42 @@ function pickFreePort() {
   })
 }
 
+/* ---------- стабильный origin для localStorage ----------
+   Лицензионный контур хранит deviceId, licenseToken и кэш в localStorage,
+   а он изолирован по origin. Случайный порт при каждом запуске меняет
+   origin (http://127.0.0.1:PORT) → deviceId «исчезает», активация теряется.
+   Поэтому порт запоминаем в userData и переиспользуем, пока он свободен. */
+function portFile() {
+  return path.join(app.getPath('userData'), 'server-port.json')
+}
+
+function isPortFree(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer()
+    srv.once('error', () => resolve(false))
+    srv.once('listening', () => srv.close(() => resolve(true)))
+    srv.listen(port, HOST)
+  })
+}
+
+async function choosePort() {
+  let saved = 0
+  try {
+    const raw = JSON.parse(fs.readFileSync(portFile(), 'utf8'))
+    saved = Number(raw.p) || 0
+  } catch (e) {}
+  if (saved > 0 && saved < 65536 && (await isPortFree(saved))) {
+    log('reusing saved port ' + saved)
+    return saved
+  }
+  const p = await pickFreePort()
+  log('picked free port ' + p + (saved ? ' (saved ' + saved + ' busy)' : ''))
+  try {
+    fs.writeFileSync(portFile(), JSON.stringify({ p }))
+  } catch (e) {}
+  return p
+}
+
 function startServer(port) {
   const dir = serverDir()
   prepareDatabase()
@@ -541,8 +577,7 @@ app.whenReady().then(async () => {
   log('app ready, version ' + app.getVersion())
   await guardVersionCache()
   try {
-    PORT = await pickFreePort()
-    log('picked free port ' + PORT)
+    PORT = await choosePort()
   } catch (e) {
     log('port pick failed: ' + e.message)
     PORT = 31111

@@ -73,6 +73,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
         isAdmin: state.isAdmin,
         devices,
         lastOkAt: new Date().toISOString(),
+        licenseKey: readCache()?.licenseKey ?? null,
       })
       await refresh()
     } catch (e) {
@@ -124,12 +125,24 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
         return
       }
       if ('promoActivated' in r) {
+        // Токен лицензии обязателен: без него heartbeat 401 и статус не станет Pro.
+        if (r.licenseToken) setToken(r.licenseToken)
+        const c = readCache()
+        writeCache({
+          state: 'pro',
+          trialEndsAt: c?.trialEndsAt ?? null,
+          isAdmin: r.isAdmin || Boolean(c?.isAdmin),
+          devices: devices.length > 0 ? devices : [{ deviceId: current }],
+          lastOkAt: new Date().toISOString(),
+          licenseKey: r.licenseKey,
+        })
         await refresh()
         const adminParam = r.isAdmin ? '&admin=1' : ''
         const emailParam = buyEmail.trim() ? `&email=${encodeURIComponent(buyEmail.trim())}` : ''
         router.push(`/payment/success?promo=1&key=${encodeURIComponent(r.licenseKey)}${adminParam}${emailParam}`)
         return
       }
+      if (r.licenseToken) setToken(r.licenseToken)
       const desktop = (window as { wvDesktop?: { openExternal?: (url: string) => Promise<boolean> } }).wvDesktop
       if (desktop?.openExternal) {
         await desktop.openExternal(r.confirmationUrl)

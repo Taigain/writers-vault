@@ -64,6 +64,7 @@ export default function PaymentSuccessPage() {
         if (st.status === 'succeeded' && st.licenseKey) {
           setKey(st.licenseKey)
           setState('done')
+          void refresh()
           return
         }
       } catch {

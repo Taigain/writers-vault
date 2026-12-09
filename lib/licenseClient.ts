@@ -10,6 +10,7 @@ export type LicenseCache = {
   isAdmin: boolean
   devices: LicenseDevice[]
   lastOkAt: string | null
+  licenseKey?: string | null
 }
 
 export type TrialResult = {
@@ -86,6 +87,7 @@ export function readCache(): LicenseCache | null {
       isAdmin: Boolean(p.isAdmin),
       devices: Array.isArray(p.devices) ? (p.devices as LicenseDevice[]) : [],
       lastOkAt: typeof p.lastOkAt === 'string' ? p.lastOkAt : null,
+      licenseKey: typeof p.licenseKey === 'string' && p.licenseKey ? p.licenseKey : null,
     }
   } catch {
     return null
@@ -179,8 +181,8 @@ export async function createCheckout(
   promo?: string,
   promoCode?: string,
 ): Promise<
-  | { ok: true; confirmationUrl: string; paymentId: string }
-  | { ok: true; promoActivated: true; licenseKey: string; isAdmin: boolean }
+  | { ok: true; confirmationUrl: string; paymentId: string; licenseToken: string | null }
+  | { ok: true; promoActivated: true; licenseKey: string; licenseToken: string | null; isAdmin: boolean }
   | { ok: false; error: string }
 > {
   const r = await post<{
@@ -188,14 +190,16 @@ export async function createCheckout(
     paymentId?: string | null
     promoActivated?: boolean
     licenseKey?: string
+    licenseToken?: string | null
     is_admin?: boolean
     error?: string
   }>('/api/v1/payment/yookassa/create', { email, deviceId: getDeviceId(), promo, promoCode })
+  const token = typeof r.licenseToken === 'string' && r.licenseToken ? r.licenseToken : null
   if (r.promoActivated && r.licenseKey) {
-    return { ok: true, promoActivated: true, licenseKey: r.licenseKey, isAdmin: Boolean(r.is_admin) }
+    return { ok: true, promoActivated: true, licenseKey: r.licenseKey, licenseToken: token, isAdmin: Boolean(r.is_admin) }
   }
   if (!r.confirmation_url || !r.paymentId) return { ok: false, error: r.error ?? 'payments_unavailable' }
-  return { ok: true, confirmationUrl: r.confirmation_url, paymentId: r.paymentId }
+  return { ok: true, confirmationUrl: r.confirmation_url, paymentId: r.paymentId, licenseToken: token }
 }
 
 export async function paymentStatus(
@@ -242,6 +246,7 @@ export async function heartbeat(counters?: Record<string, unknown>): Promise<Hea
     isAdmin?: boolean
     devices?: LicenseDevice[]
     revoked?: boolean
+    licenseKey?: string | null
   }>('/api/v1/license/heartbeat', {
     licenseToken: getToken(),
     deviceId: getDeviceId(),
@@ -254,6 +259,7 @@ export async function heartbeat(counters?: Record<string, unknown>): Promise<Hea
     isAdmin: Boolean(r.isAdmin),
     devices: Array.isArray(r.devices) ? r.devices : [],
     revoked: Boolean(r.revoked),
+    licenseKey: typeof r.licenseKey === 'string' && r.licenseKey ? r.licenseKey : null,
   }
 }
 

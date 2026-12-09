@@ -84,7 +84,13 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
   const applyCache = useCallback(() => {
     const c = readCache()
     if (!c) return
-    setState((s) => ({ ...s, kind: c.state, trialEndsAt: c.trialEndsAt, isAdmin: c.isAdmin }))
+    setState((s) => ({
+      ...s,
+      kind: c.state,
+      trialEndsAt: c.trialEndsAt,
+      isAdmin: c.isAdmin,
+      licenseKey: c.licenseKey ?? (c.state === 'pro' ? s.licenseKey : null),
+    }))
     setDevices(c.devices)
   }, [])
 
@@ -93,22 +99,30 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
     applyCache()
     try {
       const hb = await heartbeat(isStatsOptIn() ? buildCounters({ words: 0, chapters: 0, footnotes: 0, images: 0, cloudUploads: 0 }) : undefined)
+      // ok:false (например device_limit) приходит с HTTP 200 и без status:
+      // такой ответ не является решением сервера «лицензия free» — не трогаем состояние.
+      if (!hb.ok) return
       if (hb.revoked || hb.status === 'free') {
-        setState((s) => ({ ...s, kind: 'free', trialEndsAt: null, isAdmin: false }))
+        setState((s) => ({ ...s, kind: 'free', trialEndsAt: null, isAdmin: false, licenseKey: null }))
         setDevices([])
         setToken(null)
         clearCache()
         return
       }
+      // Ключ держим в кэше: heartbeat отвечает раз в 7 дней, а спойлер в настройках
+      // должен показывать ключ и сразу после перезапуска приложения.
+      const prevKey = readCache()?.licenseKey ?? null
+      const nextKey = hb.licenseKey ?? prevKey
       const next = {
         state: hb.status,
         trialEndsAt: hb.trialEndsAt,
         isAdmin: hb.isAdmin,
         devices: hb.devices,
         lastOkAt: new Date().toISOString(),
+        licenseKey: nextKey,
       }
       writeCache(next)
-      setState((s) => ({ ...s, kind: hb.status, trialEndsAt: hb.trialEndsAt, isAdmin: hb.isAdmin, licenseKey: hb.licenseKey ?? null }))
+      setState((s) => ({ ...s, kind: hb.status, trialEndsAt: hb.trialEndsAt, isAdmin: hb.isAdmin, licenseKey: nextKey }))
       setDevices(hb.devices)
     } catch (e) {
       if (e instanceof LicenseNetError) return
