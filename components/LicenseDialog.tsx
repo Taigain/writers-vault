@@ -16,7 +16,6 @@ import {
   licenseApiBase,
   readCache,
   releaseDevice,
-  setToken,
   trial,
   writeCache,
 } from '@/lib/licenseClient'
@@ -25,7 +24,7 @@ import { APP_URL } from '@/lib/appinfo'
 
 export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const { t } = useLang()
-  const { state, devices, refresh, setAdminView, setDevices } = useLicense()
+  const { state, devices, refresh, setAdminView, setDevices, applyToken } = useLicense()
   const router = useRouter()
   const plan = usePlanStatus()
   const [code, setCode] = useState('')
@@ -65,7 +64,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
         setErr(t('licTrialUsed'))
         return
       }
-      setToken(r.licenseToken)
+      applyToken(r.licenseToken)
       setPromo(r.promoCode)
       writeCache({
         state: r.status,
@@ -126,7 +125,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
       }
       if ('promoActivated' in r) {
         // Токен лицензии обязателен: без него heartbeat 401 и статус не станет Pro.
-        if (r.licenseToken) setToken(r.licenseToken)
+        if (r.licenseToken) applyToken(r.licenseToken)
         const c = readCache()
         writeCache({
           state: 'pro',
@@ -142,7 +141,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
         router.push(`/payment/success?promo=1&key=${encodeURIComponent(r.licenseKey)}${adminParam}${emailParam}`)
         return
       }
-      if (r.licenseToken) setToken(r.licenseToken)
+      if (r.licenseToken) applyToken(r.licenseToken)
       const desktop = (window as { wvDesktop?: { openExternal?: (url: string) => Promise<boolean> } }).wvDesktop
       if (desktop?.openExternal) {
         await desktop.openExternal(r.confirmationUrl)
@@ -167,7 +166,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
         setErr(t('licKeyBad'))
         return
       }
-      setToken(r.licenseToken)
+      applyToken(r.licenseToken)
       setCode('')
       await refresh()
     } catch (e) {

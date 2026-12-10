@@ -32,6 +32,8 @@ type Ctx = {
   open: () => void
   setAdminView: (v: 'premium' | 'free') => void
   setDevices: (d: LicenseDevice[]) => void
+  /** Запись токена в хранилище с синхронизацией состояния провайдера. */
+  applyToken: (token: string | null) => void
 }
 
 const ADMIN_VIEW_KEY = 'wv-admin-view'
@@ -181,6 +183,14 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
     }
   }, [applyCache, refresh])
 
+  // Токен живёт в localStorage; state провайдера синхронизируется здесь же,
+  // чтобы UI не расходился с хранилищем после активации/промо.
+  const applyToken = useCallback((token: string | null) => {
+    setToken(token)
+    if (!token) return
+    setState((s) => (s.kind === 'free' ? { ...s, kind: 'pro' } : s))
+  }, [])
+
   const setAdminView = useCallback((v: 'premium' | 'free') => {
     try {
       localStorage.setItem(ADMIN_VIEW_KEY, v)
@@ -192,7 +202,7 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
 
   return (
     <LicenseCtx.Provider
-      value={{ state, devices, refresh, open: () => setOpenDlg(true), setAdminView, setDevices }}
+      value={{ state, devices, refresh, open: () => setOpenDlg(true), setAdminView, setDevices, applyToken }}
     >
       {children}
       {openDlg && (

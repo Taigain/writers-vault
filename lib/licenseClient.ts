@@ -112,17 +112,22 @@ export function clearCache(): void {
   }
 }
 
-export function getToken(): string {
+/** Ключ хранилища токена для конкретного устройства. */
+export function tokenKey(deviceId?: string): string {
+  return 'wv-license-token:' + (deviceId ?? getDeviceId())
+}
+
+export function getToken(deviceId?: string): string {
   try {
-    return localStorage.getItem('wv-license-token:' + getDeviceId()) ?? ''
+    return localStorage.getItem(tokenKey(deviceId)) ?? ''
   } catch {
     return ''
   }
 }
 
-export function setToken(token: string | null): void {
+export function setToken(token: string | null, deviceId?: string): void {
   try {
-    const key = 'wv-license-token:' + getDeviceId()
+    const key = tokenKey(deviceId)
     if (token) localStorage.setItem(key, token)
     else localStorage.removeItem(key)
   } catch {
