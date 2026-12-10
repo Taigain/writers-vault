@@ -41,10 +41,12 @@ const TIMEOUT_MS = 8000
 
 export class LicenseNetError extends Error {
   code: string
-  constructor(message = 'license_net_error', code?: string) {
+  status: number | null
+  constructor(message = 'license_net_error', code?: string, status?: number | null) {
     super(message)
     this.name = 'LicenseNetError'
     this.code = code ?? message
+    this.status = status ?? null
   }
 }
 
@@ -148,13 +150,18 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     clearTimeout(timer)
   }
   if (!res.ok) {
-    if (res.status === 503) throw new LicenseNetError('unavailable', 'unavailable')
-    throw new LicenseNetError('server', 'server')
+    if (res.status === 503) throw new LicenseNetError('unavailable', 'unavailable', res.status)
+    // 401/404 — явный отказ сервера (устройство отвязано, лицензия удалена/отозвана):
+    // клиент обязан понизить статус, а не жить по кэшу.
+    if (res.status === 401 || res.status === 404) {
+      throw new LicenseNetError('rejected', 'rejected', res.status)
+    }
+    throw new LicenseNetError('server', 'server', res.status)
   }
   try {
     return (await res.json()) as T
   } catch (e) {
-    throw new LicenseNetError('server', 'server')
+    throw new LicenseNetError('server', 'server', res.status)
   }
 }
 

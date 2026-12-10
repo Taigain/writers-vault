@@ -1,4 +1,4 @@
-; NSIS hook: close the running app (and its child node server) before install/uninstall.
+﻿; NSIS hook: close the running app (and its child node server) before install/uninstall.
 ; electron-builder inserts customCheckAppRunning instead of the stock check
 ; (installer installSection + uninstaller un.checkAppRunning), so only commands
 ; available in both passes are used: nsExec + basic instructions.

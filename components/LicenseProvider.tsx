@@ -125,7 +125,19 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
       setState((s) => ({ ...s, kind: hb.status, trialEndsAt: hb.trialEndsAt, isAdmin: hb.isAdmin, licenseKey: nextKey }))
       setDevices(hb.devices)
     } catch (e) {
-      if (e instanceof LicenseNetError) return
+      if (e instanceof LicenseNetError) {
+        // Явный отказ сервера (401/404): устройство отвязано или лицензия удалена/отозвана.
+        // Держаться за кэш здесь нельзя — премиум навсегда остался бы включённым.
+        if (e.status === 401 || e.status === 404 || e.code === 'rejected') {
+          setState((s) => ({ ...s, kind: 'free', trialEndsAt: null, isAdmin: false, licenseKey: null }))
+          setDevices([])
+          setToken(null)
+          clearCache()
+        }
+        // 'network' / 'unavailable' / 'server' — связи нет или сервер недоступен:
+        // офлайн-политика, кэш последней успешной проверки сохраняется.
+        return
+      }
       return
     }
   }, [applyCache])
