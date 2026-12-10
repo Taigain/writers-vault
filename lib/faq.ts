@@ -1,4 +1,4 @@
-﻿import type { Lang } from './i18n'
+import type { Lang } from './i18n'
 
 export type FaqItem = { group?: string; q: string; a: string }
 
@@ -97,7 +97,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Редактор и текст',
       q: 'Оплата, чек и возврат',
-      a: 'Оплата проходит через ЮKassa; чек по 54-ФЗ приходит на почту, указанную при оплате. Лицензия пожизненная и привязана к кабинету: после оплаты статус Pro появляется в кабинете автоматически, ключ можно скопировать там же. Возврат возможен в течение 14 дней без объяснения причин — запрос на support@writersvault.ru, возврат тем же способом оплаты. Условия полностью изложены в публичной оферте (ссылка в кабинете). При выходе проекта из поддержки премиум может быть открыт всем пользователям без сервера — данные и текст остаются локальными у автора.',
+      a: 'Оплата проходит через ЮKassa; чек по 54-ФЗ приходит на почту, указанную при оплате. Лицензия пожизненная и привязана к кабинету: после оплаты статус Pro появляется в кабинете автоматически, ключ можно скопировать там же. Возврат возможен в течение 14 дней без объяснения причин — запрос на taigadevelop@ya.ru, возврат тем же способом оплаты. Условия полностью изложены в публичной оферте (ссылка в кабинете). При выходе проекта из поддержки премиум может быть открыт всем пользователям без сервера — данные и текст остаются локальными у автора.',
     },
     {
       group: 'Редактор и текст',
@@ -436,7 +436,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Editor & text',
       q: 'Payment, receipt and refund',
-      a: 'Payment goes through YooKassa; the 54-FZ receipt is emailed to the address given at checkout. The licence is lifetime and bound to the cabinet: after payment the Pro status appears in the cabinet automatically, and the key can be copied there. A refund is possible within 14 days without explanation — email support@writersvault.ru; the refund is issued by the original payment method. The full terms are in the public offer (link in the cabinet). If the project ever leaves support, premium may be opened to all users without a server — data and text stay local to the author.',
+      a: 'Payment goes through YooKassa; the 54-FZ receipt is emailed to the address given at checkout. The licence is lifetime and bound to the cabinet: after payment the Pro status appears in the cabinet automatically, and the key can be copied there. A refund is possible within 14 days without explanation — email taigadevelop@ya.ru; the refund is issued by the original payment method. The full terms are in the public offer (link in the cabinet). If the project ever leaves support, premium may be opened to all users without a server — data and text stay local to the author.',
     },
     {
       group: 'Editor & text',

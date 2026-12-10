@@ -42,7 +42,7 @@ const SECTIONS: { h: string; p: string[] }[] = [
     p: [
       'Возврат возможен в течение 14 дней с момента оплаты без объяснения причин.',
       'При возврате уплаченная сумма возвращается полностью, в том числе если оплата была произведена со скидкой по промокоду: возвращается фактически уплаченная сумма.',
-      'Для возврата направьте запрос на support@writersvault.ru с указанием почты, использованной при оплате. Возврат производится тем же способом оплаты, которым была произведена покупка.',
+      'Для возврата направьте запрос на taigadevelop@ya.ru с указанием почты, использованной при оплате. Возврат производится тем же способом оплаты, которым была произведена покупка.',
     ],
   },
   {
@@ -53,7 +53,7 @@ const SECTIONS: { h: string; p: string[] }[] = [
   },
   {
     h: '8. Реквизиты',
-    p: ['Продавец: реквизиты указаны в чеке и в личном кабинете.', 'Поддержка: support@writersvault.ru'],
+    p: ['Продавец: реквизиты указаны в чеке и в личном кабинете.', 'Поддержка: taigadevelop@ya.ru'],
   },
 ]
 
@@ -74,10 +74,10 @@ const SECTIONS_EN: { h: string; p: string[] }[] = [
   },
   {
     h: '6. Refunds',
-    p: ['Refunds are available within 14 days without explanation — email support@writersvault.ru; the refund is issued by the original payment method. The amount actually paid is refunded in full, including purchases made with a promo discount.'],
+    p: ['Refunds are available within 14 days without explanation — email taigadevelop@ya.ru; the refund is issued by the original payment method. The amount actually paid is refunded in full, including purchases made with a promo discount.'],
   },
   { h: '7. Data', p: ['Books and texts stay local; the licence server stores only the licence status, devices and anonymized statistics.'] },
-  { h: '8. Details', p: ['Seller details are in the receipt and the cabinet. Support: support@writersvault.ru'] },
+  { h: '8. Details', p: ['Seller details are in the receipt and the cabinet. Support: taigadevelop@ya.ru'] },
 ]
 
 export default function OfferPage() {
