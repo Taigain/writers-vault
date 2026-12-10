@@ -91,7 +91,7 @@ export default function SettingsPage() {
     document.documentElement.style.setProperty('--font-ui', f.stack)
   }
 
-  const { state, open } = useLicense()
+  const { state, open, refresh } = useLicense()
   const licenseKey = state.licenseKey
   const [recoverOpen, setRecoverOpen] = useState(false)
   const [recovered, setRecovered] = useState(false)
@@ -100,6 +100,11 @@ export default function SettingsPage() {
   useEffect(() => {
     setStatsOn(isStatsOptIn())
   }, [])
+  // Принудительный опрос статуса при открытии настроек: секция лицензии должна
+  // показать актуальный статус и ключ без ожидания focus/online-событий.
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
   const toggleStats = (v: boolean) => {
     setStatsOn(v)
     setStatsOptIn(v)

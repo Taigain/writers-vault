@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
   LicenseNetError,
   buildCounters,
@@ -76,6 +76,7 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
   })
   const [devices, setDevices] = useState<LicenseDevice[]>([])
   const [openDlg, setOpenDlg] = useState(false)
+  const refreshingRef = useRef(false)
 
   useEffect(() => {
     setState((s) => ({ ...s, adminView: initialView() }))
@@ -96,6 +97,10 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
 
   const refresh = useCallback(async () => {
     if (PREMIUM_OPEN) return
+    // Guard от параллельных вызовов: mount + focus + online + visibilitychange
+    // срабатывают почти одновременно и слали бы дубли heartbeat.
+    if (refreshingRef.current) return
+    refreshingRef.current = true
     applyCache()
     try {
       const hb = await heartbeat(isStatsOptIn() ? buildCounters({ words: 0, chapters: 0, footnotes: 0, images: 0, cloudUploads: 0 }) : undefined)
@@ -139,6 +144,9 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
         return
       }
       return
+    } finally {
+      // Сброс в finally: ошибка не должна блокировать последующие вызовы refresh.
+      refreshingRef.current = false
     }
   }, [applyCache])
 

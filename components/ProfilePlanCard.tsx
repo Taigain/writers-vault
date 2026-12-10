@@ -1,16 +1,24 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Crown, Sparkles } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { usePlanStatus } from '@/lib/planStatus'
+import { useLicense } from '@/components/LicenseProvider'
 import LicenseDialog from '@/components/LicenseDialog'
 
 /** Карточка «План и подписка» на профиле: рендерится только через usePlanStatus. */
 export default function ProfilePlanCard() {
   const { t } = useLang()
   const plan = usePlanStatus()
+  const { refresh } = useLicense()
   const [dialogOpen, setDialogOpen] = useState(false)
+
+  // Принудительный опрос статуса при монтировании: карточка обязана показать
+  // актуальный Pro сразу после возврата из браузера/оплаты, не дожидаясь focus.
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
 
   return (
     <div className="card p-5 flex flex-col items-center justify-center gap-3 text-center" data-plan-card="1">
