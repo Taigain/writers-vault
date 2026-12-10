@@ -16,7 +16,6 @@ export default function RecoverDialog({ onClose, onRecovered }: { onClose: () =>
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
 
   const sendCode = async () => {
     if (!email.trim()) return
@@ -24,7 +23,6 @@ export default function RecoverDialog({ onClose, onRecovered }: { onClose: () =>
     setErr(null)
     try {
       await recoverLicense(email)
-      setSent(true)
       setStep('code')
     } catch {
       setErr(t('licPayNetwork'))
@@ -99,7 +97,6 @@ export default function RecoverDialog({ onClose, onRecovered }: { onClose: () =>
             <button type="button" className="text-xs underline" style={{ background: 'none', border: 'none', color: 'var(--soft)', padding: 0 }} disabled={busy} onClick={sendCode}>
               {t('licRecoverAgain')}
             </button>
-            {sent && <div className="text-xs" style={{ color: 'var(--soft)' }} data-recover-hint="1">{t('licRecoverGeneric')}</div>}
           </>
         )}
 

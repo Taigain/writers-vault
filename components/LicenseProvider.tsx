@@ -163,23 +163,28 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
       if (Date.now() - last >= HEARTBEAT_EVERY) void refresh()
     }
     const iv = setInterval(tick, 3600000)
-    const onOnline = () => {
-      void refresh()
+    // focus и visibilitychange приходят парой при возврате в окно — склеиваем
+    // в одно окно 300 мс, чтобы не слать два heartbeat подряд.
+    let wakeTimer: ReturnType<typeof setTimeout> | null = null
+    const onWake = () => {
+      if (wakeTimer) clearTimeout(wakeTimer)
+      wakeTimer = setTimeout(() => {
+        wakeTimer = null
+        void refresh()
+      }, 300)
     }
-    window.addEventListener('online', onOnline)
+    window.addEventListener('online', onWake)
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void refresh()
-    }
-    const onFocus = () => {
-      void refresh()
+      if (document.visibilityState === 'visible') onWake()
     }
     document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('focus', onFocus)
+    window.addEventListener('focus', onWake)
     return () => {
       clearInterval(iv)
-      window.removeEventListener('online', onOnline)
+      if (wakeTimer) clearTimeout(wakeTimer)
+      window.removeEventListener('online', onWake)
       document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('focus', onWake)
     }
   }, [applyCache, refresh])
 
