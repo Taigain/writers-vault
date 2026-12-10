@@ -1,6 +1,6 @@
 {
   "name": "writer-app",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "private": true,
   "description": "Локальный кабинет писателя: главы, персонажи, мир, таймлайн и облако связей.",
   "author": {
@@ -17,6 +17,7 @@
     "start": "next start",
     "lint": "next lint",
     "seed": "prisma db push --skip-generate",
+    "make-seed": "node scripts/make-seed.mjs",
     "dist:win": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --win --x64 --dir && node scripts/inject-server.mjs && electron-builder --win --x64 --prepackaged dist/win-unpacked",
     "dist:mac": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --mac --x64",
     "dist:linux": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --linux --x64"

@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 
 const root = process.cwd()
 const standalone = path.join(root, '.next', 'standalone')
@@ -56,8 +57,19 @@ function pruneMaps(dir) {
 pruneMaps(standalone)
 
 const seed = path.join(root, 'prisma', 'seed.db')
+// seed.db — шаблон для новых установок: пересоздаём его как схему без данных,
+// чтобы в дистрибутив не попали книги и примеры разработчика.
+{
+  const env = { ...process.env, DATABASE_URL: 'file:./seed.db' }
+  const makeSeed = path.join(root, 'scripts', 'make-seed.mjs')
+  if (process.platform === 'win32') {
+    execFileSync('cmd', ['/c', 'node', makeSeed], { env, cwd: root, stdio: 'inherit' })
+  } else {
+    execFileSync('node', [makeSeed], { env, cwd: root, stdio: 'inherit' })
+  }
+}
 if (!fs.existsSync(seed)) {
-  console.error('Не найден prisma/seed.db. Создайте его командой из инструкции.')
+  console.error('Не найден prisma/seed.db после make-seed.mjs.')
   process.exit(1)
 }
 fs.copyFileSync(seed, path.join(standalone, 'seed.db'))

@@ -9,6 +9,21 @@ export type ChangeEntry = {
 
 export const CHANGELOG: ChangeEntry[] = [ 
   {
+    version: '1.7.2',
+    date: '10.12.2026',
+    ru: [
+      'Новые установки больше не содержат тестовых книг и примеров разработчика',
+      'Исправлено открытие книги без глав: пустая рабочая область вместо страницы 404',
+    ],
+    en: [
+      'Fresh installations no longer contain test books or developer samples',
+      'Fixed opening a book without chapters: an empty workspace instead of a 404 page',
+    ],
+    internal: [
+      'seed.db пересоздаётся scripts/make-seed.mjs как схема без данных; существующие локальные базы не затрагиваются',
+    ],
+  },
+  {
     version: '1.7.1',
     date: '08.12.2026',
     ru: [
