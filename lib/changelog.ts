@@ -12,15 +12,15 @@ export const CHANGELOG: ChangeEntry[] = [
     version: '1.7.2',
     date: '10.12.2026',
     ru: [
-      'Новые установки больше не содержат тестовых книг и примеров разработчика',
-      'Исправлено открытие книги без глав: пустая рабочая область вместо страницы 404',
+      'Новые установки гарантированно создаются с пустой библиотекой: база-заготовка пересоздаётся при каждой сборке и проверяется на отсутствие данных',
+      'Отсутствующая книга показывает понятную страницу с возвратом в библиотеку вместо технической 404',
     ],
     en: [
-      'Fresh installations no longer contain test books or developer samples',
-      'Fixed opening a book without chapters: an empty workspace instead of a 404 page',
+      'Fresh installations are guaranteed to start with an empty library: the template database is recreated on every build and checked to contain no data',
+      'A missing book shows a friendly page with a way back to the library instead of a technical 404',
     ],
     internal: [
-      'seed.db пересоздаётся scripts/make-seed.mjs как схема без данных; существующие локальные базы не затрагиваются',
+      'make-seed.mjs в пайплайне; not-found сегмент книги; дефект 404 книги без глав не воспроизводился — формулировка исправлена',
     ],
   },
   {
