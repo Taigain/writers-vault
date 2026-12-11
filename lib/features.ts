@@ -1,0 +1,42 @@
+/**
+ * Справочник функций для страницы /features.
+ *
+ * Источник правды — ФАКТИЧЕСКИЕ гейты приложения:
+ * - base = всё, что работает без лицензии (экспорт DOCX/MD/FB2, сноски, иллюстрации-коллекция,
+ *   повторы, доска, сюжет, таймлайн, панель сцен, кабинет, облачный резерв не входит);
+ * - pro  = то, что открывается usePremium(key) или снимает лимит.
+ *
+ * Не добавлять функции, которых нет в коде: страница обязана быть правдивой.
+ */
+export type FeatureTier = 'base' | 'pro'
+
+export type Feature = {
+  id: string
+  tier: FeatureTier
+}
+
+export const FEATURES: Feature[] = [
+  { id: 'books', tier: 'base' },
+  { id: 'chapters', tier: 'base' },
+  { id: 'scenes', tier: 'base' },
+  { id: 'footnotes', tier: 'base' },
+  { id: 'export', tier: 'base' },
+  { id: 'repeats', tier: 'base' },
+  { id: 'board', tier: 'base' },
+  { id: 'plot', tier: 'base' },
+  { id: 'world', tier: 'base' },
+  { id: 'dict', tier: 'base' },
+  { id: 'characters', tier: 'base' },
+  { id: 'cloudSync', tier: 'pro' },
+  { id: 'dictGroups', tier: 'pro' },
+  { id: 'seriesRelations', tier: 'pro' },
+  { id: 'inlineImages', tier: 'pro' },
+  { id: 'familyTree', tier: 'pro' },
+  { id: 'goals', tier: 'pro' },
+  { id: 'plotTemplates', tier: 'pro' },
+  { id: 'customFields', tier: 'pro' },
+  { id: 'worldMap', tier: 'pro' },
+]
+
+export const baseFeatures = () => FEATURES.filter((f) => f.tier === 'base')
+export const proFeatures = () => FEATURES.filter((f) => f.tier === 'pro')

@@ -360,6 +360,9 @@ export default function SettingsPage() {
           <a className="text-xs" href="/offer" style={{ color: 'var(--soft)' }} data-offer-link="1">
             {t('licOfferLink')}
           </a>
+          <a className="text-xs" href="/features" style={{ color: 'var(--soft)' }} data-features-link="1">
+            {t('navFeatures')}
+          </a>
         </div>
         {recovered && (
           <div className="text-xs mt-2" style={{ color: '#2f6f4c' }} data-recovered="1">{t('licRecovered')}</div>

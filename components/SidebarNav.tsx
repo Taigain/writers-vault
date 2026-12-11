@@ -24,6 +24,7 @@ import {
   Clapperboard,
   ChevronLeft,
   UserRound,
+  Sparkles,
 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { APP_NAME, APP_VERSION } from '@/lib/appinfo'
@@ -348,6 +349,9 @@ export default function SidebarNav({ books }: { books: SidebarBook[] }) {
         </Link>
         <Link href="/help" className={`sb-link ${collapsed ? 'justify-center' : ''}`}>
           <HelpCircle size={14} /> <span className="sb-hide">{t('navHelp')}</span>
+        </Link>
+        <Link href="/features" className={`sb-link ${collapsed ? 'justify-center' : ''}`}>
+          <Sparkles size={14} /> <span className="sb-hide">{t('navFeatures')}</span>
         </Link>
         <div className="px-4 pb-1 text-[10px] sb-hide" style={{ color: 'rgba(243,237,228,.35)' }}>
           {t('sbVersion', { v: APP_VERSION })}

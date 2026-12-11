@@ -20,7 +20,6 @@ import {
   writeCache,
 } from '@/lib/licenseClient'
 import { usePlanStatus } from '@/lib/planStatus'
-import { APP_URL } from '@/lib/appinfo'
 
 export default function LicenseDialog({ onClose }: { onClose: () => void }) {
   const { t } = useLang()
@@ -316,7 +315,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
               <a className="text-xs self-center" href="/offer" style={{ color: 'var(--soft)' }} data-offer-link="1">
                 {t('licOfferLink')}
               </a>
-              <a className="btn btn-ghost btn-sm" href={APP_URL} target="_blank" rel="noopener noreferrer">
+              <a className="btn btn-ghost btn-sm" href="/features#pro" data-features-link="1">
                 {t('licLearn')}
               </a>
             </div>
@@ -326,7 +325,7 @@ export default function LicenseDialog({ onClose }: { onClose: () => void }) {
             <button type="button" disabled className="btn btn-ghost btn-sm" title={t('licPaySoon')}>
               {t('licBuy')}
             </button>
-            <a className="btn btn-ghost btn-sm" href={APP_URL} target="_blank" rel="noopener noreferrer">
+            <a className="btn btn-ghost btn-sm" href="/features#pro" data-features-link="1">
               {t('licLearn')}
             </a>
           </div>
