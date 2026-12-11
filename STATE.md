@@ -50,6 +50,9 @@ source=admin_promo, не увеличивает usedCount, не пишется �
 - **Кодировка build/installer.nsh:** файл хранится в UTF-8 **с BOM** (EF BB BF) — NSIS 3 без
   /INPUTCHARSET читает его как ANSI, и кириллица в строке MessageBox ломает парсер; менять
   кодировку и снимать BOM запрещено.
+- **Changelog:** пользовательский changelog — только видимые пользователю изменения; техническое
+  и админское — в поле `internal` (и STATE/README). Серверные сюжеты (сессии, архивы, транспорт
+  почты) в `ru`/`en` не попадают.
 - **Статус плана:** статус плана и покупки рендерится только через usePlanStatus
   (lib/planStatus.ts); прямое чтение флагов PREMIUM_OPEN/LICENSE_NET/PAYMENTS_ENABLED в
   компонентах запрещено.

@@ -9,6 +9,19 @@ export type ChangeEntry = {
 
 export const CHANGELOG: ChangeEntry[] = [ 
   {
+    version: '1.7.3',
+    date: '12.12.2026',
+    ru: [
+      'Справочник функций: новая страница с базовыми и Pro-возможностями и короткими описаниями; переход к покупке прямо из справочника; доступ из Помощи, Настроек и окна лицензии',
+    ],
+    en: [
+      'Features guide: a new page with base and Pro capabilities and short descriptions; open the purchase right from the guide; reachable from Help, Settings and the license dialog',
+    ],
+    internal: [
+      'app/features/page.tsx (base 11 + pro 9 из фактических гейтов); vault-api 6fd6eff — cookie-сессия админки, правка промокодов, PromoCode/Payment.archivedAt, таблица активных пользователей с фильтрами, pickLicenseKey в таблице лицензий; SMTP fallback RuSender работает',
+    ],
+  },
+  {
     version: '1.7.2',
     date: '10.12.2026',
     ru: [
