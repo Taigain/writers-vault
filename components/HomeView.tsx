@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   Archive,
@@ -10,11 +11,13 @@ import {
   Lightbulb,
   PenLine,
   Plus,
+  Sparkles,
   X,
 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import type { StrKey } from '@/lib/i18n'
 import ImportDocxButton from './ImportDocxButton'
+import ImportProjectButton from './ImportProjectButton'
 
 export type ShelfBook = {
   id: string
@@ -179,6 +182,21 @@ export default function HomeView({
 
   return (
     <div className="space-y-4">
+      {books.length === 0 && (
+        <div className="card p-6 flex flex-col gap-3" data-onb-empty="1">
+          <div className="text-lg font-bold">{t('onbEmptyTitle')}</div>
+          <div className="text-sm" style={{ color: 'var(--soft)' }}>{t('onbEmptyText')}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setAddOpen(true)} data-onb-empty-create="1">
+              <Plus size={14} /> {t('hvAdd')}
+            </button>
+            <ImportProjectButton />
+            <Link href="/features" className="btn btn-ghost btn-sm" data-onb-empty-features="1">
+              <Sparkles size={13} /> {t('onbFeatures')}
+            </Link>
+          </div>
+        </div>
+      )}
       <div className="flex justify-end items-center gap-2">
           <select
             className="input"
@@ -208,7 +226,7 @@ export default function HomeView({
         >
           <LayoutGrid size={15} />
         </button>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => setAddOpen(true)}>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setAddOpen(true)} data-onb-create="1">
           <Plus size={14} /> {t('hvAdd')}
         </button>
         </div>

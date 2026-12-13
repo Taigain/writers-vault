@@ -27,6 +27,8 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
+import { usePlanStatus } from '@/lib/planStatus'
+import { useLicense } from '@/components/LicenseProvider'
 import { APP_NAME, APP_VERSION } from '@/lib/appinfo'
 
 export type SidebarBook = {
@@ -71,6 +73,8 @@ type OpenMap = Record<string, boolean>
 
 export default function SidebarNav({ books }: { books: SidebarBook[] }) {
   const { t } = useLang()
+  const plan = usePlanStatus()
+  const { open } = useLicense()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const currentTab = searchParams.get('tab')
@@ -279,7 +283,7 @@ export default function SidebarNav({ books }: { books: SidebarBook[] }) {
         <span className="truncate">{t('homeTitle')}</span>
       </Link>
 
-      <div className={`sb-section ${collapsed ? 'sb-hide' : ''}`}>
+      <div className={`sb-section ${collapsed ? 'sb-hide' : ''}`} data-sb-books="1">
         {GROUPS.map((g) => {
           const list = grouped[g.status]
           if (list.length === 0) return null
@@ -344,15 +348,38 @@ export default function SidebarNav({ books }: { books: SidebarBook[] }) {
         <Link href="/profile" className={`sb-link ${collapsed ? 'justify-center' : ''}`}>
           <UserRound size={14} /> <span className="sb-hide">{t('navProfile')}</span>
         </Link>
-        <Link href="/settings" className={`sb-link ${collapsed ? 'justify-center' : ''}`}>
+        <Link href="/settings" className={`sb-link ${collapsed ? 'justify-center' : ''}`} data-sb-settings="1">
           <Settings size={14} /> <span className="sb-hide">{t('navSettings')}</span>
         </Link>
         <Link href="/help" className={`sb-link ${collapsed ? 'justify-center' : ''}`}>
           <HelpCircle size={14} /> <span className="sb-hide">{t('navHelp')}</span>
         </Link>
-        <Link href="/features" className={`sb-link ${collapsed ? 'justify-center' : ''}`}>
+        <Link href="/features" className={`sb-link ${collapsed ? 'justify-center' : ''}`} data-sb-features="1">
           <Sparkles size={14} /> <span className="sb-hide">{t('navFeatures')}</span>
         </Link>
+        <div className="px-4 pb-2 sb-hide" data-plan-badge="1">
+          {plan.view === 'hidden' ? (
+            <div className="text-[10px]" style={{ color: 'rgba(243,237,228,.5)' }}>{t('planBadgeFree')}</div>
+          ) : plan.isPro ? (
+            <div className="text-[10px]" style={{ color: 'var(--gold)' }}>{t('planBadgePro')}</div>
+          ) : plan.view === 'trial' ? (
+            <div className="text-[10px]" style={{ color: 'rgba(243,237,228,.6)' }}>{t('planBadgeFree')}</div>
+          ) : plan.canBuy ? (
+            <button
+              type="button"
+              className="text-[10px] underline"
+              style={{ background: 'none', border: 'none', color: 'var(--gold)', padding: 0 }}
+              onClick={() => open()}
+              data-plan-upgrade="1"
+            >
+              {t('planUpgrade')}
+            </button>
+          ) : (
+            <div className="text-[10px]" style={{ color: 'rgba(243,237,228,.5)' }} data-plan-paysoon="1">
+              {t('planBadgeFree')} · {t('featPaySoon')}
+            </div>
+          )}
+        </div>
         <div className="px-4 pb-1 text-[10px] sb-hide" style={{ color: 'rgba(243,237,228,.35)' }}>
           {t('sbVersion', { v: APP_VERSION })}
         </div>

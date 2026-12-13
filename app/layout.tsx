@@ -9,6 +9,7 @@ import NavGuard from '@/components/NavGuard'
 import LanguageGate from '@/components/LanguageGate'
 import BookBar from '@/components/BookBar'
 import LicenseProvider from '@/components/LicenseProvider'
+import OnboardingTour from '@/components/OnboardingTour'
 
 export const metadata: Metadata = { title: "Writer's Vault" }
 
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <LanguageGate />
           <BookBar />
           <WhatsNewModal current={APP_VERSION} />
+          <OnboardingTour />
         </LicenseProvider>
       </body>
     </html>
