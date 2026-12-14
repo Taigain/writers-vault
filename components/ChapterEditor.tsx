@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import EntityHighlightLayer from './EntityHighlightLayer'
 import {
   Save,
   Trash2,
@@ -89,6 +90,7 @@ export default function ChapterEditor({
   highlight,
   focusPos,
   dict,
+  analysisEntities,
 }: {
   id: string
   title: string
@@ -104,6 +106,7 @@ export default function ChapterEditor({
   highlight?: string
   focusPos?: number
   dict?: DictMap
+  analysisEntities?: { id: string; type: 'character' | 'location'; name: string; aliases: string[] }[]
 }) {
   const { t, lang } = useLang()
   const [newActOpen, setNewActOpen] = useState(false)
@@ -117,7 +120,17 @@ export default function ChapterEditor({
   const [c, setC] = useState(content)
   const [open, setOpen] = useState(Boolean(autoOpen))
   const [showPreview, setShowPreview] = useState(false)
+  const [entitiesOn, setEntitiesOn] = useState(false)
   const taRef = useRef<HTMLTextAreaElement | null>(null)
+  // Тумблер подсветки живёт в панели анализа (body[data-entities-highlight]). Слушаем его,
+  // чтобы оверлей в редакторе включался/выключался синхронно с панелью.
+  useEffect(() => {
+    const read = () => setEntitiesOn(document.body.dataset.entitiesHighlight === '1')
+    read()
+    const obs = new MutationObserver(read)
+    obs.observe(document.body, { attributes: true, attributeFilter: ['data-entities-highlight'] })
+    return () => obs.disconnect()
+  }, [])
   const rootRef = useRef<HTMLDivElement | null>(null)
   const zenRef = useRef<HTMLDivElement | null>(null)
 
@@ -1232,7 +1245,14 @@ export default function ChapterEditor({
             </div>
           </div>
         )}
-                <textarea
+                <div style={{ position: 'relative' }} data-editor-stage="1">
+                  <EntityHighlightLayer
+                    text={c}
+                    entities={analysisEntities ?? []}
+                    enabled={entitiesOn && (analysisEntities?.length ?? 0) > 0}
+                    taRef={taRef}
+                  />
+                  <textarea
                   ref={taRef}
                   data-wv-editor="1"
                   value={c}
@@ -1269,6 +1289,7 @@ export default function ChapterEditor({
                   }
                   placeholder={t('chTaPh')}
                 />
+                </div>
                 {zen && (
                   <div className="text-xs" style={{ color: 'var(--soft)' }}>
                     {t('chCounters', {

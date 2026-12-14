@@ -3264,26 +3264,6 @@ export async function getBookFootnotes(bookId: string): Promise<Record<string, s
   return out
 }
 
-/** Газеттир книги: персонажи и места с алиасами (для локального анализа текста). */
-export async function getAnalysisGazetteer(bookId: string) {
-  await schemaReady
-  const [chars, locs, ignored] = await Promise.all([
-    prisma.character.findMany({ where: { bookId }, select: { id: true, name: true, aliases: true } }),
-    prisma.location.findMany({ where: { bookId }, select: { id: true, name: true } }),
-    prisma.entityIgnore.findMany({ where: { bookId }, select: { word: true } }),
-  ])
-  const entities = [
-    ...chars.map((c) => ({
-      id: c.id,
-      type: 'character' as const,
-      name: c.name,
-      aliases: (c.aliases || '').split(',').map((a) => a.trim()).filter(Boolean),
-    })),
-    ...locs.map((l) => ({ id: l.id, type: 'location' as const, name: l.name, aliases: [] as string[] })),
-  ]
-  return { entities, ignored: ignored.map((i) => i.word) }
-}
-
 /** Игнорируемые слова книги (для панели анализа). */
 export async function getAnalysisIgnored(bookId: string) {
   await schemaReady

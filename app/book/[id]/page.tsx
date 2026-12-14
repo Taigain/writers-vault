@@ -97,6 +97,15 @@ export default async function BookPage({
   const scenes = await getScenes(id)
   const analysisIgnored = await getAnalysisIgnored(id)
   const analysisDismissed = await getDismissedSuggestions(id)
+  const analysisEntities = [
+    ...characters.map((c) => ({
+      id: c.id,
+      type: 'character' as const,
+      name: c.name,
+      aliases: (c as { aliases?: string }).aliases ? String((c as { aliases?: string }).aliases).split(',').map((a) => a.trim()).filter(Boolean) : [],
+    })),
+    ...locations.map((l) => ({ id: l.id, type: 'location' as const, name: l.name, aliases: [] as string[] })),
+  ]
   const dictMap = buildDictMap(dictRows)
   const chapterOptions = chapters.map((c) => ({ id: c.id, title: c.title }))
   const characterOptions = characters.map((c) => ({ id: c.id, name: c.name }))
@@ -154,10 +163,7 @@ export default async function BookPage({
       <TextAnalysisPanel
         bookId={id}
         content={chapters.map((c) => c.content).join('\n\n')}
-        entities={[
-          ...characters.map((c) => ({ id: c.id, type: 'character' as const, name: c.name, aliases: (c as { aliases?: string }).aliases ? String((c as { aliases?: string }).aliases).split(',').map((a) => a.trim()).filter(Boolean) : [] })),
-          ...locations.map((l) => ({ id: l.id, type: 'location' as const, name: l.name, aliases: [] as string[] })),
-        ]}
+        entities={analysisEntities}
         ignored={analysisIgnored}
         dismissed={analysisDismissed}
         characters={characters.map((c) => ({ id: c.id, name: c.name }))}
@@ -184,6 +190,7 @@ export default async function BookPage({
                 blockIndex={bi}
                 blockTotal={blocks.length}
                 dict={dictMap}
+                analysisEntities={analysisEntities}
               />
             </div>
           ) : (
