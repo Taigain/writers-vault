@@ -452,6 +452,7 @@ const charactersSection = (
             scenes={scenes.map((s) => ({ id: s.id, name: s.title }))}
             notes={notes.map((n) => ({ id: n.id, name: n.title }))}
             characters={characterOptions}
+            fullCharacters={characters}
             scenesContent={scenesSection}
             notesContent={notesSection}
           />

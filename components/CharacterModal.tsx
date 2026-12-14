@@ -59,12 +59,15 @@ export default function CharacterModal({
   allCharacters,
   onClose,
   onCreate,
+  embedded,
 }: {
   bookId: string
   character: CharRow | null
   allCharacters: CharRow[]
   onClose: () => void
   onCreate?: (id: string) => void
+  /** Встроенный режим (в split-панели): без портала и кнопки закрытия. */
+  embedded?: boolean
 }) {
   const { t, lang } = useLang()
   const { unlocked: soulUnlocked } = usePremium('seriesRelations')
@@ -403,12 +406,14 @@ export default function CharacterModal({
   ) : null
 
   if (!mounted) return null
-  return createPortal(
-    <div className="charpage">
+  const inner = (
+    <div className="charpage" data-char-embedded={embedded ? '1' : undefined}>
       <header className="charpage-head">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-          <X size={14} /> {t('cmClose')}
-        </button>
+        {!embedded && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+            <X size={14} /> {t('cmClose')}
+          </button>
+        )}
         <div className="charpage-head-name">{local?.name ?? t('cmNew')}</div>
         {local && <span className="chip">{roleLabel(local.role, lang)}</span>}
         <span className="flex-1" />
@@ -523,7 +528,7 @@ export default function CharacterModal({
           </aside>
         </div>
       )}
-    </div>,
-    document.body,
+    </div>
   )
+  return embedded ? inner : createPortal(inner, document.body)
 }

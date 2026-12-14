@@ -22,9 +22,12 @@ type Props = {
     notes: { id: string; name: string }[]
     characters: { id: string; name: string }[]
   }
+  /** Управляемый флаг пикера (кнопка splitOpen в тулбаре). */
+  pickerOpen?: boolean
+  onPickerOpenChange?: (v: boolean) => void
 }
 
-export default function SplitView({ bookId, renderPane, picker }: Props) {
+export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPickerOpenChange }: Props) {
   const { t } = useLang()
   const [state, setState] = useState<SplitState>(() => {
     try {
@@ -34,11 +37,11 @@ export default function SplitView({ bookId, renderPane, picker }: Props) {
     }
   })
   const [maximized, setMaximized] = useState<'left' | 'right' | null>(null)
-  const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerTab, setPickerTab] = useState<PaneKind>('scene')
   const [query, setQuery] = useState('')
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [compact, setCompact] = useState(false)
+  const [activeTab, setActiveTab] = useState<'left' | 'right'>('left')
 
   useEffect(() => {
     try {
@@ -68,6 +71,13 @@ export default function SplitView({ bookId, renderPane, picker }: Props) {
   const swap = useCallback(() => {
     setState((s) => (s.right ? { ...s, left: s.right, right: s.left } : s))
   }, [])
+
+  const setPickerOpen = useCallback(
+    (v: boolean) => {
+      if (onPickerOpenChange) onPickerOpenChange(v)
+    },
+    [onPickerOpenChange],
+  )
 
   const pick = (ref: PaneRef) => {
     setState((s) => ({ ...s, right: ref }))
@@ -158,7 +168,17 @@ export default function SplitView({ bookId, renderPane, picker }: Props) {
       style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', position: 'relative', overflow: 'hidden' }}
       data-split-view="1"
     >
-      <div style={{ flex: compact ? undefined : `0 0 ${(leftRatio * 100).toFixed(1)}%`, minWidth: 0, display: maximized === 'right' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="left">
+      {compact && (
+        <div className="flex gap-1.5 px-3 py-2" style={{ borderBottom: '1px solid var(--line)' }} role="tablist" data-split-tabs="1">
+          <button type="button" role="tab" aria-selected={activeTab === 'left'} className={`chip ${activeTab === 'left' ? 'chip-btn-active' : ''}`} onClick={() => setActiveTab('left')}>
+            {t('splitTabLeft')}
+          </button>
+          <button type="button" role="tab" aria-selected={activeTab === 'right'} className={`chip ${activeTab === 'right' ? 'chip-btn-active' : ''}`} onClick={() => setActiveTab('right')}>
+            {t('splitTabRight')}
+          </button>
+        </div>
+      )}
+      <div style={{ flex: compact ? undefined : `0 0 ${(leftRatio * 100).toFixed(1)}%`, minWidth: 0, display: compact ? (activeTab === 'left' ? 'flex' : 'none') : maximized === 'right' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="left">
         {header(state.left, 'left')}
         <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(state.left)}</div>
       </div>
@@ -175,7 +195,7 @@ export default function SplitView({ bookId, renderPane, picker }: Props) {
           data-split-separator="1"
         />
       )}
-      <div style={{ flex: compact ? undefined : `0 0 ${(rightRatio * 100).toFixed(1)}%`, minWidth: 0, display: maximized === 'left' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="right">
+      <div style={{ flex: compact ? undefined : `0 0 ${(rightRatio * 100).toFixed(1)}%`, minWidth: 0, display: compact ? (activeTab === 'right' ? 'flex' : 'none') : maximized === 'left' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="right">
         {header(state.right, 'right')}
         <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(state.right)}</div>
       </div>
