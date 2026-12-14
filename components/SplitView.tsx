@@ -1,0 +1,214 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowLeftRight, Maximize2, Minimize2, X, Search } from 'lucide-react'
+import { useLang } from '@/lib/useLang'
+import {
+  clampRatio,
+  splitKey,
+  restoreSplit,
+  serializeSplit,
+  type PaneKind,
+  type PaneRef,
+  type SplitState,
+} from '@/lib/splitView'
+
+type Props = {
+  bookId: string
+  renderPane: (ref: PaneRef) => React.ReactNode
+  picker: {
+    scenes: { id: string; name: string }[]
+    notes: { id: string; name: string }[]
+    characters: { id: string; name: string }[]
+  }
+}
+
+export default function SplitView({ bookId, renderPane, picker }: Props) {
+  const { t } = useLang()
+  const [state, setState] = useState<SplitState>(() => {
+    try {
+      return restoreSplit(localStorage.getItem(splitKey(bookId)))
+    } catch {
+      return restoreSplit(null)
+    }
+  })
+  const [maximized, setMaximized] = useState<'left' | 'right' | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerTab, setPickerTab] = useState<PaneKind>('scene')
+  const [query, setQuery] = useState('')
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const [compact, setCompact] = useState(false)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(splitKey(bookId), serializeSplit(state))
+    } catch {
+      /* ignore */
+    }
+  }, [state, bookId])
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setCompact(el.clientWidth < 900))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const setRatio = useCallback((r: number) => {
+    setState((s) => ({ ...s, ratio: clampRatio(r) }))
+  }, [])
+
+  const closeSplit = useCallback(() => {
+    setState((s) => ({ ...s, right: null, ratio: 0.5 }))
+    setMaximized(null)
+  }, [])
+
+  const swap = useCallback(() => {
+    setState((s) => (s.right ? { ...s, left: s.right, right: s.left } : s))
+  }, [])
+
+  const pick = (ref: PaneRef) => {
+    setState((s) => ({ ...s, right: ref }))
+    setPickerOpen(false)
+  }
+
+  const startDrag = useCallback(
+    (e: React.PointerEvent) => {
+      const el = containerRef.current
+      if (!el || compact) return
+      e.preventDefault()
+      ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+      let raf = 0
+      const onMove = (ev: PointerEvent) => {
+        const rect = el.getBoundingClientRect()
+        const ratio = clampRatio((ev.clientX - rect.left) / rect.width)
+        if (raf) cancelAnimationFrame(raf)
+        raf = requestAnimationFrame(() => {
+          el.style.setProperty('--split-ratio', String(ratio))
+        })
+      }
+      const onUp = (ev: PointerEvent) => {
+        const rect = el.getBoundingClientRect()
+        setRatio((ev.clientX - rect.left) / rect.width)
+        ;(e.target as HTMLElement).releasePointerCapture(e.pointerId)
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+      }
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+    },
+    [compact, setRatio],
+  )
+
+  const onSeparatorKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowLeft') setRatio(state.ratio - 0.02)
+    else if (e.key === 'ArrowRight') setRatio(state.ratio + 0.02)
+    else if (e.key === 'Home') setRatio(0.2)
+    else if (e.key === 'End') setRatio(0.8)
+  }
+
+  if (!state.right) return null
+
+  const leftRatio = maximized === 'right' ? 0 : maximized === 'left' ? 1 : state.ratio
+  const rightRatio = 1 - leftRatio
+  const nameOf = (ref: PaneRef) => {
+    const list = ref.kind === 'scene' ? picker.scenes : ref.kind === 'note' ? picker.notes : picker.characters
+    return list.find((x) => x.id === ref.id)?.name ?? ref.id
+  }
+  const kindLabel = (ref: PaneRef) =>
+    t(ref.kind === 'scene' ? 'splitScenes' : ref.kind === 'note' ? 'splitNotes' : 'splitCharacters')
+
+  const header = (ref: PaneRef, side: 'left' | 'right') => (
+    <div className="flex items-center justify-between gap-2 px-3 py-2" style={{ borderBottom: '1px solid var(--line)' }}>
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="chip">{kindLabel(ref)}</span>
+        <span className="text-sm font-bold truncate">{nameOf(ref)}</span>
+      </div>
+      <div className="flex items-center gap-1">
+        <button type="button" className="mini-btn" title={t('splitSwap')} onClick={swap}>
+          <ArrowLeftRight size={14} />
+        </button>
+        <button
+          type="button"
+          className="mini-btn"
+          title={maximized === side ? t('splitRestore') : t('splitMax')}
+          onClick={() => setMaximized((m) => (m === side ? null : side))}
+        >
+          {maximized === side ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+        </button>
+        <button
+          type="button"
+          className="mini-btn"
+          title={side === 'left' ? t('splitReset') : t('splitClose')}
+          onClick={side === 'left' ? closeSplit : () => setState((s) => ({ ...s, right: null, ratio: 0.5 }))}
+        >
+          <X size={14} />
+        </button>
+      </div>
+    </div>
+  )
+
+
+  return (
+    <div
+      ref={containerRef}
+      className="card"
+      style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', position: 'relative', overflow: 'hidden' }}
+      data-split-view="1"
+    >
+      <div style={{ flex: compact ? undefined : `0 0 ${(leftRatio * 100).toFixed(1)}%`, minWidth: 0, display: maximized === 'right' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="left">
+        {header(state.left, 'left')}
+        <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(state.left)}</div>
+      </div>
+      {!compact && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-valuenow={Math.round(leftRatio * 100)}
+          tabIndex={0}
+          onPointerDown={startDrag}
+          onDoubleClick={() => setRatio(0.5)}
+          onKeyDown={onSeparatorKey}
+          style={{ flex: '0 0 6px', cursor: 'col-resize', background: 'var(--line)' }}
+          data-split-separator="1"
+        />
+      )}
+      <div style={{ flex: compact ? undefined : `0 0 ${(rightRatio * 100).toFixed(1)}%`, minWidth: 0, display: maximized === 'left' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="right">
+        {header(state.right, 'right')}
+        <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(state.right)}</div>
+      </div>
+
+      {pickerOpen &&
+        createPortal(
+          <div className="fixed inset-0 flex items-center justify-center p-6" style={{ background: 'rgba(20,17,14,.45)', zIndex: 370 }} onClick={() => setPickerOpen(false)}>
+            <div className="card p-5 w-full max-w-md flex flex-col gap-3" onClick={(e) => e.stopPropagation()} data-split-picker="1">
+              <div className="font-bold">{t('splitPick')}</div>
+              <div className="flex gap-1.5">
+                {(['scene', 'note', 'character'] as PaneKind[]).map((k) => (
+                  <button key={k} type="button" className={`chip ${pickerTab === k ? 'chip-btn-active' : ''}`} onClick={() => setPickerTab(k)}>
+                    {t(k === 'scene' ? 'splitScenes' : k === 'note' ? 'splitNotes' : 'splitCharacters')}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <Search size={13} style={{ color: 'var(--soft)' }} />
+                <input className="input w-full" placeholder={t('splitSearch')} value={query} onChange={(e) => setQuery(e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-1 max-h-72 overflow-auto">
+                {picker[pickerTab === 'scene' ? 'scenes' : pickerTab === 'note' ? 'notes' : 'characters']
+                  .filter((x) => x.name.toLowerCase().includes(query.toLowerCase()))
+                  .map((x) => (
+                    <button key={x.id} type="button" className="text-left text-sm py-1.5 px-2 hover:opacity-80" style={{ borderBottom: '1px solid var(--line)' }} onClick={() => pick({ kind: pickerTab, id: x.id })}>
+                      {x.name}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+}

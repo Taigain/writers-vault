@@ -7,6 +7,7 @@ import GraphCloud from '@/components/GraphCloud'
 import BookPassport from '@/components/BookPassport'
 import ChapterEditor from '@/components/ChapterEditor'
 import TextAnalysisPanel from '@/components/TextAnalysisPanel'
+import SplitViewHost from '@/components/SplitViewHost'
 import DeleteButton from '@/components/DeleteButton'
 import ExportButton from '@/components/ExportButton'
 import ExportMdButton from '@/components/ExportMdButton'
@@ -446,6 +447,14 @@ const charactersSection = (
           {view === 'plot' && plotSection}
           {view === 'dict' && dictSection}
           {view === 'scenes' && scenesSection}
+          <SplitViewHost
+            bookId={id}
+            scenes={scenes.map((s) => ({ id: s.id, name: s.title }))}
+            notes={notes.map((n) => ({ id: n.id, name: n.title }))}
+            characters={characterOptions}
+            scenesContent={scenesSection}
+            notesContent={notesSection}
+          />
         </>
       )}
     </div>

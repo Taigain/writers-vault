@@ -16,12 +16,14 @@ export const CHANGELOG: ChangeEntry[] = [
       'Обучение при первом запуске: подсказки по основным функциям, повторный показ — в Помощи',
       'Пустая библиотека встречает карточкой быстрого старта; статус плана виден в сайдбаре',
       'Локальный анализ текста: подсветка персонажей и мест, кандидаты в реестр и счётчики упоминаний без сети; Pro-предложения по карточке',
+      'Разделённый экран: две сцены, сцена и заметка или карточка персонажа рядом; ширина панелей регулируется перетаскиванием и запоминается для каждой книги',
     ],
     en: [
       'Features guide: a new page with base and Pro capabilities and short descriptions; open the purchase right from the guide; reachable from Help, Settings and the license dialog',
       'First-run onboarding: hints for the core features, replay it from Help',
       'An empty library greets you with a quick-start card; the plan status is visible in the sidebar',
       'Local text analysis: character and place highlighting, registry candidates and mention counters without network; Pro card suggestions',
+      'Split view: two scenes, a scene and a note or a character card side by side; pane width adjusts by dragging and is remembered per book',
     ],
     internal: [
       'app/features/page.tsx (base 11 + pro 9 из фактических гейтов); vault-api 6fd6eff — cookie-сессия админки, правка промокодов, PromoCode/Payment.archivedAt, таблица активных пользователей с фильтрами, pickLicenseKey в таблице лицензий; SMTP fallback RuSender работает; components/OnboardingTour.tsx (portal, 8 шагов, флаг wv-onboard-done, pro-шаги скрываются при view=hidden); empty-state в HomeView; бейдж плана в футере SidebarNav',
