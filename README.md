@@ -2,7 +2,7 @@
 
 **Персональная среда для писателей** — локальное приложение для работы над книгами с продвинутой разметкой, словарями, управлением персонажами и экспортом.
 
-![Version](https://img.shields.io/badge/version-1.6.10-blue)
+![Version](https://img.shields.io/badge/version-1.7.2-blue)
 ![License](https://img.shields.io/badge/license-Proprietary-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows-green)
 
