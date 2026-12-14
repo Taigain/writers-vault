@@ -458,3 +458,26 @@ model Footnote {
 
   @@index([chapterId])
 }
+
+/// Игнор-лист кандидатов анализа текста (per-book): слово больше не предлагается.
+model EntityIgnore {
+  id     String @id @default(cuid())
+  bookId String
+  word   String
+
+  @@unique([bookId, word])
+  @@index([bookId])
+}
+
+/// Отклонённые предложения по карточке: не показываются повторно.
+model SuggestionDismissed {
+  id       String   @id @default(cuid())
+  bookId   String
+  entityId String
+  kind     String
+  value    String
+  createdAt DateTime @default(now())
+
+  @@unique([entityId, kind, value])
+  @@index([bookId])
+}

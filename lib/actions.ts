@@ -3263,3 +3263,110 @@ export async function getBookFootnotes(bookId: string): Promise<Record<string, s
   for (const r of rows) out[r.id] = r.text
   return out
 }
+
+/** Газеттир книги: персонажи и места с алиасами (для локального анализа текста). */
+export async function getAnalysisGazetteer(bookId: string) {
+  await schemaReady
+  const [chars, locs, ignored] = await Promise.all([
+    prisma.character.findMany({ where: { bookId }, select: { id: true, name: true, aliases: true } }),
+    prisma.location.findMany({ where: { bookId }, select: { id: true, name: true } }),
+    prisma.entityIgnore.findMany({ where: { bookId }, select: { word: true } }),
+  ])
+  const entities = [
+    ...chars.map((c) => ({
+      id: c.id,
+      type: 'character' as const,
+      name: c.name,
+      aliases: (c.aliases || '').split(',').map((a) => a.trim()).filter(Boolean),
+    })),
+    ...locs.map((l) => ({ id: l.id, type: 'location' as const, name: l.name, aliases: [] as string[] })),
+  ]
+  return { entities, ignored: ignored.map((i) => i.word) }
+}
+
+/** Игнорируемые слова книги (для панели анализа). */
+export async function getAnalysisIgnored(bookId: string) {
+  await schemaReady
+  const rows = await prisma.entityIgnore.findMany({ where: { bookId }, select: { word: true } })
+  return rows.map((r) => r.word)
+}
+
+/** Добавить игнорируемое слово (кандидат больше не предлагается в этой книге). */
+export async function ignoreAnalysisWord(bookId: string, word: string) {
+  await schemaReady
+  const w = word.trim().toLowerCase()
+  if (!w) return { ok: false as const }
+  await prisma.entityIgnore.upsert({
+    where: { bookId_word: { bookId, word: w } },
+    update: {},
+    create: { bookId, word: w },
+  })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true as const }
+}
+
+/** Кандидат → персонаж или место (создание сущности из панели анализа). */
+export async function promoteAnalysisCandidate(bookId: string, word: string, kind: 'character' | 'location') {
+  await schemaReady
+  const name = word.trim()
+  if (!name) return { ok: false as const, error: 'bad_input' as const }
+  if (kind === 'character') {
+    await prisma.character.create({ data: { bookId, name } })
+  } else {
+    await prisma.location.create({ data: { bookId, name } })
+  }
+  await prisma.entityIgnore.upsert({
+    where: { bookId_word: { bookId, word: name.toLowerCase() } },
+    update: {},
+    create: { bookId, word: name.toLowerCase() },
+  })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true as const }
+}
+
+/** Отклонить предложение по карточке: больше не показывается. */
+export async function dismissSuggestion(bookId: string, entityId: string, kind: string, value: string) {
+  await schemaReady
+  await prisma.suggestionDismissed.upsert({
+    where: { entityId_kind_value: { entityId, kind, value } },
+    update: {},
+    create: { bookId, entityId, kind, value },
+  })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true as const }
+}
+
+/** Отклонённые предложения книги (для фильтра панели). */
+export async function getDismissedSuggestions(bookId: string) {
+  await schemaReady
+  const rows = await prisma.suggestionDismissed.findMany({
+    where: { bookId },
+    select: { entityId: true, kind: true, value: true },
+  })
+  return rows
+}
+
+/** Применить предложение к карточке персонажа: возраст/родство/внешность/роль. */
+export async function applySuggestion(
+  bookId: string,
+  characterId: string,
+  field: string,
+  value: string,
+  kind: string,
+) {
+  await schemaReady
+  const ch = await prisma.character.findUnique({ where: { id: characterId } })
+  if (!ch) return { ok: false as const, error: 'not_found' as const }
+  const append = (cur: string, add: string) => (cur.trim() ? (cur.includes(add) ? cur : cur + ', ' + add) : add)
+  const data: Record<string, string> = {}
+  if (field === 'age') data.bio = append(ch.bio, 'Возраст: ' + value)
+  else if (field === 'appearance') data.appearance = append(ch.appearance, value)
+  else if (field === 'role') data.role = value
+  else if (field === 'relations') data.bio = append(ch.bio, value)
+  else data.bio = append(ch.bio, value)
+  await prisma.character.update({ where: { id: characterId }, data })
+  await dismissSuggestion(bookId, characterId, kind, value)
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true as const }
+}
+

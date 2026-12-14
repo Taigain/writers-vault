@@ -15,11 +15,13 @@ export const CHANGELOG: ChangeEntry[] = [
       'Справочник функций: новая страница с базовыми и Pro-возможностями и короткими описаниями; переход к покупке прямо из справочника; доступ из Помощи, Настроек и окна лицензии',
       'Обучение при первом запуске: подсказки по основным функциям, повторный показ — в Помощи',
       'Пустая библиотека встречает карточкой быстрого старта; статус плана виден в сайдбаре',
+      'Локальный анализ текста: подсветка персонажей и мест, кандидаты в реестр и счётчики упоминаний без сети; Pro-предложения по карточке',
     ],
     en: [
       'Features guide: a new page with base and Pro capabilities and short descriptions; open the purchase right from the guide; reachable from Help, Settings and the license dialog',
       'First-run onboarding: hints for the core features, replay it from Help',
       'An empty library greets you with a quick-start card; the plan status is visible in the sidebar',
+      'Local text analysis: character and place highlighting, registry candidates and mention counters without network; Pro card suggestions',
     ],
     internal: [
       'app/features/page.tsx (base 11 + pro 9 из фактических гейтов); vault-api 6fd6eff — cookie-сессия админки, правка промокодов, PromoCode/Payment.archivedAt, таблица активных пользователей с фильтрами, pickLicenseKey в таблице лицензий; SMTP fallback RuSender работает; components/OnboardingTour.tsx (portal, 8 шагов, флаг wv-onboard-done, pro-шаги скрываются при view=hidden); empty-state в HomeView; бейдж плана в футере SidebarNav',

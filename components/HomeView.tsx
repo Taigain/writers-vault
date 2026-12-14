@@ -190,7 +190,7 @@ export default function HomeView({
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setAddOpen(true)} data-onb-empty-create="1">
               <Plus size={14} /> {t('hvAdd')}
             </button>
-            <ImportProjectButton />
+            <ImportProjectButton label={t('onbImport')} />
             <Link href="/features" className="btn btn-ghost btn-sm" data-onb-empty-features="1">
               <Sparkles size={13} /> {t('onbFeatures')}
             </Link>

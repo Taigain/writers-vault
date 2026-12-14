@@ -6,6 +6,7 @@ import TimelineSection from '@/components/TimelineSection'
 import GraphCloud from '@/components/GraphCloud'
 import BookPassport from '@/components/BookPassport'
 import ChapterEditor from '@/components/ChapterEditor'
+import TextAnalysisPanel from '@/components/TextAnalysisPanel'
 import DeleteButton from '@/components/DeleteButton'
 import ExportButton from '@/components/ExportButton'
 import ExportMdButton from '@/components/ExportMdButton'
@@ -53,6 +54,8 @@ import {
   importChaptersFromDocx,
   importChaptersFromFb2,
   getScenes,
+  getAnalysisIgnored,
+  getDismissedSuggestions,
   readImageField,
 } from '@/lib/actions'
 import CharactersRegistry from '@/components/CharactersRegistry'
@@ -92,6 +95,8 @@ export default async function BookPage({
   const dictRows = await getDict(id)
   const dictUsage = await getDictUsage(id)
   const scenes = await getScenes(id)
+  const analysisIgnored = await getAnalysisIgnored(id)
+  const analysisDismissed = await getDismissedSuggestions(id)
   const dictMap = buildDictMap(dictRows)
   const chapterOptions = chapters.map((c) => ({ id: c.id, title: c.title }))
   const characterOptions = characters.map((c) => ({ id: c.id, name: c.name }))
@@ -146,6 +151,17 @@ export default async function BookPage({
           </form>
         </div>
       </div>
+      <TextAnalysisPanel
+        bookId={id}
+        content={chapters.map((c) => c.content).join('\n\n')}
+        entities={[
+          ...characters.map((c) => ({ id: c.id, type: 'character' as const, name: c.name, aliases: (c as { aliases?: string }).aliases ? String((c as { aliases?: string }).aliases).split(',').map((a) => a.trim()).filter(Boolean) : [] })),
+          ...locations.map((l) => ({ id: l.id, type: 'location' as const, name: l.name, aliases: [] as string[] })),
+        ]}
+        ignored={analysisIgnored}
+        dismissed={analysisDismissed}
+        characters={characters.map((c) => ({ id: c.id, name: c.name }))}
+      />
       {chapters.length === 0 && (
         <div className="card p-10 text-center text-sm" style={{ color: 'var(--soft)' }}>
           {tr(lang, 'pgChaptersEmpty')}

@@ -80,6 +80,12 @@ const MIGRATIONS: string[] = [
   "CREATE UNIQUE INDEX IF NOT EXISTS CustomFieldValue_characterId_fieldId_key ON CustomFieldValue (characterId, fieldId)",
   "ALTER TABLE Book ADD COLUMN charSectionsOrder TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE Book ADD COLUMN worldMapData TEXT NOT NULL DEFAULT ''",
+  "CREATE TABLE IF NOT EXISTS EntityIgnore (id TEXT NOT NULL PRIMARY KEY, bookId TEXT NOT NULL, word TEXT NOT NULL)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS EntityIgnore_bookId_word_key ON EntityIgnore (bookId, word)",
+  "CREATE INDEX IF NOT EXISTS EntityIgnore_bookId_idx ON EntityIgnore (bookId)",
+  "CREATE TABLE IF NOT EXISTS SuggestionDismissed (id TEXT NOT NULL PRIMARY KEY, bookId TEXT NOT NULL, entityId TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS SuggestionDismissed_entityId_kind_value_key ON SuggestionDismissed (entityId, kind, value)",
+  "CREATE INDEX IF NOT EXISTS SuggestionDismissed_bookId_idx ON SuggestionDismissed (bookId)",
 ]
 
 async function runMigrations() {

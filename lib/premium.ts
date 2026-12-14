@@ -9,6 +9,7 @@ export type PremiumKey =
   | 'plotTemplates'
 | 'customFields'
 | 'worldMap'
+| 'textSuggestions'
 
 export const PREMIUM_LAUNCH = true
 
@@ -34,6 +35,7 @@ export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' |
   plotTemplates: { visible: 'public' },
   customFields: { visible: 'public' },
   worldMap: { visible: 'public' },
+  textSuggestions: { visible: 'public' },
 }
 
 export const premiumShown = (k: PremiumKey) =>

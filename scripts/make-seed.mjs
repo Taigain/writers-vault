@@ -28,7 +28,10 @@ const run = (args) => {
   }
 }
 
-run(['prisma', 'migrate', 'deploy'])
+// Полная схема одним шагом: `db push` создаёт ВСЕ таблицы и колонки из schema.prisma,
+// включая те, что боевой код доводит через ensureSchema. Без этого seed-база падала
+// на P2022 (column Book.annotation does not exist) при первом открытии.
+run(['prisma', 'db', 'push', '--skip-generate'])
 
 const { PrismaClient } = await import('@prisma/client')
 process.env.DATABASE_URL = 'file:./seed.db'

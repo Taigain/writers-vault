@@ -5,14 +5,14 @@ import { useRouter } from 'next/navigation'
 import { Upload } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 
-export default function ImportProjectButton() {
+export default function ImportProjectButton({ label }: { label?: string }) {
   const { t } = useLang()
   const router = useRouter()
   const ref = useRef<HTMLInputElement | null>(null)
   return (
     <>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => ref.current?.click()}>
-        <Upload size={14} /> {t('ppImport')}
+        <Upload size={14} /> {label ?? t('ppImport')}
       </button>
       <input
         ref={ref}

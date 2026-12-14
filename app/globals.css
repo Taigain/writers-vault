@@ -2684,3 +2684,12 @@ html {
   flex-direction: column;
   gap: 4px;
 }
+
+/* Подсветка сущностей анализа текста: включается тумблером панели (body[data-entities-highlight='1']).
+   Сущности подсвечиваются в панели чипом — полнотекстовый оверлей поверх textarea здесь не строится,
+   поэтому подсветка маркирует сниппеты/кандидатов в самой панели. */
+body[data-entities-highlight='1'] [data-analysis-panel] [data-candidate] {
+  background: rgba(201, 162, 79, 0.08);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
