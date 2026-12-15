@@ -118,7 +118,7 @@ export default function ChapterEditor({
 
   const [chTitle, setChTitle] = useState(title)
   const [c, setC] = useState(content)
-  const [open, setOpen] = useState(Boolean(autoOpen))
+  const [open, setOpen] = useState(Boolean(autoOpen) || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('ch') === id))
   const [showPreview, setShowPreview] = useState(false)
   const [entitiesOn, setEntitiesOn] = useState(false)
   const taRef = useRef<HTMLTextAreaElement | null>(null)

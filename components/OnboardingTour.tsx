@@ -2,10 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { usePlanStatus } from '@/lib/planStatus'
 import type { StrKey } from '@/lib/i18n'
+import { createBook, createChapter, deleteBook } from '@/lib/actions'
+import {
+  DEMO_KEY,
+  restoreDemo,
+  serializeDemo,
+  sweepDemo,
+  stepRoute,
+  type OnbDemo,
+} from '@/lib/onboarding'
 
 const DONE_KEY = 'wv-onboard-done'
 
@@ -16,14 +26,16 @@ type Step = {
   textKey: StrKey
   /** Шаг премиум-тематики: скрывается, когда премиум не виден (state1). */
   pro?: boolean
+  /** Шаг показывает демо-книгу (подсказка onbDemoNote). */
+  demo?: boolean
 }
 
 const STEPS: Step[] = [
   { target: '[data-sb-books]', titleKey: 'onbStep1', textKey: 'onbStep1' },
   { target: '[data-onb-create]', titleKey: 'onbStep2', textKey: 'onbStep2' },
-  { target: null, titleKey: 'onbStep3', textKey: 'onbStep3' },
-  { target: null, titleKey: 'onbStep4', textKey: 'onbStep4' },
-  { target: null, titleKey: 'onbStep5', textKey: 'onbStep5' },
+  { target: '[data-wv-editor]', titleKey: 'onbStep3', textKey: 'onbStep3', demo: true },
+  { target: '[data-wv-editor]', titleKey: 'onbStep4', textKey: 'onbStep4', demo: true },
+  { target: '[data-onb-export]', titleKey: 'onbStep5', textKey: 'onbStep5', demo: true },
   { target: '[data-sb-settings]', titleKey: 'onbStep6', textKey: 'onbStep6' },
   { target: '[data-sb-features]', titleKey: 'onbStep7', textKey: 'onbStep7' },
   { target: '[data-sb-features]', titleKey: 'onbStep8', textKey: 'onbStep8', pro: true },
@@ -31,9 +43,26 @@ const STEPS: Step[] = [
 
 type Box = { top: number; left: number; width: number; height: number } | null
 
+function readDemo(): OnbDemo | null {
+  try {
+    return restoreDemo(localStorage.getItem(DEMO_KEY))
+  } catch {
+    return null
+  }
+}
+
+function clearDemoKey(): void {
+  try {
+    localStorage.removeItem(DEMO_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
 export default function OnboardingTour({ force }: { force?: boolean }) {
   const { t } = useLang()
   const plan = usePlanStatus()
+  const router = useRouter()
   // Инициализация из localStorage в ленивом инициализаторе: без setState в эффекте
   // и без рассинхрона SSR (на сервере localStorage нет — вернётся false).
   const [running, setRunning] = useState<boolean>(() => {
@@ -47,8 +76,30 @@ export default function OnboardingTour({ force }: { force?: boolean }) {
   })
   const [idx, setIdx] = useState(0)
   const [box, setBox] = useState<Box>(null)
+  const [demo, setDemo] = useState<OnbDemo | null>(() => (typeof window === 'undefined' ? null : readDemo()))
+  const [navHint, setNavHint] = useState(false)
 
   const steps = useMemo(() => STEPS.filter((s) => !(s.pro && plan.view === 'hidden')), [plan.view])
+
+  /** Зачистка демо-книги: удалить из БД и очистить ключ. */
+  const cleanupDemo = useCallback(async (bookId?: string) => {
+    let bid = bookId
+    if (!bid) {
+      try {
+        bid = sweepDemo(localStorage.getItem(DEMO_KEY)) ?? undefined
+      } catch {
+        bid = undefined
+      }
+    }
+    if (bid) {
+      try {
+        await deleteBook(bid)
+      } catch {
+        /* книга уже удалена */
+      }
+    }
+    clearDemoKey()
+  }, [])
 
   const finish = useCallback(() => {
     try {
@@ -57,34 +108,103 @@ export default function OnboardingTour({ force }: { force?: boolean }) {
       /* ignore */
     }
     setRunning(false)
-  }, [])
+    void cleanupDemo(demo?.bookId)
+    router.push('/')
+  }, [demo, cleanupDemo, router])
 
-  // Позиция подсветки цели: считаем в layout-эффекте (DOM уже смонтирован).
+  // Старт тура: если демо-пары нет — safety-sweep остатка прошлого тура и создание демо-книги с главой.
   useEffect(() => {
     if (!running) return
-    const measure = () => {
-      const step = steps[idx]
-      if (!step?.target) {
-        setBox(null)
-        return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const raw = localStorage.getItem(DEMO_KEY)
+        const stale = sweepDemo(raw)
+        if (stale && (!demo || stale !== demo.bookId)) {
+          try {
+            await deleteBook(stale)
+          } catch {
+            /* уже удалена */
+          }
+        }
+        if (raw && !stale) clearDemoKey()
+      } catch {
+        /* ignore */
       }
-      const el = document.querySelector(step.target)
-      if (!el) {
-        setBox(null)
-        return
+      if (demo) return
+      try {
+        const fd = new FormData()
+        fd.set('title', t('onbDemoBook'))
+        const res = await createBook(fd)
+        if (cancelled) return
+        const bookId = res && res.ok ? res.bookId : null
+        if (!bookId) return
+        const chapterId = await createChapter(bookId, 1)
+        if (cancelled) {
+          try {
+            await deleteBook(bookId)
+          } catch {
+            /* ignore */
+          }
+          return
+        }
+        const d: OnbDemo = { bookId, chapterId }
+        try {
+          localStorage.setItem(DEMO_KEY, serializeDemo(d))
+        } catch {
+          /* ignore */
+        }
+        setDemo(d)
+      } catch {
+        /* демо недоступно — шаги 3-5 покажутся карточкой по центру */
       }
-      const r = el.getBoundingClientRect()
-      setBox({ top: r.top, left: r.left, width: r.width, height: r.height })
-    }
-    measure()
-    window.addEventListener('resize', measure)
-    window.addEventListener('scroll', measure, true)
+    })()
     return () => {
-      window.removeEventListener('resize', measure)
-      window.removeEventListener('scroll', measure, true)
+      cancelled = true
     }
-  }, [running, idx, steps])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running])
 
+  // Навигация при смене шага: router.push на маршрут шага.
+  useEffect(() => {
+    if (!running) return
+    router.push(stepRoute(idx, demo))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, idx, demo])
+
+  // Position of the highlight target: rAF retry up to ~2 s, then center fallback.
+  useEffect(() => {
+    if (!running) return
+    const step = steps[idx]
+    let raf = 0
+    let stopped = false
+    let started = 0
+    const tick = (now: number) => {
+      if (stopped) return
+      if (!started) started = now
+      if (!step?.target || (step.demo && !demo)) {
+        setBox(null)
+        setNavHint(false)
+        return
+      }
+      const el = document.querySelector(step.target as string)
+      if (el) {
+        const r = el.getBoundingClientRect()
+        setBox({ top: r.top, left: r.left, width: r.width, height: r.height })
+        setNavHint(false)
+        return
+      }
+      setBox(null)
+      setNavHint(true)
+      if (now - started > 2000) return
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => {
+      stopped = true
+      cancelAnimationFrame(raf)
+    }
+  }, [running, idx, steps, demo])
   // Esc — пропустить обучение.
   useEffect(() => {
     if (!running) return
@@ -152,6 +272,16 @@ export default function OnboardingTour({ force }: { force?: boolean }) {
         </div>
         <div className="text-base font-bold">{title}</div>
         <div className="text-sm" style={{ color: 'var(--soft)' }}>{text}</div>
+        {step.demo && demo && (
+          <div className="text-xs" style={{ color: 'var(--soft)' }} data-onb-demo-note="1">
+            {t('onbDemoNote')}
+          </div>
+        )}
+        {navHint && (
+          <div className="text-xs" style={{ color: 'var(--gold)' }} data-onb-nav-hint="1">
+            {t('onbNavHint')}
+          </div>
+        )}
         <div className="flex items-center justify-end gap-2">
           <button type="button" className="text-xs underline" style={{ background: 'none', border: 'none', color: 'var(--soft)' }} onClick={finish}>
             {t('onbSkip')}

@@ -13,18 +13,18 @@ export const CHANGELOG: ChangeEntry[] = [
     date: '12.12.2026',
     ru: [
       'Справочник функций: базовые и Pro-возможности с короткими описаниями; переход к покупке из справочника',
-      'Обучение при первом запуске и повторный показ из Помощи; пустая библиотека встречает карточкой быстрого старта; статус плана виден в сайдбаре',
+      'Обучение ведёт по нужным разделам; временная демо-книга показывает главы и редактор и удаляется после обучения; пустая библиотека встречает карточкой быстрого старта; статус плана виден в сайдбаре',
       'Локальный анализ текста без ИИ: подсветка сущностей в редакторе, кандидаты и счётчики упоминаний; предложения по обновлению карточки персонажа — в Pro',
       'Разделённый экран: две сцены, сцена и заметка или карточка персонажа рядом; ширина панелей регулируется перетаскиванием и запоминается для каждой книги; на узких окнах — табы',
     ],
     en: [
       'Features guide: base and Pro capabilities with short descriptions; jump to the purchase right from the guide',
-      'First-run onboarding and replay from Help; an empty library greets you with a quick-start card; the plan status is visible in the sidebar',
+      'The tour walks you through the right sections; a temporary demo book shows chapters and the editor and is deleted after the tour; an empty library greets you with a quick-start card; the plan status is visible in the sidebar',
       'Local text analysis without AI: entity highlighting in the editor, candidates and mention counters; card update suggestions are part of Pro',
       'Split view: two scenes, a scene with a note or a character card side by side; pane width adjusts by dragging and is remembered per book; narrow windows switch to tabs',
     ],
     internal: [
-      'seed самодостаточен (35 таблиц, make-seed + db push); оверлей подсветки backdrop+scroll-sync; чистки мёртвых экспортов; splitHere в списках и точное размещение кнопки в тулбаре вкладки — дефер 1.7.4; админ v2 и почта RuSender — серверный деплой 6fd6eff, в пользовательский changelog не входят',
+      'seed самодостаточен (35 таблиц, make-seed + db push); оверлей подсветки backdrop+scroll-sync; чистки мёртвых экспортов; тур: маршрут шага router.push + демо-книга wv-onb-demo с зачисткой (OnboardSweep в layout), retry rAF до 2 с и fallback-подсказка onbNavHint; autoOpen главы по ?ch=; splitHere в списках и точное размещение кнопки в тулбаре вкладки — дефер 1.7.4; админ v2 и почта RuSender — серверный деплой 6fd6eff, в пользовательский changelog не входят',
     ],
   },
   {

@@ -1,0 +1,60 @@
+export const DEMO_KEY = 'wv-onb-demo'
+
+export type OnbDemo = { bookId: string; chapterId: string }
+
+/** Сериализация демо-пары в строку для localStorage. */
+export function serializeDemo(d: OnbDemo): string {
+  return JSON.stringify({ bookId: d.bookId, chapterId: d.chapterId })
+}
+
+/** Восстановление демо-пары; битый JSON или неполные поля → null. */
+export function restoreDemo(raw: string | null | undefined): OnbDemo | null {
+  if (!raw) return null
+  try {
+    const v = JSON.parse(raw) as { bookId?: unknown; chapterId?: unknown }
+    if (!v || typeof v.bookId !== 'string' || !v.bookId) return null
+    const chapterId = typeof v.chapterId === 'string' ? v.chapterId : ''
+    return { bookId: v.bookId, chapterId }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Safety-sweep: при старте тура/монтировании layout удалить остаток прерванного тура.
+ * Возвращает bookId к удалению или null, если ключ пуст/битый (битый ключ просто чистится хранилищем).
+ */
+export function sweepDemo(raw: string | null | undefined): string | null {
+  const d = restoreDemo(raw)
+  return d ? d.bookId : null
+}
+
+/** Маршруты шагов тура (dep: demo-пара для шагов 3-5). */
+export function stepRoute(step: number, demo: OnbDemo | null): string {
+  const b = demo?.bookId ?? ''
+  const c = demo?.chapterId ?? ''
+  switch (step) {
+    case 0:
+    case 1:
+      return '/'
+    case 2:
+      return b ? `/book/${b}?tab=chapters` : '/'
+    case 3:
+      return b ? `/book/${b}?tab=chapters${c ? `&ch=${c}` : ''}` : '/'
+    case 4:
+      return b ? `/book/${b}?tab=chapters${c ? `&ch=${c}` : ''}` : '/'
+    case 5:
+      return '/settings'
+    case 6:
+      return '/features'
+    case 7:
+      return '/features#pro'
+    default:
+      return '/'
+  }
+}
+
+/** Шаги, показывающие демо-книгу (3-5 в 1-индексе: главы, редактор, экспорт). */
+export function isDemoStep(step: number): boolean {
+  return step === 2 || step === 3 || step === 4
+}

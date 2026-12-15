@@ -143,7 +143,9 @@ export default async function BookPage({
         </div>
         <div className="flex flex-wrap gap-2">
           <ReadMode bookId={id} bookTitle={book.title} dict={dictMap} />
-          <ExportButton bookId={id} baseName={book.title} />
+          <span data-onb-export="1" className="contents">
+            <ExportButton bookId={id} baseName={book.title} />
+          </span>
           <ExportMdButton bookId={id} />
           <ExportFb2Button bookId={id} />
           <SnapshotsButton bookId={id} />
