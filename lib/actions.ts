@@ -81,6 +81,11 @@ export async function getBook(id: string) {
   return prisma.book.findUnique({ where: { id } })
 }
 
+export async function getBookExists(id: string): Promise<boolean> {
+  const book = await prisma.book.findUnique({ where: { id }, select: { id: true } })
+  return book !== null
+}
+
 export async function saveBook(id: string, fd: FormData) {
   await schemaReady
   const title = (fd.get('title') as string) || 'Без названия'

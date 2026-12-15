@@ -7,6 +7,9 @@ import {
   stepRoute,
   isDemoStep,
   shouldSweepDemo,
+  expectedPathname,
+  isForeignNavigation,
+  NAV_GRACE_MS,
   ACTIVE_KEY,
   START_EVENT,
   type OnbDemo,
@@ -62,4 +65,33 @@ test('shouldSweepDemo: активный тур НЕ трогает демо-кн
 test('константы флага и события', () => {
   assert.equal(ACTIVE_KEY, 'wv-onb-active')
   assert.equal(START_EVENT, 'wv-onb-start')
+})
+
+test('expectedPathname: отбрасывает query и hash', () => {
+  assert.equal(expectedPathname('/book/b1?tab=chapters&ch=c1'), '/book/b1')
+  assert.equal(expectedPathname('/features#pro'), '/features')
+  assert.equal(expectedPathname('/'), '/')
+})
+
+test('isForeignNavigation: свой маршрут не чужой, query не мешает', () => {
+  assert.equal(isForeignNavigation('/book/b1', '/book/b1', null, 10_000, 0), false)
+})
+
+test('isForeignNavigation: чужой pathname после grace → чужой', () => {
+  assert.equal(isForeignNavigation('/settings', '/book/b1', '/book/b1', 10_000, 9_000), true)
+})
+
+test('isForeignNavigation: внутри grace не чужой', () => {
+  assert.equal(isForeignNavigation('/settings', '/book/b1', null, 10_000, 9_500), false)
+  assert.equal(isForeignNavigation('/settings', '/book/b1', null, 10_000, 10_000 - (NAV_GRACE_MS - 1)), false)
+  assert.equal(isForeignNavigation('/settings', '/book/b1', null, 10_000, 10_000 - NAV_GRACE_MS), true)
+})
+
+test('isForeignNavigation: pathname == lastPush не чужой даже после grace', () => {
+  assert.equal(isForeignNavigation('/settings', '/book/b1', '/settings', 20_000, 0), false)
+})
+
+test('isForeignNavigation: свой переход с query не чужой (expected без query)', () => {
+  const route = stepRoute(3, { bookId: 'b1', chapterId: 'c1' })
+  assert.equal(isForeignNavigation('/book/b1', expectedPathname(route), null, 100_000, 0), false)
 })

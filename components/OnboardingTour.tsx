@@ -7,12 +7,14 @@ import { X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { usePlanStatus } from '@/lib/planStatus'
 import type { StrKey } from '@/lib/i18n'
-import { createBook, createChapter, deleteBook } from '@/lib/actions'
+import { createBook, createChapter, deleteBook, getBookExists } from '@/lib/actions'
 import {
   DEMO_KEY,
   START_EVENT,
   clearOnboardActive,
-  isOnboardActive,
+  expectedPathname,
+  isDemoStep,
+  isForeignNavigation,
   restoreDemo,
   serializeDemo,
   setOnboardActive,
@@ -82,8 +84,10 @@ export default function OnboardingTour() {
   const [box, setBox] = useState<Box>(null)
   const [demo, setDemo] = useState<OnbDemo | null>(() => (typeof window === 'undefined' ? null : readDemo()))
   const [navHint, setNavHint] = useState(false)
-  // Последний маршрут, инициированный туром (чтобы отличить свою навигацию от чужой).
-  const pushedRef = useRef<string | null>(null)
+  const [failNote, setFailNote] = useState(false)
+  // Последний маршрут, инициированный туром, и момент push (для grace-окна).
+  const lastPushRef = useRef<string | null>(null)
+  const pushAtRef = useRef<number>(0)
 
   const steps = useMemo(() => STEPS.filter((s) => !(s.pro && plan.view === 'hidden')), [plan.view])
 
@@ -121,7 +125,8 @@ export default function OnboardingTour() {
       setIdx(0)
       setBox(null)
       setNavHint(false)
-      pushedRef.current = null
+      lastPushRef.current = null
+      pushAtRef.current = 0
       setDemo(null)
       void cleanupDemo(undefined)
       if (goHome) router.push('/')
@@ -140,6 +145,8 @@ export default function OnboardingTour() {
       } catch {
         /* ignore */
       }
+      setOnboardActive()
+      setFailNote(false)
       setIdx(0)
       setBox(null)
       setNavHint(false)
@@ -149,16 +156,36 @@ export default function OnboardingTour() {
     return () => window.removeEventListener(START_EVENT, onStart)
   }, [])
 
-  // Флаг активного тура: ставим на старте (в микрозадаче, чтобы не делать setState синхронно).
+  // Флаг активного тура: ставим синхронно при старте, снимаем при остановке.
   useEffect(() => {
     if (!running) {
       clearOnboardActive()
       return
     }
-    queueMicrotask(() => {
-      if (!isOnboardActive()) setOnboardActive()
-    })
+    setOnboardActive()
   }, [running])
+
+  /** Создать демо-книгу с главой; при успехе — записать ключ и вернуть пару. */
+  const makeDemo = useCallback(async (): Promise<OnbDemo | null> => {
+    try {
+      const fd = new FormData()
+      fd.set('title', t('onbDemoBook'))
+      const res = await createBook(fd)
+      const bookId = res && res.ok ? res.bookId : null
+      if (!bookId) return null
+      const chapterId = await createChapter(bookId, 1)
+      const d: OnbDemo = { bookId, chapterId }
+      try {
+        localStorage.setItem(DEMO_KEY, serializeDemo(d))
+      } catch {
+        /* ignore */
+      }
+      return d
+    } catch {
+      return null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Старт тура: если демо-пары нет — safety-sweep остатка прошлого тура и создание демо-книги с главой.
   useEffect(() => {
@@ -180,32 +207,9 @@ export default function OnboardingTour() {
         /* ignore */
       }
       if (demo) return
-      try {
-        const fd = new FormData()
-        fd.set('title', t('onbDemoBook'))
-        const res = await createBook(fd)
-        if (cancelled) return
-        const bookId = res && res.ok ? res.bookId : null
-        if (!bookId) return
-        const chapterId = await createChapter(bookId, 1)
-        if (cancelled) {
-          try {
-            await deleteBook(bookId)
-          } catch {
-            /* ignore */
-          }
-          return
-        }
-        const d: OnbDemo = { bookId, chapterId }
-        try {
-          localStorage.setItem(DEMO_KEY, serializeDemo(d))
-        } catch {
-          /* ignore */
-        }
-        setDemo(d)
-      } catch {
-        /* демо недоступно — шаги 3-5 покажутся карточкой по центру */
-      }
+      const d = await makeDemo()
+      if (cancelled) return
+      if (d) setDemo(d)
     })()
     return () => {
       cancelled = true
@@ -217,20 +221,50 @@ export default function OnboardingTour() {
   useEffect(() => {
     if (!running) return
     const target = stepRoute(idx, demo)
-    pushedRef.current = target.split('?')[0].split('#')[0]
+    lastPushRef.current = expectedPathname(target)
+    pushAtRef.current = Date.now()
     router.push(target)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, idx, demo])
 
-  // Отмена тура при чужой навигации: pathname не совпадает с маршрутом шага и не наш push.
+  // Отмена тура при чужой навигации: pathname не совпадает с маршрутом шага,
+  // не совпадает с последним собственным push и прошло больше grace-окна.
   useEffect(() => {
     if (!running) return
-    const expected = stepRoute(idx, demo).split('?')[0].split('#')[0]
-    if (pathname === expected) return
-    if (pushedRef.current && pathname === pushedRef.current) return
+    const expected = expectedPathname(stepRoute(idx, demo))
+    if (!isForeignNavigation(pathname, expected, lastPushRef.current, Date.now(), pushAtRef.current)) return
     queueMicrotask(() => cancel())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, running, idx])
+
+  // Self-heal демо-книги на шагах 3-5: если книги нет в БД — пересоздать;
+  // если не удалось — отменить тур и показать карточку onbFailNote.
+  useEffect(() => {
+    if (!running) return
+    if (!isDemoStep(idx)) return
+    if (!demo?.bookId) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const exists = await getBookExists(demo.bookId)
+        if (cancelled || exists) return
+        const d = await makeDemo()
+        if (cancelled) return
+        if (d) {
+          setDemo(d)
+        } else {
+          setFailNote(true)
+          queueMicrotask(() => cancel())
+        }
+      } catch {
+        /* ignore: следующая проверка/отмена */
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, idx, demo?.bookId])
 
   // Position of the highlight target: rAF retry up to ~2 s, then center fallback.
   useEffect(() => {
@@ -275,7 +309,42 @@ export default function OnboardingTour() {
     return () => window.removeEventListener('keydown', onKey)
   }, [running, finish])
 
-  if (!running) return null
+  if (!running) {
+    if (!failNote) return null
+    return createPortal(
+      <div data-onb-fail="1">
+        <div className="fixed inset-0" style={{ background: 'rgba(20,17,14,.55)', zIndex: 499 }} />
+        <div
+          className="card p-5 flex flex-col gap-3"
+          style={{
+            position: 'fixed',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            width: 320,
+            zIndex: 501,
+          }}
+        >
+          <div className="text-sm" style={{ color: 'var(--soft)' }}>
+            {t('onbFailNote')}
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setFailNote(false)
+                router.push('/')
+              }}
+            >
+              {t('bookMissingBack')}
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body,
+    )
+  }
   const step = steps[idx]
   if (!step) return null
 

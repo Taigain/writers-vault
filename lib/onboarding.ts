@@ -105,3 +105,29 @@ export function stepRoute(step: number, demo: OnbDemo | null): string {
 export function isDemoStep(step: number): boolean {
   return step === 2 || step === 3 || step === 4
 }
+
+/** Окно терпимости после собственного router.push (мс): навигация в grace — не чужая. */
+export const NAV_GRACE_MS = 800
+
+/** pathname без query и hash — для сравнения с usePathname. */
+export function expectedPathname(route: string): string {
+  return route.split('?')[0].split('#')[0]
+}
+
+/**
+ * Чужая ли навигация: true, если pathname не равен ожидаемому маршруту шага,
+ * не равен последнему собственному push и с момента push прошло больше graceMs.
+ */
+export function isForeignNavigation(
+  pathname: string,
+  expected: string,
+  lastPushPathname: string | null,
+  now: number,
+  pushAt: number,
+  graceMs: number = NAV_GRACE_MS,
+): boolean {
+  if (pathname === expected) return false
+  if (lastPushPathname && pathname === lastPushPathname) return false
+  if (now - pushAt < graceMs) return false
+  return true
+}
