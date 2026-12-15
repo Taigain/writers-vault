@@ -481,3 +481,17 @@ model SuggestionDismissed {
   @@unique([entityId, kind, value])
   @@index([bookId])
 }
+
+/// Спринты письма: запись создаётся при завершении (Finish), отмена историю не пишет.
+model Sprint {
+  id        String   @id @default(cuid())
+  bookId    String
+  startedAt DateTime @default(now())
+  minutes   Int
+  goalWords Int      @default(0)
+  words     Int      @default(0)
+  met       Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([bookId])
+}

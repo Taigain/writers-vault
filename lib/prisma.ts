@@ -86,6 +86,8 @@ const MIGRATIONS: string[] = [
   "CREATE TABLE IF NOT EXISTS SuggestionDismissed (id TEXT NOT NULL PRIMARY KEY, bookId TEXT NOT NULL, entityId TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
   "CREATE UNIQUE INDEX IF NOT EXISTS SuggestionDismissed_entityId_kind_value_key ON SuggestionDismissed (entityId, kind, value)",
   "CREATE INDEX IF NOT EXISTS SuggestionDismissed_bookId_idx ON SuggestionDismissed (bookId)",
+  "CREATE TABLE IF NOT EXISTS Sprint (id TEXT NOT NULL PRIMARY KEY, bookId TEXT NOT NULL, startedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, minutes INTEGER NOT NULL, goalWords INTEGER NOT NULL DEFAULT 0, words INTEGER NOT NULL DEFAULT 0, met BOOLEAN NOT NULL DEFAULT false, createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS Sprint_bookId_idx ON Sprint (bookId)",
 ]
 
 async function runMigrations() {

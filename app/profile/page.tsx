@@ -1,5 +1,5 @@
 import { PenLine, BookOpen, Library, Users, CalendarClock, Clapperboard } from 'lucide-react'
-import { getAuthorProfile, getProfileStats, saveAuthorProfile } from '@/lib/actions'
+import { getAuthorProfile, getProfileStats, getSprints, saveAuthorProfile } from '@/lib/actions'
 import { getLang } from '@/lib/lang-server'
 import { tr } from '@/lib/i18n'
 import ProfilePlanCard from '@/components/ProfilePlanCard'
@@ -8,6 +8,7 @@ export default async function ProfilePage() {
   const lang = await getLang()
   const profile = await getAuthorProfile()
   const stats = await getProfileStats()
+  const sprints = await getSprints()
   const fmt = (n: number) => n.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')
   const rows = [
     { Icon: PenLine, label: tr(lang, 'pfStatWords'), value: stats.words },
@@ -54,6 +55,29 @@ export default async function ProfilePage() {
           </div>
         </form>
         <ProfilePlanCard />
+      </div>
+      <div className="pf-activity" data-sprint-history="1">
+        <div className="pf-activity-title">{tr(lang, 'sprintHistory')}</div>
+        <div className="card">
+          {sprints.total === 0 ? (
+            <div className="text-xs p-3" style={{ color: 'var(--soft)' }}>{tr(lang, 'sprintHistoryEmpty')}</div>
+          ) : (
+            <>
+              <div className="text-xs p-3" style={{ color: 'var(--soft)' }} data-sprint-totals="1">
+                {tr(lang, 'sprintTotals', { n: sprints.total, w: sprints.totalWords, wpm: sprints.avgWpm })}
+              </div>
+              {sprints.rows.map((s) => (
+                <div key={s.id} className="pf-stat-row" data-sprint-row="1">
+                  <span className="pf-stat-label">{new Date(s.startedAt).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US')}</span>
+                  <span className="pf-stat-val">
+                    <b>{s.words}</b> {tr(lang, 'sprintWords')} · {s.minutes} {tr(lang, 'sprintPresets').toLowerCase()} ·{' '}
+                    {s.met ? tr(lang, 'sprintMet') : tr(lang, 'sprintNotMet')}
+                  </span>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
       </div>
       <div className="pf-activity">
         <div className="pf-activity-title">{tr(lang, 'pfActivity')}</div>

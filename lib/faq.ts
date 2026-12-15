@@ -340,6 +340,12 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       q: 'Окна и диалоги поверх страницы',
       a: 'Все всплывающие окна приложения — шаблоны сюжета, родство и связи персонажей, снимки книги, заметки доски идей, записи мира — открываются поверх всей страницы: окно центрируется по экрану, затемнение покрывает его целиком, а содержимое длиннее экрана уходит во внутреннюю прокрутку. Окна не зависят от прокрутки раздела и анимаций переключения вкладок, поэтому не смещаются и не обрезаются.',
     },
+    {
+      group: 'Интерфейс',
+      q: 'Что такое спринты письма и как ими пользоваться?',
+      a: 'Спринт письма — это таймер сосредоточенной работы: нажмите кнопку «Спринт письма» (иконка таймера) в панели инструментов глав, выберите длительность 15, 25 или 45 минут либо свои минуты (5–120) и цель по словам (например, 250/500/750 или своё число). Во время спринта виден обратный отсчёт, живой счёт слов спринта, прогресс-бар к цели и скорость (слов в минуту). Кнопка «Завершить досрочно» записывает спринт в историю, «Отменить» — нет. В профиле видны последние 10 спринтов и агрегаты: всего спринтов, всего слов и средний wpm.',
+    },
+
 
   ],
   en: [
@@ -677,6 +683,12 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       group: 'Interface',
       q: 'Windows and dialogs above the page',
       a: 'Every pop-up window in the app — plot templates, character kinship and relations, book snapshots, idea board notes, world lore entries — opens above the whole page: the window is centered on the screen, the dim covers it entirely, and content taller than the screen scrolls inside the window. The windows do not depend on section scrolling or tab-switch animations, so they never shift or clip.',
+    },
+
+    {
+      group: 'Interface',
+      q: 'What are writing sprints and how do I use them?',
+      a: 'A writing sprint is a focused-work timer: press the "Writing sprint" button (timer icon) in the chapters toolbar, pick a duration of 15, 25 or 45 minutes or custom minutes (5–120), and a word goal (e.g. 250/500/750 or any number). While the sprint runs you see a countdown, a live sprint word counter, a progress bar toward the goal and the pace (words per minute). "Finish early" saves the sprint to history, "Cancel" does not. The profile shows the last 10 sprints and totals: sprints, words and average wpm.',
     },
 
   ],

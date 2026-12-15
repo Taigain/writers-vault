@@ -62,6 +62,7 @@ import {
 import CharactersRegistry from '@/components/CharactersRegistry'
 import { getCharacterRelations } from '@/lib/actions'
 import SnapshotsButton from '@/components/SnapshotsButton'
+import SprintPanel from '@/components/SprintPanel'
 import CloudUploadButton from '@/components/CloudUploadButton'
 
 const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
@@ -149,6 +150,7 @@ export default async function BookPage({
           <ExportMdButton bookId={id} />
           <ExportFb2Button bookId={id} />
           <SnapshotsButton bookId={id} />
+          <SprintPanel bookId={id} currentWords={totalWords} />
           <ImportDocxButton label={tr(lang, 'chImportDocx')} onFile={importChaptersAction} />
           <ImportFb2Button label={tr(lang, 'imFb2')} onFile={importFb2Action} />
           <form

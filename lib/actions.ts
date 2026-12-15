@@ -3355,3 +3355,68 @@ export async function applySuggestion(
   return { ok: true as const }
 }
 
+// --- SPRINTS ---
+export type SprintInput = {
+  bookId: string
+  startedAt: string
+  minutes: number
+  goalWords: number
+  words: number
+  met: boolean
+}
+
+export type SprintRow = {
+  id: string
+  bookId: string
+  startedAt: string
+  minutes: number
+  goalWords: number
+  words: number
+  met: boolean
+}
+
+/** Завершить спринт письма: записать запись в историю (отмена спринта сюда не попадает). */
+export async function finishSprint(payload: SprintInput) {
+  await schemaReady
+  const started = new Date(payload.startedAt)
+  const row = await prisma.sprint.create({
+    data: {
+      bookId: payload.bookId,
+      startedAt: Number.isNaN(started.getTime()) ? new Date() : started,
+      minutes: Math.max(1, Math.round(payload.minutes)),
+      goalWords: Math.max(0, Math.round(payload.goalWords)),
+      words: Math.max(0, Math.round(payload.words)),
+      met: Boolean(payload.met),
+    },
+  })
+  revalidatePath(`/book/${payload.bookId}`)
+  revalidatePath('/profile')
+  return { ok: true as const, id: row.id }
+}
+
+/** История спринтов: последние 10 (для профиля) + агрегаты по всем. */
+export async function getSprints(): Promise<{
+  rows: SprintRow[]
+  total: number
+  totalWords: number
+  avgWpm: number
+}> {
+  await schemaReady
+  const all = await prisma.sprint.findMany({ orderBy: { createdAt: 'desc' } })
+  const total = all.length
+  const totalWords = all.reduce((s, r) => s + r.words, 0)
+  const totalMinutes = all.reduce((s, r) => s + r.minutes, 0)
+  const avgWpm = totalMinutes > 0 ? Math.round(totalWords / totalMinutes) : 0
+  const rows: SprintRow[] = all.slice(0, 10).map((r) => ({
+    id: r.id,
+    bookId: r.bookId,
+    startedAt: r.startedAt.toISOString(),
+    minutes: r.minutes,
+    goalWords: r.goalWords,
+    words: r.words,
+    met: r.met,
+  }))
+  return { rows, total, totalWords, avgWpm }
+}
+
+

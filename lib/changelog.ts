@@ -14,13 +14,15 @@ export const CHANGELOG: ChangeEntry[] = [
     ru: [
       'Панель анализа текста сворачивается и запоминает состояние; предложения показывают персонажа/поле/значение и кнопки Принять/Отклонить',
       'Исправлены ошибки отображения страницы Помощи и панели анализа',
+      'Спринты письма: таймер 15/25/45 минут или свой, цель по словам, живой счёт и итоговая сводка; история спринтов в профиле',
     ],
     en: [
       'The text analysis panel collapses and remembers its state; suggestions show character/field/value and Accept/Dismiss buttons',
       'Fixed display errors on the Help page and in the analysis panel',
+      'Writing sprints: a 15/25/45-minute timer or custom, a word goal, a live counter and a summary; sprint history in the profile',
     ],
     internal: [
-      'починка JSX help/панели (если была), tsconfig покрывает тесты, @types/node; 1.7.3 опубликован с артефактами 53e2f80 — 1.7.4 суперседит',
+      'починка JSX help/панели (если была), tsconfig покрывает тесты, @types/node; 1.7.3 опубликован с артефактами 53e2f80 — 1.7.4 суперседит; Sprint-модель и миграция, SprintPanel, либ sprints; сообщество — задача №114',
     ],
   },
 

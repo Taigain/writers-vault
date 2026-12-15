@@ -27,6 +27,7 @@ export const FEATURES: Feature[] = [
   { id: 'world', tier: 'base' },
   { id: 'dict', tier: 'base' },
   { id: 'characters', tier: 'base' },
+  { id: 'sprint', tier: 'base' },
   { id: 'cloudSync', tier: 'pro' },
   { id: 'dictGroups', tier: 'pro' },
   { id: 'seriesRelations', tier: 'pro' },
