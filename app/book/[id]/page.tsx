@@ -453,12 +453,18 @@ const charactersSection = (
           {view === 'scenes' && scenesSection}
           <SplitViewHost
             bookId={id}
+            chapters={chapterOptions.map((c) => ({ id: c.id, name: c.title }))}
             scenes={scenes.map((s) => ({ id: s.id, name: s.title }))}
             notes={notes.map((n) => ({ id: n.id, name: n.title }))}
             characters={characterOptions}
             fullCharacters={characters}
-            scenesContent={scenesSection}
-            notesContent={notesSection}
+            fullChapters={chapters.map((c) => ({ id: c.id, title: c.title, content: c.content }))}
+            fullScenes={scenes}
+            fullNotes={notes}
+            actNames={actNames}
+            dict={dictMap}
+            analysisEntities={analysisEntities}
+            characterOptions={characterOptions}
           />
         </>
       )}

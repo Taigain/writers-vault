@@ -52,3 +52,26 @@ test('restoreSplit: правая панель null сохраняется', () =
   const s = restoreSplit('{"left":{"kind":"scene","id":"s"},"right":null,"ratio":0.5}')
   assert.equal(s.right, null)
 })
+
+test('split: kind chapter валиден в обеих панелях', () => {
+  const s = { left: { kind: 'chapter' as const, id: 'ch1' }, right: { kind: 'chapter' as const, id: 'ch2' }, ratio: 0.72 }
+  assert.deepEqual(restoreSplit(serializeSplit(s)), s)
+})
+
+test('split: старая пара scene+note (без chapter) восстанавливается', () => {
+  const old = '{"left":{"kind":"scene","id":"s1"},"right":{"kind":"note","id":"n1"},"ratio":0.6}'
+  const restored = restoreSplit(old)
+  assert.deepEqual(restored.left, { kind: 'scene', id: 's1' })
+  assert.deepEqual(restored.right, { kind: 'note', id: 'n1' })
+  assert.equal(restored.ratio, 0.6)
+})
+
+test('split: неизвестный kind → дефолт', () => {
+  assert.deepEqual(restoreSplit('{"left":{"kind":"bogus","id":"x"},"right":null,"ratio":0.5}'), defaultSplit())
+})
+
+test('split: дефолт — узкая правая панель 0.72 и без пары', () => {
+  const d = defaultSplit()
+  assert.equal(d.ratio, 0.72)
+  assert.equal(d.right, null)
+})

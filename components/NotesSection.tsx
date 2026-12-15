@@ -31,6 +31,10 @@ const kindOf = (n: NoteRow): Kind => (KINDS as readonly string[]).includes(n.kin
 const sig = (n: NoteRow) => `${n.title}|${n.text}|${n.kind}|${n.done}|${n.imageBase64 ? 1 : 0}`
 const fallbackPos = (i: number) => ({ x: 24 + (i % 4) * 230, y: 24 + Math.floor(i / 4) * 170 })
 
+export function NotePane({ note }: { note: NoteRow }) {
+  return <NoteEditor note={note} />
+}
+
 function NoteEditor({ note }: { note: NoteRow }) {
   const { t } = useLang()
   const kind = kindOf(note)

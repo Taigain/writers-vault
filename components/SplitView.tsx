@@ -18,11 +18,12 @@ type Props = {
   bookId: string
   renderPane: (ref: PaneRef) => React.ReactNode
   picker: {
+    chapters: { id: string; name: string }[]
     scenes: { id: string; name: string }[]
     notes: { id: string; name: string }[]
     characters: { id: string; name: string }[]
   }
-  /** Управляемый флаг пикера (кнопка splitOpen в тулбаре). */
+  /** Управляемый флаг пикера (кнопка сплита в тулбаре редактора). */
   pickerOpen?: boolean
   onPickerOpenChange?: (v: boolean) => void
 }
@@ -119,16 +120,27 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
     else if (e.key === 'End') setRatio(0.8)
   }
 
-  if (!state.right) return null
-
   const leftRatio = maximized === 'right' ? 0 : maximized === 'left' ? 1 : state.ratio
   const rightRatio = 1 - leftRatio
-  const nameOf = (ref: PaneRef) => {
-    const list = ref.kind === 'scene' ? picker.scenes : ref.kind === 'note' ? picker.notes : picker.characters
-    return list.find((x) => x.id === ref.id)?.name ?? ref.id
+  const listOf = (ref: PaneRef) => {
+    if (ref.kind === 'chapter') return picker.chapters
+    if (ref.kind === 'scene') return picker.scenes
+    if (ref.kind === 'note') return picker.notes
+    return picker.characters
   }
+  const nameOf = (ref: PaneRef) => listOf(ref).find((x) => x.id === ref.id)?.name ?? ref.id
   const kindLabel = (ref: PaneRef) =>
-    t(ref.kind === 'scene' ? 'splitScenes' : ref.kind === 'note' ? 'splitNotes' : 'splitCharacters')
+    t(
+      ref.kind === 'chapter'
+        ? 'splitChapters'
+        : ref.kind === 'scene'
+          ? 'splitScenes'
+          : ref.kind === 'note'
+            ? 'splitNotes'
+            : 'splitCharacters',
+    )
+  const tabLabel = (k: PaneKind) =>
+    t(k === 'chapter' ? 'splitChapters' : k === 'scene' ? 'splitScenes' : k === 'note' ? 'splitNotes' : 'splitCharacters')
 
   const header = (ref: PaneRef, side: 'left' | 'right') => (
     <div className="flex items-center justify-between gap-2 px-3 py-2" style={{ borderBottom: '1px solid var(--line)' }}>
@@ -196,8 +208,31 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
         />
       )}
       <div style={{ flex: compact ? undefined : `0 0 ${(rightRatio * 100).toFixed(1)}%`, minWidth: 0, display: compact ? (activeTab === 'right' ? 'flex' : 'none') : maximized === 'left' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="right">
-        {header(state.right, 'right')}
-        <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(state.right)}</div>
+        {state.right ? header(state.right, 'right') : (
+          <div className="flex items-center justify-between gap-2 px-3 py-2" style={{ borderBottom: '1px solid var(--line)' }}>
+            <span className="text-sm font-bold truncate">{t('splitOpen')}</span>
+            <button type="button" className="mini-btn" title={t('splitReset')} onClick={closeSplit} data-split-close="1">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+        {state.right ? (
+          <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(state.right)}</div>
+        ) : (
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ fontSize: 28, width: 56, height: 56, borderRadius: 12 }}
+              title={t('splitPick')}
+              aria-label={t('splitPick')}
+              onClick={() => setPickerOpen(true)}
+              data-split-add="1"
+            >
+              +
+            </button>
+          </div>
+        )}
       </div>
 
       {pickerOpen &&
@@ -205,10 +240,10 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
           <div className="fixed inset-0 flex items-center justify-center p-6" style={{ background: 'rgba(20,17,14,.45)', zIndex: 370 }} onClick={() => setPickerOpen(false)}>
             <div className="card p-5 w-full max-w-md flex flex-col gap-3" onClick={(e) => e.stopPropagation()} data-split-picker="1">
               <div className="font-bold">{t('splitPick')}</div>
-              <div className="flex gap-1.5">
-                {(['scene', 'note', 'character'] as PaneKind[]).map((k) => (
-                  <button key={k} type="button" className={`chip ${pickerTab === k ? 'chip-btn-active' : ''}`} onClick={() => setPickerTab(k)}>
-                    {t(k === 'scene' ? 'splitScenes' : k === 'note' ? 'splitNotes' : 'splitCharacters')}
+              <div className="flex gap-1.5 flex-wrap">
+                {(['chapter', 'scene', 'note', 'character'] as PaneKind[]).map((k) => (
+                  <button key={k} type="button" className={`chip ${pickerTab === k ? 'chip-btn-active' : ''}`} onClick={() => setPickerTab(k)} data-split-tab={k}>
+                    {tabLabel(k)}
                   </button>
                 ))}
               </div>
@@ -217,7 +252,7 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
                 <input className="input w-full" placeholder={t('splitSearch')} value={query} onChange={(e) => setQuery(e.target.value)} />
               </div>
               <div className="flex flex-col gap-1 max-h-72 overflow-auto">
-                {picker[pickerTab === 'scene' ? 'scenes' : pickerTab === 'note' ? 'notes' : 'characters']
+                {picker[pickerTab === 'chapter' ? 'chapters' : pickerTab === 'scene' ? 'scenes' : pickerTab === 'note' ? 'notes' : 'characters']
                   .filter((x) => x.name.toLowerCase().includes(query.toLowerCase()))
                   .map((x) => (
                     <button key={x.id} type="button" className="text-left text-sm py-1.5 px-2 hover:opacity-80" style={{ borderBottom: '1px solid var(--line)' }} onClick={() => pick({ kind: pickerTab, id: x.id })}>

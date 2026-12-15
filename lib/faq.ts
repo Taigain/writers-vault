@@ -346,6 +346,12 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       a: 'Спринт письма — это таймер сосредоточенной работы: нажмите кнопку «Спринт письма» (иконка таймера) в панели инструментов глав, выберите длительность 15, 25 или 45 минут либо свои минуты (5–120) и цель по словам (например, 250/500/750 или своё число). Во время спринта виден обратный отсчёт, живой счёт слов спринта, прогресс-бар к цели и скорость (слов в минуту). Кнопка «Завершить досрочно» записывает спринт в историю, «Отменить» — нет. В профиле видны последние 10 спринтов и агрегаты: всего спринтов, всего слов и средний wpm.',
     },
 
+    {
+      group: 'Интерфейс',
+      q: 'Что такое разделённый экран и как его открыть?',
+      a: 'Разделённый экран показывает рядом две области работы. Кнопка с иконкой правой панели в панели инструментов редактора главы открывает (или разворачивает) узкую правую колонку. В ней большая кнопка «+» — нажмите её и выберите во второй панели одно из четырёх: главу, сцену, заметку или карточку персонажа (есть поиск по названию). Заголовок панели содержит бейдж типа и кнопки: поменять панели местами, развернуть на всю ширину и закрыть. Ширина панелей регулируется перетаскиванием разделителя (двойной клик — сброс 50/50) и запоминается для книги. На узких окнах (меньше 900 px) вместо двух панелей показываются вкладки «Панель 1» / «Панель 2».',
+    },
+
 
   ],
   en: [
@@ -690,6 +696,12 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       q: 'What are writing sprints and how do I use them?',
       a: 'A writing sprint is a focused-work timer: press the "Writing sprint" button (timer icon) in the chapters toolbar, pick a duration of 15, 25 or 45 minutes or custom minutes (5–120), and a word goal (e.g. 250/500/750 or any number). While the sprint runs you see a countdown, a live sprint word counter, a progress bar toward the goal and the pace (words per minute). "Finish early" saves the sprint to history, "Cancel" does not. The profile shows the last 10 sprints and totals: sprints, words and average wpm.',
     },
+    {
+      group: 'Interface',
+      q: 'What is split view and how do I open it?',
+      a: 'Split view shows two work areas side by side. The button with the right-pane icon in the chapter editor toolbar opens (or expands) a narrow right column. It holds a big "+" button — click it and pick one of four things for the second pane: a chapter, a scene, a note or a character card (with a title search). The pane header has a type badge and buttons to swap panes, maximize to full width and close. Pane width is adjusted by dragging the divider (double-click resets to 50/50) and is remembered per book. On narrow windows (under 900 px) two tabs "Pane 1" / "Pane 2" replace the two panes.',
+    },
+
 
   ],
 }

@@ -447,3 +447,32 @@ export default function SceneSection({
     </div>
   )
 }
+/** Single scene for a split view pane (SceneCard, opened). */
+export function ScenePane({
+  bookId,
+  scene,
+  characters,
+  dict,
+}: {
+  bookId: string
+  scene: SceneRow
+  characters: { id: string; name: string }[]
+  dict?: DictMap
+}) {
+  const { unlocked: imgsUnlocked } = usePremium('inlineImages')
+  return (
+    <SceneCard
+      scene={scene}
+      characters={characters}
+      index={0}
+      defaultOpen={true}
+      bookId={bookId}
+      dict={dict}
+      images={undefined}
+      imgsUnlocked={imgsUnlocked}
+      picked={[]}
+      onPick={() => {}}
+      onSplit={() => {}}
+    />
+  )
+}

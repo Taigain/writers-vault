@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import EntityHighlightLayer from './EntityHighlightLayer'
 import {
   Save,
+  PanelRight,
   Trash2,
   Bold,
   Italic,
@@ -91,6 +92,7 @@ export default function ChapterEditor({
   focusPos,
   dict,
   analysisEntities,
+  paneMode,
 }: {
   id: string
   title: string
@@ -107,6 +109,8 @@ export default function ChapterEditor({
   focusPos?: number
   dict?: DictMap
   analysisEntities?: { id: string; type: 'character' | 'location'; name: string; aliases: string[] }[]
+  /** Режим панели split view: без zen и без перестановки глав. */
+  paneMode?: boolean
 }) {
   const { t, lang } = useLang()
   const [newActOpen, setNewActOpen] = useState(false)
@@ -1152,16 +1156,36 @@ export default function ChapterEditor({
                   <span className="tb-sep" />
                   <ExportButton bookId={bookId} baseName={chTitle || t('chUntitled')} chapterId={id} mini />
                   <span className="tb-sep" />
-                  <button
-                    type="button"
-                    title={zen ? t('chZenExit') : t('chZen')}
-                    onClick={() => {
-                      if (zen) void exitZen()
-                      else enterZen()
-                    }}
-                  >
-                    {zen ? <Minimize size={15} /> : <Expand size={15} />}
-                  </button>
+                  {!paneMode && (
+                    <button
+                      type="button"
+                      title={t('splitOpen')}
+                      aria-label={t('splitOpen')}
+                      onClick={() => {
+                        try {
+                          window.dispatchEvent(new CustomEvent('wv-split-open'))
+                        } catch {
+                          /* ignore */
+                        }
+                      }}
+                      data-split-open="1"
+                    >
+                      <PanelRight size={15} />
+                    </button>
+                  )}
+                  {!paneMode && <span className="tb-sep" />}
+                  {!paneMode && (
+                    <button
+                      type="button"
+                      title={zen ? t('chZenExit') : t('chZen')}
+                      onClick={() => {
+                        if (zen) void exitZen()
+                        else enterZen()
+                      }}
+                    >
+                      {zen ? <Minimize size={15} /> : <Expand size={15} />}
+                    </button>
+                  )}
                 </div>
         {punctOpen && (
           <div className="card p-3 mt-2 space-y-2" style={{ background: 'var(--soft-bg)' }}>

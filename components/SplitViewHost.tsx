@@ -1,59 +1,106 @@
 'use client'
 
-import { useState } from 'react'
-import { Columns2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import SplitView from './SplitView'
 import CharacterModal from './CharacterModal'
-import { useLang } from '@/lib/useLang'
+import ChapterEditor from './ChapterEditor'
+import { ScenePane } from './SceneSection'
+import { NotePane } from './NotesSection'
 import type { PaneRef } from '@/lib/splitView'
 import type { CharRow } from './characterTypes'
+import type { SceneRow, NoteRow } from '@/lib/actions'
+import type { DictMap } from '@/lib/dict'
 
 type Props = {
   bookId: string
+  chapters: { id: string; name: string }[]
   scenes: { id: string; name: string }[]
   notes: { id: string; name: string }[]
   characters: { id: string; name: string }[]
   fullCharacters: CharRow[]
-  scenesContent: React.ReactNode
-  notesContent: React.ReactNode
+  fullChapters: { id: string; title: string; content: string }[]
+  fullScenes: SceneRow[]
+  fullNotes: NoteRow[]
+  actNames: string[]
+  dict?: DictMap
+  analysisEntities?: { id: string; type: 'character' | 'location'; name: string; aliases: string[] }[]
+  characterOptions: { id: string; name: string }[]
 }
 
 export default function SplitViewHost({
   bookId,
+  chapters,
   scenes,
   notes,
   characters,
   fullCharacters,
-  scenesContent,
-  notesContent,
+  fullChapters,
+  fullScenes,
+  fullNotes,
+  actNames,
+  dict,
+  analysisEntities,
+  characterOptions,
 }: Props) {
-  const { t } = useLang()
   const [pickerOpen, setPickerOpen] = useState(false)
 
+  // Кнопка сплита в тулбаре редактора диспатчит событие — открываем пикер правой панели.
+  useEffect(() => {
+    const onOpen = () => setPickerOpen(true)
+    window.addEventListener('wv-split-open', onOpen)
+    return () => window.removeEventListener('wv-split-open', onOpen)
+  }, [])
+
   const renderPane = (ref: PaneRef): React.ReactNode => {
-    if (ref.kind === 'scene') return scenesContent
-    if (ref.kind === 'note') return notesContent
+    if (ref.kind === 'chapter') {
+      const ch = fullChapters.find((c) => c.id === ref.id)
+      if (!ch) return null
+      return (
+        <ChapterEditor
+          key={'split-ch-' + ch.id}
+          id={ch.id}
+          title={ch.title}
+          content={ch.content}
+          autoOpen
+          actNames={actNames}
+          actName={null}
+          bookId={bookId}
+          dict={dict}
+          analysisEntities={analysisEntities}
+          paneMode
+        />
+      )
+    }
+    if (ref.kind === 'scene') {
+      const sc = fullScenes.find((s) => s.id === ref.id)
+      if (!sc) return null
+      return <ScenePane key={'split-sc-' + sc.id} bookId={bookId} scene={sc} characters={characterOptions} dict={dict} />
+    }
+    if (ref.kind === 'note') {
+      const n = fullNotes.find((x) => x.id === ref.id)
+      if (!n) return null
+      return (
+        <div key={'split-nt-' + n.id} className="p-3">
+          <NotePane note={n} />
+        </div>
+      )
+    }
     const ch = fullCharacters.find((c) => c.id === ref.id) ?? null
     return (
-      <CharacterModal bookId={bookId} character={ch} allCharacters={fullCharacters} onClose={() => {}} embedded />
+      <CharacterModal key={'split-chr-' + ref.id} bookId={bookId} character={ch} allCharacters={fullCharacters} onClose={() => {}} embedded />
     )
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <button type="button" className="btn btn-ghost btn-sm" title={t('splitOpen')} onClick={() => setPickerOpen((v) => !v)} data-split-open="1">
-          <Columns2 size={14} /> {t('splitOpen')}
-        </button>
-      </div>
+    <>
       <SplitView
         bookId={bookId}
         renderPane={renderPane}
-        picker={{ scenes, notes, characters }}
+        picker={{ chapters, scenes, notes, characters }}
         pickerOpen={pickerOpen}
         onPickerOpenChange={setPickerOpen}
       />
-    </div>
+    </>
   )
 }
 
