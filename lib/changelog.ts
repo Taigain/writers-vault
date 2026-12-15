@@ -15,16 +15,16 @@ export const CHANGELOG: ChangeEntry[] = [
       'Панель анализа текста сворачивается и запоминает состояние; предложения показывают персонажа/поле/значение и кнопки Принять/Отклонить',
       'Исправлены ошибки отображения страницы Помощи и панели анализа',
       'Спринты письма: таймер 15/25/45 минут или свой, цель по словам, живой счёт и итоговая сводка; история спринтов в профиле',
-      'Разделённый экран: кнопка в тулбаре редактора; справа открывается узкая панель, куда можно вывести главу, сцену, заметку или карточку персонажа',
+      'Разделённый экран: кнопка в тулбаре редактора; справа открывается узкая панель, куда можно вывести главу, сцену, заметку или карточку персонажа; кнопки «Открыть рядом» в списках сцен, заметок и персонажей',
     ],
     en: [
       'The text analysis panel collapses and remembers its state; suggestions show character/field/value and Accept/Dismiss buttons',
       'Fixed display errors on the Help page and in the analysis panel',
       'Writing sprints: a 15/25/45-minute timer or custom, a word goal, a live counter and a summary; sprint history in the profile',
-      'Split view: a button in the editor toolbar; a narrow pane on the right can show a chapter, a scene, a note or a character card',
+      'Split view: a button in the editor toolbar; a narrow pane on the right can show a chapter, a scene, a note or a character card; "Open beside" buttons in the scene, note and character lists',
     ],
     internal: [
-      'починка JSX help/панели (если была), tsconfig покрывает тесты, @types/node; 1.7.3 опубликован с артефактами 53e2f80 — 1.7.4 суперседит; Sprint-модель и миграция, SprintPanel, либ sprints; сообщество — задача №114; split view: кнопка в тулбаре ChapterEditor (PanelRight, data-split-open), узкая правая панель с «+» (data-split-add), пикер 4 таба (глава/сцена/заметка/персонаж), renderPane одиночными сущностями (ScenePane/NotePane/CharacterModal embedded/второй ChapterEditor paneMode), ratio default 0.72; корень «не работает» — панели рендерили секции-списки, а при right=null SplitView возвращал null',
+      'починка JSX help/панели (если была), tsconfig покрывает тесты, @types/node; 1.7.3 опубликован с артефактами 53e2f80 — 1.7.4 суперседит; Sprint-модель и миграция, SprintPanel, либ sprints; сообщество — задача №114; splitHere в списках сцен/заметок/персонажей (useSplitHere, data-split-here), lift split-состояния в SplitViewProvider (left/right), splitEmpty как подпись пустой правой панели, чистка мёртвого taApplyOk, sprintMinShort (подпись минут); split view: кнопка в тулбаре ChapterEditor (PanelRight, data-split-open), узкая правая панель с «+» (data-split-add), пикер 4 таба (глава/сцена/заметка/персонаж), renderPane одиночными сущностями (ScenePane/NotePane/CharacterModal embedded/второй ChapterEditor paneMode), ratio default 0.72; корень «не работает» — панели рендерили секции-списки, а при right=null SplitView возвращал null',
     ],
   },
 

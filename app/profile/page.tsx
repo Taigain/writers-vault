@@ -70,7 +70,7 @@ export default async function ProfilePage() {
                 <div key={s.id} className="pf-stat-row" data-sprint-row="1">
                   <span className="pf-stat-label">{new Date(s.startedAt).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US')}</span>
                   <span className="pf-stat-val">
-                    <b>{s.words}</b> {tr(lang, 'sprintWords')} · {s.minutes} {tr(lang, 'sprintPresets').toLowerCase()} ·{' '}
+                    <b>{s.words}</b> {tr(lang, 'sprintWords')} · {s.minutes} {tr(lang, 'sprintMinShort')} ·{' '}
                     {s.met ? tr(lang, 'sprintMet') : tr(lang, 'sprintNotMet')}
                   </span>
                 </div>

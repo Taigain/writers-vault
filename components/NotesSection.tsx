@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, Save, Trash2, X, List, LayoutGrid, ChevronRight, Image as ImageIcon } from 'lucide-react'
+import { Plus, PanelRight, Save, Trash2, X, List, LayoutGrid, ChevronRight, Image as ImageIcon } from 'lucide-react'
 import ImageAttach from './ImageAttach'
 import { useLang } from '@/lib/useLang'
 import { createNote, saveNote, deleteNote, moveNote, toggleNoteDone } from '@/lib/actions'
 import type { NoteRow } from '@/lib/actions'
+import { useSplitHere } from './SplitViewContext'
 
 const KINDS = ['char', 'loc', 'event', 'plot', 'other'] as const
 type Kind = (typeof KINDS)[number]
@@ -77,6 +78,7 @@ function NoteEditor({ note }: { note: NoteRow }) {
 
 export default function NotesSection({ bookId, notes }: { bookId: string; notes: NoteRow[] }) {
   const { t } = useLang()
+  const splitHere = useSplitHere()
   const [view, setView] = useState<'list' | 'board'>('list')
   const [modalId, setModalId] = useState<string | null>(null)
   const [pos, setPos] = useState<Record<string, { x: number; y: number }>>({})
@@ -217,6 +219,20 @@ export default function NotesSection({ bookId, notes }: { bookId: string; notes:
                   </span>
                   <span className="chip">{t(KIND_KEY[kind])}</span>
                   {n.imageBase64 && <ImageIcon size={13} style={{ color: 'var(--soft)' }} />}
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    title={t('splitHere')}
+                    aria-label={t('splitHere')}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      splitHere('note', n.id)
+                    }}
+                    data-split-here="1"
+                  >
+                    <PanelRight size={13} />
+                  </button>
                 </summary>
                 <div className="acc-body">
                   <div className="pt-4">

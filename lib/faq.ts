@@ -349,7 +349,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Интерфейс',
       q: 'Что такое разделённый экран и как его открыть?',
-      a: 'Разделённый экран показывает рядом две области работы. Кнопка с иконкой правой панели в панели инструментов редактора главы открывает (или разворачивает) узкую правую колонку. В ней большая кнопка «+» — нажмите её и выберите во второй панели одно из четырёх: главу, сцену, заметку или карточку персонажа (есть поиск по названию). Заголовок панели содержит бейдж типа и кнопки: поменять панели местами, развернуть на всю ширину и закрыть. Ширина панелей регулируется перетаскиванием разделителя (двойной клик — сброс 50/50) и запоминается для книги. На узких окнах (меньше 900 px) вместо двух панелей показываются вкладки «Панель 1» / «Панель 2».',
+      a: 'Разделённый экран показывает рядом две области работы. Кнопка с иконкой правой панели в панели инструментов редактора главы открывает (или разворачивает) узкую правую колонку. В ней большая кнопка «+» — нажмите её и выберите во второй панели одно из четырёх: главу, сцену, заметку или карточку персонажа (есть поиск по названию). Заголовок панели содержит бейдж типа и кнопки: поменять панели местами, развернуть на всю ширину и закрыть. Ширина панелей регулируется перетаскиванием разделителя (двойной клик — сброс 50/50) и запоминается для книги. На узких окнах (меньше 900 px) вместо двух панелей показываются вкладки «Панель 1» / «Панель 2». Быстрее всего открыть панель кнопкой «Открыть рядом» прямо в списках: в строке сцены, в строке заметки и на карточке персонажа — объект сразу появится справа.',
     },
 
 
@@ -699,7 +699,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Interface',
       q: 'What is split view and how do I open it?',
-      a: 'Split view shows two work areas side by side. The button with the right-pane icon in the chapter editor toolbar opens (or expands) a narrow right column. It holds a big "+" button — click it and pick one of four things for the second pane: a chapter, a scene, a note or a character card (with a title search). The pane header has a type badge and buttons to swap panes, maximize to full width and close. Pane width is adjusted by dragging the divider (double-click resets to 50/50) and is remembered per book. On narrow windows (under 900 px) two tabs "Pane 1" / "Pane 2" replace the two panes.',
+      a: 'Split view shows two work areas side by side. The button with the right-pane icon in the chapter editor toolbar opens (or expands) a narrow right column. It holds a big "+" button — click it and pick one of four things for the second pane: a chapter, a scene, a note or a character card (with a title search). The pane header has a type badge and buttons to swap panes, maximize to full width and close. Pane width is adjusted by dragging the divider (double-click resets to 50/50) and is remembered per book. On narrow windows (under 900 px) two tabs "Pane 1" / "Pane 2" replace the two panes. The quickest way to open a pane is the "Open beside" button right in the lists: on a scene row, a note row and a character tile — the item appears on the right immediately.'
     },
 
 

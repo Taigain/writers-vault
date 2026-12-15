@@ -6,6 +6,7 @@ import { ArrowLeftRight, Maximize2, Minimize2, X, Search } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import {
   clampRatio,
+  DEFAULT_RATIO,
   splitKey,
   restoreSplit,
   serializeSplit,
@@ -26,9 +27,25 @@ type Props = {
   /** Управляемый флаг пикера (кнопка сплита в тулбаре редактора). */
   pickerOpen?: boolean
   onPickerOpenChange?: (v: boolean) => void
+  /** Поднятое в провайдер правое состояние (lift): если задано, используется вместо локального. */
+  right?: PaneRef | null
+  onRightChange?: (r: PaneRef | null) => void
+  /** Поднятая в провайдер левая панель (текущая глава контекста). */
+  leftRef?: PaneRef | null
+  onLeftChange?: (l: PaneRef) => void
 }
 
-export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPickerOpenChange }: Props) {
+export default function SplitView({
+  bookId,
+  renderPane,
+  picker,
+  pickerOpen,
+  onPickerOpenChange,
+  right: rightProp,
+  onRightChange,
+  leftRef,
+  onLeftChange,
+}: Props) {
   const { t } = useLang()
   const [state, setState] = useState<SplitState>(() => {
     try {
@@ -37,6 +54,24 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
       return restoreSplit(null)
     }
   })
+  // Поднятое правое состояние (если провайдер его передал) — иначе локальное.
+  const right: PaneRef | null = rightProp !== undefined ? rightProp : state.right
+  const left: PaneRef = leftRef ?? state.left
+  const setLeft = useCallback(
+    (l: PaneRef) => {
+      if (onLeftChange) onLeftChange(l)
+      setState((s) => ({ ...s, left: l }))
+    },
+    [onLeftChange],
+  )
+  const setRight = useCallback(
+    (r: PaneRef | null) => {
+      if (onRightChange) onRightChange(r)
+      setState((s) => ({ ...s, right: r }))
+    },
+    [onRightChange],
+  )
+  const syncedState: SplitState = rightProp !== undefined ? { ...state, right: rightProp } : state
   const [maximized, setMaximized] = useState<'left' | 'right' | null>(null)
   const [pickerTab, setPickerTab] = useState<PaneKind>('scene')
   const [query, setQuery] = useState('')
@@ -46,11 +81,12 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
 
   useEffect(() => {
     try {
-      localStorage.setItem(splitKey(bookId), serializeSplit(state))
+      localStorage.setItem(splitKey(bookId), serializeSplit(syncedState))
     } catch {
       /* ignore */
     }
-  }, [state, bookId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, rightProp, bookId])
 
   useEffect(() => {
     const el = containerRef.current
@@ -65,13 +101,17 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
   }, [])
 
   const closeSplit = useCallback(() => {
-    setState((s) => ({ ...s, right: null, ratio: 0.5 }))
+    setRight(null)
+    setState((s) => ({ ...s, ratio: DEFAULT_RATIO }))
     setMaximized(null)
-  }, [])
+  }, [setRight])
 
   const swap = useCallback(() => {
-    setState((s) => (s.right ? { ...s, left: s.right, right: s.left } : s))
-  }, [])
+    if (!right) return
+    const prevLeft = left
+    setLeft(right)
+    setRight(prevLeft)
+  }, [right, left, setLeft, setRight])
 
   const setPickerOpen = useCallback(
     (v: boolean) => {
@@ -81,7 +121,7 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
   )
 
   const pick = (ref: PaneRef) => {
-    setState((s) => ({ ...s, right: ref }))
+    setRight(ref)
     setPickerOpen(false)
   }
 
@@ -164,7 +204,7 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
           type="button"
           className="mini-btn"
           title={side === 'left' ? t('splitReset') : t('splitClose')}
-          onClick={side === 'left' ? closeSplit : () => setState((s) => ({ ...s, right: null, ratio: 0.5 }))}
+          onClick={closeSplit}
         >
           <X size={14} />
         </button>
@@ -191,8 +231,8 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
         </div>
       )}
       <div style={{ flex: compact ? undefined : `0 0 ${(leftRatio * 100).toFixed(1)}%`, minWidth: 0, display: compact ? (activeTab === 'left' ? 'flex' : 'none') : maximized === 'right' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="left">
-        {header(state.left, 'left')}
-        <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(state.left)}</div>
+        {header(left, 'left')}
+        <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(left)}</div>
       </div>
       {!compact && (
         <div
@@ -208,7 +248,7 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
         />
       )}
       <div style={{ flex: compact ? undefined : `0 0 ${(rightRatio * 100).toFixed(1)}%`, minWidth: 0, display: compact ? (activeTab === 'right' ? 'flex' : 'none') : maximized === 'left' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="right">
-        {state.right ? header(state.right, 'right') : (
+        {right ? header(right, 'right') : (
           <div className="flex items-center justify-between gap-2 px-3 py-2" style={{ borderBottom: '1px solid var(--line)' }}>
             <span className="text-sm font-bold truncate">{t('splitOpen')}</span>
             <button type="button" className="mini-btn" title={t('splitReset')} onClick={closeSplit} data-split-close="1">
@@ -216,10 +256,10 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
             </button>
           </div>
         )}
-        {state.right ? (
-          <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(state.right)}</div>
+        {right ? (
+          <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(right)}</div>
         ) : (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 0, padding: 12 }}>
             <button
               type="button"
               className="btn btn-ghost"
@@ -231,6 +271,9 @@ export default function SplitView({ bookId, renderPane, picker, pickerOpen, onPi
             >
               +
             </button>
+            <div className="text-xs text-center" style={{ color: 'var(--soft)' }} data-split-empty="1">
+              {t('splitEmpty')}
+            </div>
           </div>
         )}
       </div>

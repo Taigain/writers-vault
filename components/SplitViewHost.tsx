@@ -7,6 +7,8 @@ import ChapterEditor from './ChapterEditor'
 import { ScenePane } from './SceneSection'
 import { NotePane } from './NotesSection'
 import type { PaneRef } from '@/lib/splitView'
+import type { SplitLift } from './SplitViewContext'
+import { useSplitLift } from './SplitViewContext'
 import type { CharRow } from './characterTypes'
 import type { SceneRow, NoteRow } from '@/lib/actions'
 import type { DictMap } from '@/lib/dict'
@@ -42,6 +44,10 @@ export default function SplitViewHost({
   analysisEntities,
   characterOptions,
 }: Props) {
+  const lift: SplitLift = useSplitLift()
+  // Контекст левой панели: текущая глава; если её нет — первая доступная глава (иначе персист).
+  const leftPane: PaneRef | null =
+    lift.left ?? (chapters[0] ? { kind: 'chapter', id: chapters[0].id } : null)
   const [pickerOpen, setPickerOpen] = useState(false)
 
   // Кнопка сплита в тулбаре редактора диспатчит событие — открываем пикер правой панели.
@@ -99,6 +105,10 @@ export default function SplitViewHost({
         picker={{ chapters, scenes, notes, characters }}
         pickerOpen={pickerOpen}
         onPickerOpenChange={setPickerOpen}
+        leftRef={leftPane}
+        onLeftChange={lift.setLeft}
+        right={lift.right}
+        onRightChange={lift.setRight}
       />
     </>
   )

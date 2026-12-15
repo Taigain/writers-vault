@@ -8,6 +8,7 @@ import BookPassport from '@/components/BookPassport'
 import ChapterEditor from '@/components/ChapterEditor'
 import TextAnalysisPanel from '@/components/TextAnalysisPanel'
 import SplitViewHost from '@/components/SplitViewHost'
+import { SplitViewProvider } from '@/components/SplitViewContext'
 import DeleteButton from '@/components/DeleteButton'
 import ExportButton from '@/components/ExportButton'
 import ExportMdButton from '@/components/ExportMdButton'
@@ -441,31 +442,33 @@ const charactersSection = (
         </>
       ) : (
         <>
-          {view === 'chapters' && chaptersSection}
-          {view === 'characters' && charactersSection}
-          {view === 'world' && worldSection}
-          {view === 'locations' && locationsSection}
-          {view === 'timeline' && timelineSection}
-          {view === 'graph' && graphSection}
-          {view === 'notes' && notesSection}
-          {view === 'plot' && plotSection}
-          {view === 'dict' && dictSection}
-          {view === 'scenes' && scenesSection}
-          <SplitViewHost
-            bookId={id}
-            chapters={chapterOptions.map((c) => ({ id: c.id, name: c.title }))}
-            scenes={scenes.map((s) => ({ id: s.id, name: s.title }))}
-            notes={notes.map((n) => ({ id: n.id, name: n.title }))}
-            characters={characterOptions}
-            fullCharacters={characters}
-            fullChapters={chapters.map((c) => ({ id: c.id, title: c.title, content: c.content }))}
-            fullScenes={scenes}
-            fullNotes={notes}
-            actNames={actNames}
-            dict={dictMap}
-            analysisEntities={analysisEntities}
-            characterOptions={characterOptions}
-          />
+          <SplitViewProvider currentChapterId={chParam ?? null}>
+            {view === 'chapters' && chaptersSection}
+            {view === 'characters' && charactersSection}
+            {view === 'world' && worldSection}
+            {view === 'locations' && locationsSection}
+            {view === 'timeline' && timelineSection}
+            {view === 'graph' && graphSection}
+            {view === 'notes' && notesSection}
+            {view === 'plot' && plotSection}
+            {view === 'dict' && dictSection}
+            {view === 'scenes' && scenesSection}
+            <SplitViewHost
+              bookId={id}
+              chapters={chapterOptions.map((c) => ({ id: c.id, name: c.title }))}
+              scenes={scenes.map((s) => ({ id: s.id, name: s.title }))}
+              notes={notes.map((n) => ({ id: n.id, name: n.title }))}
+              characters={characterOptions}
+              fullCharacters={characters}
+              fullChapters={chapters.map((c) => ({ id: c.id, title: c.title, content: c.content }))}
+              fullScenes={scenes}
+              fullNotes={notes}
+              actNames={actNames}
+              dict={dictMap}
+              analysisEntities={analysisEntities}
+              characterOptions={characterOptions}
+            />
+          </SplitViewProvider>
         </>
       )}
     </div>

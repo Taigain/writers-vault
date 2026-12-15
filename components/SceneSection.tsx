@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, Clapperboard, Save, ArrowRight, Scissors } from 'lucide-react'
+import { ArrowDown, ArrowUp, Clapperboard, PanelRight, Save, ArrowRight, Scissors } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { HL_COLORS } from '@/lib/scenes'
 import {
@@ -20,6 +20,7 @@ import { applyDict, type DictMap } from '@/lib/dict'
 import { usePremium } from './LicenseProvider'
 import SceneImagesBlock from './SceneImagesBlock'
 import TextToolbar from './TextToolbar'
+import { useSplitHere } from './SplitViewContext'
 
 function SceneCard({
   scene,
@@ -48,6 +49,7 @@ function SceneCard({
 }) {
   const { t } = useLang()
   const router = useRouter()
+  const splitHere = useSplitHere()
   const taRef = useRef<HTMLTextAreaElement | null>(null)
   const [text, setText] = useState(scene.text)
   const [caretPos, setCaretPos] = useState(0)
@@ -103,6 +105,20 @@ function SceneCard({
         <Clapperboard size={15} style={{ color: 'var(--gold)' }} />
         <span className="acc-title">{scene.title || t('scAuto', { n: index + 1 })}</span>
         <span className="chip">{scene.chapterTitle}</span>
+        <button
+          type="button"
+          className="mini-btn"
+          title={t('splitHere')}
+          aria-label={t('splitHere')}
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            splitHere('scene', scene.id)
+          }}
+          data-split-here="1"
+        >
+          <PanelRight size={13} />
+        </button>
       </summary>
       <div className="acc-body space-y-3 pt-3">
         <div className="flex flex-wrap items-center gap-2">

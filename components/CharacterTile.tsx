@@ -1,12 +1,13 @@
 'use client'
 
-import { Edit3, Copy, Trash2 } from 'lucide-react'
+import { Edit3, Copy, PanelRight, Trash2 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { roleLabel } from '@/lib/roles'
 import { deleteCharacter, duplicateCharacter } from '@/lib/actions'
 import { useRouter } from 'next/navigation'
 import type { CharRow } from './characterTypes'
 import { portraitSrc } from '@/lib/portrait'
+import { useSplitHere } from './SplitViewContext'
 
 function seedRand(id: string): number {
   let h = 0
@@ -17,6 +18,7 @@ function seedRand(id: string): number {
 export default function CharacterTile({ character, onOpen }: { character: CharRow; onOpen: () => void }) {
   const { t, lang } = useLang()
   const router = useRouter()
+  const splitHere = useSplitHere()
   const r = seedRand(character.id)
   const rotation = (r - 0.5) * 6
   const tx = (r * 2 - 1) * 5
@@ -54,6 +56,15 @@ export default function CharacterTile({ character, onOpen }: { character: CharRo
       <div className="cr-polaroid-actions" onClick={(e) => e.stopPropagation()}>
         <button type="button" title={t('crEdit')} onClick={onOpen}>
           <Edit3 size={13} />
+        </button>
+        <button
+          type="button"
+          title={t('splitHere')}
+          aria-label={t('splitHere')}
+          onClick={() => splitHere('character', character.id)}
+          data-split-here="1"
+        >
+          <PanelRight size={13} />
         </button>
         <button
           type="button"
