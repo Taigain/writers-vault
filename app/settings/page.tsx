@@ -306,7 +306,7 @@ export default function SettingsPage() {
         <CloudBackupSection />
       </div>
       {(plan.view !== 'hidden' || process.env.NODE_ENV === 'development') && (
-      <section className="card p-5 mb-6">
+      <section className="card p-5 mb-6" data-lic-section="1">
         <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
           <Sparkles size={16} /> {t('licSection')}
         </h2>

@@ -24,7 +24,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'Split view: two scenes, a scene with a note or a character card side by side; pane width adjusts by dragging and is remembered per book; narrow windows switch to tabs',
     ],
     internal: [
-      'seed самодостаточен (35 таблиц, make-seed + db push); оверлей подсветки backdrop+scroll-sync; чистки мёртвых экспортов; тур: один экземпляр в layout (событие wv-onb-start, синхронный флаг wv-onb-active, pathname-сравнение+grace для отмены чужой навигации, self-heal демо-книги через getBookExists, sweep на главной и в layout, retry rAF до 2 с и fallback-подсказка onbNavHint); демо-книга wv-onb-demo; autoOpen главы по ?ch=; fixes #107 self-cancel; splitHere в списках и точное размещение кнопки в тулбаре вкладки — дефер 1.7.4; админ v2 и почта RuSender — серверный деплой 6fd6eff, в пользовательский changelog не входят',
+      'seed самодостаточен (35 таблиц, make-seed + db push); оверлей подсветки backdrop+scroll-sync; чистки мёртвых экспортов; тур: один экземпляр в layout (событие wv-onb-start, синхронный флаг wv-onb-active, pathname-сравнение+grace для отмены чужой навигации, self-heal демо-книги через getBookExists, sweep на главной и в layout, retry rAF до 2 с и fallback-подсказка onbNavHint); геометрия тура: реестр целей с fallback и scrollIntoView, кламп подсветки/карточки (onboardingGeometry), запрет перекрытий, точные таргеты textarea/экспорт/секции (data-chapter-row, data-lic-section, data-features-base/pro); демо-книга wv-onb-demo; autoOpen главы по ?ch=; fixes #107 self-cancel; splitHere в списках и точное размещение кнопки в тулбаре вкладки — дефер 1.7.4; админ v2 и почта RuSender — серверный деплой 6fd6eff, в пользовательский changelog не входят',
     ],
   },
   {

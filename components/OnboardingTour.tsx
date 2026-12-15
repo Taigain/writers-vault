@@ -22,12 +22,13 @@ import {
   stepRoute,
   type OnbDemo,
 } from '@/lib/onboarding'
+import { cardPlacement, highlightRect, needsScroll } from '@/lib/onboardingGeometry'
 
 const DONE_KEY = 'wv-onboard-done'
 
 type Step = {
-  /** Селектор цели; null — карточка по центру. */
-  target: string | null
+  /** Селекторы цели в порядке проб (primary → fallback); пусто — карточка по центру. */
+  targets: string[]
   titleKey: StrKey
   textKey: StrKey
   /** Шаг премиум-тематики: скрывается, когда премиум не виден (state1). */
@@ -37,15 +38,32 @@ type Step = {
 }
 
 const STEPS: Step[] = [
-  { target: '[data-sb-books]', titleKey: 'onbStep1', textKey: 'onbStep1' },
-  { target: '[data-onb-create]', titleKey: 'onbStep2', textKey: 'onbStep2' },
-  { target: '[data-wv-editor]', titleKey: 'onbStep3', textKey: 'onbStep3', demo: true },
-  { target: '[data-wv-editor]', titleKey: 'onbStep4', textKey: 'onbStep4', demo: true },
-  { target: '[data-onb-export]', titleKey: 'onbStep5', textKey: 'onbStep5', demo: true },
-  { target: '[data-sb-settings]', titleKey: 'onbStep6', textKey: 'onbStep6' },
-  { target: '[data-sb-features]', titleKey: 'onbStep7', textKey: 'onbStep7' },
-  { target: '[data-sb-features]', titleKey: 'onbStep8', textKey: 'onbStep8', pro: true },
+  { targets: ['[data-sb-books]', '[data-onb-empty]', '[data-onb-create]'], titleKey: 'onbStep1', textKey: 'onbStep1' },
+  { targets: ['[data-onb-create]'], titleKey: 'onbStep2', textKey: 'onbStep2' },
+  {
+    targets: ['[data-chapter-row]', '[data-wv-editor]', '[data-onb-export]'],
+    titleKey: 'onbStep3',
+    textKey: 'onbStep3',
+    demo: true,
+  },
+  { targets: ['[data-wv-editor]'], titleKey: 'onbStep4', textKey: 'onbStep4', demo: true },
+  { targets: ['[data-onb-export]'], titleKey: 'onbStep5', textKey: 'onbStep5', demo: true },
+  { targets: ['[data-lic-section]', '[data-sb-settings]'], titleKey: 'onbStep6', textKey: 'onbStep6' },
+  { targets: ['[data-features-base]', '[data-sb-features]'], titleKey: 'onbStep7', textKey: 'onbStep7' },
+  { targets: ['[data-features-pro]', '[data-sb-features]'], titleKey: 'onbStep8', textKey: 'onbStep8', pro: true },
 ]
+
+/** Первый видимый элемент из списка селекторов (скрытые/нулевые пропускаются). */
+function resolveTarget(targets: string[]): HTMLElement | null {
+  for (const sel of targets) {
+    const el = document.querySelector(sel) as HTMLElement | null
+    if (!el) continue
+    const r = el.getBoundingClientRect()
+    if (r.width <= 0 || r.height <= 0) continue
+    return el
+  }
+  return null
+}
 
 type Box = { top: number; left: number; width: number; height: number } | null
 
@@ -266,37 +284,65 @@ export default function OnboardingTour() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, idx, demo?.bookId])
 
-  // Position of the highlight target: rAF retry up to ~2 s, then center fallback.
+  // Геометрия цели: resolveTarget (реестр с fallback), scrollIntoView, rAF-retry до 2 с,
+  // пересчёт на resize/scroll (rAF-throttle). На resize пересчитываем highlightRect/cardPlacement.
   useEffect(() => {
     if (!running) return
     const step = steps[idx]
     let raf = 0
     let stopped = false
     let started = 0
-    const tick = (now: number) => {
+    let scrolled = false
+    const vp = () => ({ width: window.innerWidth, height: window.innerHeight })
+
+    const measure = () => {
       if (stopped) return
-      if (!started) started = now
-      if (!step?.target || (step.demo && !demo)) {
+      if (!step || step.targets.length === 0 || (step.demo && !demo)) {
         setBox(null)
         setNavHint(false)
         return
       }
-      const el = document.querySelector(step.target as string)
+      const el = resolveTarget(step.targets)
       if (el) {
-        const r = el.getBoundingClientRect()
-        setBox({ top: r.top, left: r.left, width: r.width, height: r.height })
+        const raw = el.getBoundingClientRect()
+        if (!scrolled && needsScroll({ left: raw.left, top: raw.top, width: raw.width, height: raw.height }, vp())) {
+          scrolled = true
+          el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+        }
+        const hl = highlightRect({ left: raw.left, top: raw.top, width: raw.width, height: raw.height }, vp())
+        setBox(hl)
         setNavHint(false)
         return
       }
       setBox(null)
       setNavHint(true)
+    }
+
+    const tick = (now: number) => {
+      if (stopped) return
+      if (!started) started = now
+      measure()
       if (now - started > 2000) return
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
+
+    let throttle = 0
+    const onMove = () => {
+      if (throttle) return
+      throttle = requestAnimationFrame(() => {
+        throttle = 0
+        measure()
+      })
+    }
+    window.addEventListener('resize', onMove)
+    window.addEventListener('scroll', onMove, true)
     return () => {
       stopped = true
       cancelAnimationFrame(raf)
+      if (throttle) cancelAnimationFrame(throttle)
+      window.removeEventListener('resize', onMove)
+      window.removeEventListener('scroll', onMove, true)
     }
   }, [running, idx, steps, demo])
   // Esc — пропустить обучение.
@@ -351,12 +397,16 @@ export default function OnboardingTour() {
   const [title, text] = t(step.titleKey).split('|')
   const isLast = idx >= steps.length - 1
 
-  const cardStyle: React.CSSProperties = box
+  const cardSize = { width: 320, height: 180 }
+  const cardPos = box
+    ? cardPlacement(box, cardSize, { width: window.innerWidth, height: window.innerHeight })
+    : null
+  const cardStyle: React.CSSProperties = cardPos
     ? {
         position: 'fixed',
-        top: Math.min(window.innerHeight - 220, box.top + box.height + 12),
-        left: Math.max(16, Math.min(window.innerWidth - 336, box.left)),
-        width: 320,
+        top: cardPos.top,
+        left: cardPos.left,
+        width: cardSize.width,
         zIndex: 501,
       }
     : {
@@ -364,7 +414,7 @@ export default function OnboardingTour() {
         top: '50%',
         left: '50%',
         transform: 'translate(-50%, -50%)',
-        width: 320,
+        width: cardSize.width,
         zIndex: 501,
       }
 
@@ -379,10 +429,10 @@ export default function OnboardingTour() {
         <div
           style={{
             position: 'fixed',
-            top: box.top - 4,
-            left: box.left - 4,
-            width: box.width + 8,
-            height: box.height + 8,
+            top: box.top,
+            left: box.left,
+            width: box.width,
+            height: box.height,
             border: '2px solid var(--gold)',
             borderRadius: 10,
             boxShadow: '0 0 0 9999px rgba(20,17,14,.55)',
