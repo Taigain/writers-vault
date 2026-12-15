@@ -53,12 +53,12 @@ Writer's Vault — инструмент для авторов художеств
 
 1. Скачайте последний `Writers-Vault-Setup-1.7.3.exe` из [релизов GitHub](https://github.com/Taigain/writers-vault/releases)
 2. Запустите установщик (если приложение открыто — установщик сам предложит его закрыть)
-3. Приложение установится в `%LOCALAPPDATA%\Writer's Vault`
-4. Данные хранятся в `%APPDATA%\Writer's Vault\dev.db`
+3. Приложение установится в `%LOCALAPPDATA%\Programs\writer-app`
+4. Данные хранятся в `%APPDATA%\writer-app\dev.db`
 
 ### Обновление
 - Приложение само проверяет автообновления по `latest.yml` и `*.exe.blockmap` рядом с установщиком — **не удаляйте эти файлы из релиза**
-- Перед обновлением сделайте копию `%APPDATA%\Writer's Vault\dev.db`
+- Перед обновлением сделайте копию `%APPDATA%\writer-app\dev.db`
 
 ### Из исходников (для разработки)
 
