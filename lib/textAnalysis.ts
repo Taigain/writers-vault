@@ -35,11 +35,20 @@ export type CoOccurrence = { a: string; b: string; count: number }
 
 export type Candidate = { text: string; count: number; firstOffset: number }
 
+export type TemplateKind = 'age' | 'kinship' | 'place' | 'role' | 'appearance' | 'event'
+
 export type TemplateHit = {
-  kind: 'age' | 'kinship' | 'place' | 'role' | 'appearance' | 'event'
+  kind: TemplateKind
+  /** Поле карточки: age/appearance/role/relations/location/timeline. */
   field: string
   value: string
+  /** Имя цели (персонаж/место), если распознано. */
+  targetName: string
+  /** Человекочитаемая подпись поля (возраст/роль/внешность/…). */
+  fieldLabel: string
   snippet: string
+  /** Источник: глава/сцена (пусто, если не задано). */
+  source: string
   offset: number
 }
 
@@ -181,12 +190,29 @@ export const CANDIDATE_STOP = new Set(
     'когда', 'потом', 'затем', 'если', 'что', 'чтобы', 'как', 'где', 'кто', 'чем', 'так',
     'вдруг', 'снова', 'опять', 'уже', 'ещё', 'еще', 'даже', 'только', 'просто', 'всё', 'все',
     'один', 'одна', 'одно', 'два', 'две', 'три', 'несколько', 'каждый', 'любой', 'весь', 'вся',
+    'тут', 'там', 'здесь', 'теперь', 'после', 'перед', 'через', 'около', 'возле', 'между',
+    'пока', 'раз', 'нет', 'да', 'не', 'ни', 'бы', 'же', 'ли', 'вот', 'ведь', 'для', 'при',
+    'без', 'над', 'под', 'про', 'его', 'её', 'их', 'мой', 'моя', 'наш', 'ваш', 'свой', 'сам',
+    'сама', 'само', 'сами', 'был', 'была', 'были', 'было', 'будет', 'может', 'надо', 'нужно',
     'the', 'and', 'but', 'when', 'then', 'if', 'what', 'who', 'how', 'one', 'two', 'all',
+  ].map((w) => w.toLowerCase()),
+)
+
+/** Стоп-лист для шаблона «место»: дополнительно служебные/предлоги. */
+const PLACE_STOP = new Set(
+  [
+    'этом', 'этой', 'этих', 'него', 'неё', 'них', 'нём', 'неё', 'свою', 'своей', 'своём',
+    'том', 'той', 'тех', 'эту', 'того', 'туда', 'сюда', 'оттуда', 'отсюда', 'куда', 'когда',
+    'утро', 'вечер', 'ночь', 'день', 'полдень', 'рассвет', 'закат',
   ].map((w) => w.toLowerCase()),
 )
 
 /**
  * Кандидаты в сущности: слова с заглавной буквы вне газеттира, freq >= 2.
+ * Lowercase-токены никогда не кандидаты; группировка по нормализованной форме,
+ * для отображения сохраняется оригинальный регистр (первое вхождение).
+ * Газеттир (с морф-формами, без учёта регистра) исключается — склонённые имена
+ * зарегистрированных персонажей/мест считаются упоминаниями, а не кандидатами.
  * Слово сразу после терминатора предложения считается началом предложения
  * и не засчитывается (эвристика против «Он», «Потом»).
  */
@@ -195,24 +221,25 @@ export function findCandidates(
   gazetteer: Map<string, { entityId: string; type: EntityType }>,
   ignore: Set<string> = new Set(),
 ): Candidate[] {
-  const acc = new Map<string, { count: number; firstOffset: number }>()
+  const acc = new Map<string, { text: string; count: number; firstOffset: number }>()
   for (const tok of tokenize(text)) {
     const firstCh = tok.text[0]
     if (!firstCh || firstCh !== firstCh.toUpperCase() || firstCh === firstCh.toLowerCase()) continue
     const lower = tok.text.toLowerCase()
     if (lower.length < 3) continue
     if (CANDIDATE_STOP.has(lower)) continue
+    if (PLACE_STOP.has(lower)) continue
     if (ignore.has(lower)) continue
     if (gazetteer.has(lower)) continue
     const before = text.slice(Math.max(0, tok.start - 3), tok.start)
     if (/[.!?…]\s*$/.test(before)) continue
     const cur = acc.get(lower)
     if (cur) cur.count += 1
-    else acc.set(lower, { count: 1, firstOffset: tok.start })
+    else acc.set(lower, { text: tok.text, count: 1, firstOffset: tok.start })
   }
   return [...acc.entries()]
     .filter(([, v]) => v.count >= 2)
-    .map(([t, v]) => ({ text: t, count: v.count, firstOffset: v.firstOffset }))
+    .map(([, v]) => ({ text: v.text, count: v.count, firstOffset: v.firstOffset }))
     .sort((a, b) => b.count - a.count || a.firstOffset - b.firstOffset)
 }
 
@@ -230,29 +257,76 @@ function isCapitalized(s: string): boolean {
   return Boolean(s[0]) && s[0] === s[0].toUpperCase() && s[0] !== s[0].toLowerCase()
 }
 
+/** Подпись поля для UI (возраст/роль/внешность/родство/место/событие). */
+export function fieldLabelOf(field: string): string {
+  switch (field) {
+    case 'age':
+      return 'age'
+    case 'appearance':
+      return 'appearance'
+    case 'role':
+      return 'role'
+    case 'relations':
+      return 'relations'
+    case 'location':
+      return 'location'
+    case 'timeline':
+      return 'timeline'
+    default:
+      return field
+  }
+}
+
 /**
  * Шаблоны предложений по карточке. Возвращает находки «поле → значение».
  * Чистая функция: только текст и сущности, без БД и DOM.
+ * place: «в/на + Capitalized» вне начала предложения, исключая морф-формы
+ * зарегистрированных персонажей/мест и служебные слова.
  */
 export function extractTemplates(text: string, entities: GazEntity[]): TemplateHit[] {
   const hits: TemplateHit[] = []
   const names = new Set<string>()
-  for (const e of entities) for (const f of nameForms(e.name)) names.add(f.toLowerCase())
+  const nameToDisplay = new Map<string, string>()
+  for (const e of entities) {
+    for (const f of nameForms(e.name)) {
+      names.add(f.toLowerCase())
+      if (!nameToDisplay.has(f.toLowerCase())) nameToDisplay.set(f.toLowerCase(), e.name)
+    }
+    for (const a of e.aliases) {
+      for (const f of nameForms(a)) {
+        names.add(f.toLowerCase())
+        if (!nameToDisplay.has(f.toLowerCase())) nameToDisplay.set(f.toLowerCase(), e.name)
+      }
+    }
+  }
   const tokens = tokenize(text)
   const lower = (s: string) => s.toLowerCase()
+  const targetOf = (tok: string) => nameToDisplay.get(lower(tok)) ?? ''
+  const isSentenceStart = (start: number) => /[.!?…]\s*$/.test(text.slice(Math.max(0, start - 3), start))
 
   for (let i = 0; i < tokens.length; i++) {
     const w = lower(tokens[i].text)
 
-    // Возраст: «N лет/года/год»
+    // Возраст: «N лет/года/год» — цель: ближайшее имя в пределах фразы слева
     if (/^\d{1,3}$/.test(tokens[i].text) && i + 1 < tokens.length) {
       const unit = lower(tokens[i + 1].text)
       if (unit === 'лет' || unit === 'года' || unit === 'год') {
+        let targetName = ''
+        for (let k = i - 1; k >= Math.max(0, i - 4); k--) {
+          const t = targetOf(tokens[k].text)
+          if (t) {
+            targetName = t
+            break
+          }
+        }
         hits.push({
           kind: 'age',
           field: 'age',
           value: tokens[i].text,
+          targetName,
+          fieldLabel: fieldLabelOf('age'),
           snippet: snippet(text, tokens[i].start, tokens[i + 1].end),
+          source: '',
           offset: tokens[i].start,
         })
       }
@@ -264,20 +338,31 @@ export function extractTemplates(text: string, entities: GazEntity[]): TemplateH
         kind: 'kinship',
         field: 'relations',
         value: tokens[i].text + ' ' + tokens[i + 1].text,
+        targetName: targetOf(tokens[i + 1].text),
+        fieldLabel: fieldLabelOf('relations'),
         snippet: snippet(text, tokens[i].start, tokens[i + 1].end),
+        source: '',
         offset: tokens[i].start,
       })
     }
 
-    // Место: «в/на + Capitalized»
+    // Место: «в/на + Capitalized» вне начала предложения; исключаем морф-формы имён и стоп-лист
     if ((w === 'в' || w === 'на') && i + 1 < tokens.length) {
       const nx = tokens[i + 1].text
-      if (isCapitalized(nx) && !CANDIDATE_STOP.has(lower(nx)) && nx.length >= 3) {
+      const nxLow = lower(nx)
+      const okCap = isCapitalized(nx)
+      const notStop = !CANDIDATE_STOP.has(nxLow) && !PLACE_STOP.has(nxLow)
+      const notName = !names.has(nxLow)
+      const notStart = !isSentenceStart(tokens[i].start)
+      if (okCap && nx.length >= 3 && notStop && notName && notStart) {
         hits.push({
           kind: 'place',
           field: 'location',
           value: nx,
+          targetName: nx,
+          fieldLabel: fieldLabelOf('location'),
           snippet: snippet(text, tokens[i].start, tokens[i + 1].end),
+          source: '',
           offset: tokens[i].start,
         })
       }
@@ -289,7 +374,10 @@ export function extractTemplates(text: string, entities: GazEntity[]): TemplateH
         kind: 'appearance',
         field: 'appearance',
         value: tokens[i].text,
+        targetName: targetOf(tokens[i + 1].text),
+        fieldLabel: fieldLabelOf('appearance'),
         snippet: snippet(text, tokens[i].start, tokens[i + 1].end),
+        source: '',
         offset: tokens[i].start,
       })
     }
@@ -303,7 +391,10 @@ export function extractTemplates(text: string, entities: GazEntity[]): TemplateH
           kind: 'role',
           field: 'role',
           value: role,
+          targetName: targetOf(tokens[i].text),
+          fieldLabel: fieldLabelOf('role'),
           snippet: snippet(text, tokens[i].start, tokens[i + 1].end),
+          source: '',
           offset: tokens[i].start,
         })
       }
@@ -319,7 +410,10 @@ export function extractTemplates(text: string, entities: GazEntity[]): TemplateH
         kind: 'event',
         field: 'timeline',
         value: marker,
+        targetName: '',
+        fieldLabel: fieldLabelOf('timeline'),
         snippet: snippet(text, idx, idx + marker.length),
+        source: '',
         offset: idx,
       })
       idx = low.indexOf(marker, idx + marker.length)

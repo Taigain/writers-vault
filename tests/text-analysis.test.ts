@@ -53,10 +53,56 @@ test('findCandidates: имя с заглавной, freq>=2, начало пре
   const text = 'Потом Теньроу пришёл. Потом Теньроу ушёл. Потом он вернулся.'
   const g = buildGazetteer([])
   const c = findCandidates(text, g)
-  const found = c.find((x) => x.text === 'теньроу')
-  assert.ok(found, 'Теньроу найден')
+  const found = c.find((x) => x.text === 'Теньроу')
+  assert.ok(found, 'Теньроу найден (регистр сохранён)')
   assert.equal(found!.count, 2)
-  assert.equal(c.find((x) => x.text === 'потом'), undefined, 'Потом — начало предложения')
+  assert.equal(c.find((x) => x.text === 'потом' || x.text === 'Потом'), undefined, 'Потом — начало предложения')
+})
+
+test('findCandidates: lowercase-токены никогда не кандидаты', () => {
+  const text = 'теньроу пришёл и теньроу ушёл. Ещё раз теньроу.'
+  const c = findCandidates(text, buildGazetteer([]))
+  assert.equal(c.length, 0)
+})
+
+test('findCandidates: склонённая форма зарегистрированного имени — не кандидат', () => {
+  const ents: GazEntity[] = [{ id: 'c1', type: 'character', name: 'Борис', aliases: [] }]
+  const text = 'Пришёл Борис. Видел Бориса. Говорил с Борисом. Снова Бориса.'
+  const c = findCandidates(text, buildGazetteer(ents))
+  assert.equal(c.find((x) => x.text.toLowerCase() === 'бориса'), undefined)
+  assert.equal(c.find((x) => x.text.toLowerCase() === 'борисом'), undefined)
+})
+
+test('findCandidates: частотный порог >=2 сохраняется', () => {
+  const text = 'Уникум пришёл один раз.'
+  const c = findCandidates(text, buildGazetteer([]))
+  assert.equal(c.length, 0)
+})
+
+test('шаблон: место не ловит склонённые имена персонажей и стоп-слова', () => {
+  const ents: GazEntity[] = [{ id: 'c1', type: 'character', name: 'Борис', aliases: [] }]
+  const hits = extractTemplates('Он был в Борисе, а потом в этом доме. Потом поехал в Тарнхейме тихо.', ents)
+  const places = hits.filter((h) => h.kind === 'place').map((h) => h.value)
+  assert.equal(places.includes('Борисе'), false)
+  assert.equal(places.includes('этом'), false)
+  assert.ok(places.includes('Тарнхейме'))
+})
+
+test('шаблон: семантика — targetName, fieldLabel, source', () => {
+  const ents: GazEntity[] = [{ id: 'c1', type: 'character', name: 'Олег', aliases: [] }]
+  const hits = extractTemplates('Олег, король. Рядом стоял брат Олег. Он пришёл в Тарнхейм.', ents)
+  const role = hits.find((h) => h.kind === 'role')
+  assert.ok(role)
+  assert.equal(role!.targetName, 'Олег')
+  assert.equal(role!.fieldLabel, 'role')
+  assert.equal(role!.source, '')
+  const kin = hits.find((h) => h.kind === 'kinship')
+  assert.ok(kin)
+  assert.equal(kin!.targetName, 'Олег')
+  assert.equal(kin!.fieldLabel, 'relations')
+  const place = hits.find((h) => h.kind === 'place')
+  assert.ok(place)
+  assert.equal(place!.targetName, 'Тарнхейм')
 })
 
 test('findCandidates: игнор-лист уважается', () => {

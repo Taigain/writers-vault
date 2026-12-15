@@ -15,12 +15,14 @@ export const CHANGELOG: ChangeEntry[] = [
       'Справочник функций: базовые и Pro-возможности с короткими описаниями; переход к покупке из справочника',
       'Обучение ведёт по нужным разделам; временная демо-книга показывает главы и редактор и удаляется после обучения; кнопки обучения на главной и в Помощи; прерванное обучение не оставляет демо-книгу; пустая библиотека встречает карточкой быстрого старта; статус плана виден в сайдбаре',
       'Локальный анализ текста без ИИ: подсветка сущностей в редакторе, кандидаты и счётчики упоминаний; предложения по обновлению карточки персонажа — в Pro',
+      'Панель анализа текста сворачивается и запоминает состояние; предложения показывают персонажа/поле/значение и кнопки Принять/Отклонить',
       'Разделённый экран: две сцены, сцена и заметка или карточка персонажа рядом; ширина панелей регулируется перетаскиванием и запоминается для каждой книги; на узких окнах — табы',
     ],
     en: [
       'Features guide: base and Pro capabilities with short descriptions; jump to the purchase right from the guide',
       'The tour walks you through the right sections; a temporary demo book shows chapters and the editor and is deleted after the tour; tour buttons on the home page and in Help; an interrupted tour leaves no demo book behind; an empty library greets you with a quick-start card; the plan status is visible in the sidebar',
       'Local text analysis without AI: entity highlighting in the editor, candidates and mention counters; card update suggestions are part of Pro',
+      'The text analysis panel collapses and remembers its state; suggestions show character/field/value and Accept/Dismiss buttons',
       'Split view: two scenes, a scene with a note or a character card side by side; pane width adjusts by dragging and is remembered per book; narrow windows switch to tabs',
     ],
     internal: [

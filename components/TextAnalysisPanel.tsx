@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ScanSearch, Plus, Ban, Sparkles, Check, X } from 'lucide-react'
+import { ScanSearch, Plus, Ban, Sparkles, Check, X, ChevronDown, ChevronRight } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { usePremium } from '@/components/LicenseProvider'
 import {
@@ -13,7 +13,22 @@ import {
   type GazEntity,
   type TemplateHit,
 } from '@/lib/textAnalysis'
-import { promoteAnalysisCandidate, ignoreAnalysisWord, applySuggestion, dismissSuggestion } from '@/lib/actions'
+import {
+  promoteAnalysisCandidate,
+  ignoreAnalysisWord,
+  applySuggestion,
+  dismissSuggestion,
+  createLocation,
+  addCharacterRelation,
+  createTimelineEvent,
+} from '@/lib/actions'
+
+const CAND_LIMIT = 10
+const SUG_LIMIT = 8
+
+function openKey(bookId: string): string {
+  return 'wv-analysis-open:' + bookId
+}
 
 type Props = {
   bookId: string
@@ -30,6 +45,17 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
   const { unlocked: sugUnlocked } = usePremium('textSuggestions')
   const [highlight, setHighlight] = useState(false)
   const [busy, setBusy] = useState(false)
+  // По умолчанию панель СВЁРНУТА; состояние персистится в localStorage.
+  const [open, setOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    try {
+      return localStorage.getItem(openKey(bookId)) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [candLimit, setCandLimit] = useState(CAND_LIMIT)
+  const [sugLimit, setSugLimit] = useState(SUG_LIMIT)
 
   const gazetteer = useMemo(() => buildGazetteer(entities), [entities])
   const ignoreSet = useMemo(() => new Set(ignored.map((w) => w.toLowerCase())), [ignored])
@@ -67,6 +93,18 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
     }
   }, [highlight])
 
+  const toggleOpen = () => {
+    setOpen((v) => {
+      const next = !v
+      try {
+        localStorage.setItem(openKey(bookId), next ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
   const run = useCallback(
     async (fn: () => Promise<unknown>) => {
       setBusy(true)
@@ -83,34 +121,116 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
   const kindLabel = (k: TemplateHit['kind']) =>
     t(('taKind' + k.charAt(0).toUpperCase() + k.slice(1)) as Parameters<typeof t>[0])
 
+  const fieldLabel = (field: string) => {
+    const key = ('sugField' + field.charAt(0).toUpperCase() + field.slice(1)) as Parameters<typeof t>[0]
+    return t(key)
+  }
+
+  const findChar = (name: string) =>
+    characters.find((c) => c.name.toLowerCase() === name.toLowerCase()) ?? null
+
+  /** Строка-семантика предложения (бейдж kind + описание). */
+  const suggestionLine = (h: TemplateHit) => {
+    if (h.kind === 'place') return t('sugTargetLocation', { name: h.value })
+    if (h.kind === 'kinship') return t('sugTargetRelation', { name: h.targetName || '—', value: h.value })
+    if (h.kind === 'event') return t('sugTargetEvent', { value: h.value })
+    return t('sugTargetField', {
+      name: h.targetName || '—',
+      field: fieldLabel(h.field),
+      value: h.value,
+    })
+  }
+
+  /** Применить предложение по типу. */
+  const acceptSuggestion = (h: TemplateHit) => {
+    if (h.kind === 'place') {
+      return run(() => createLocation(bookId, h.value))
+    }
+    if (h.kind === 'event') {
+      return run(() =>
+        createTimelineEvent(bookId, {
+          dateType: 'book',
+          date: '',
+          bookYear: null,
+          bookDay: null,
+          description: h.value,
+          summary: h.value,
+          chapterId: null,
+          tag: null,
+        }),
+      )
+    }
+    if (h.kind === 'kinship') {
+      const target = findChar(h.targetName)
+      const relative = findChar(h.value.replace(/^[^\s]+\s+/, ''))
+      if (target && relative && target.id !== relative.id) {
+        return run(() => addCharacterRelation(target.id, relative.id, h.value))
+      }
+      if (target) return run(() => applySuggestion(bookId, target.id, h.field, h.value, h.kind))
+      return Promise.resolve()
+    }
+    const target = characters.find((ch) => h.snippet.toLowerCase().includes(ch.name.toLowerCase()))
+    if (!target) return Promise.resolve()
+    return run(() => applySuggestion(bookId, target.id, h.field, h.value, h.kind))
+  }
+
+  const dismiss = (h: TemplateHit) => {
+    const target = characters.find((ch) => h.snippet.toLowerCase().includes(ch.name.toLowerCase()))
+    const entityId = target?.id ?? h.targetName ?? h.kind
+    return run(() => dismissSuggestion(bookId, entityId, h.kind, h.value))
+  }
+
   return (
     <div className="card p-4 flex flex-col gap-3" data-analysis-panel="1">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="font-bold text-sm flex items-center gap-2">
           <ScanSearch size={15} /> {t('taTitle')}
         </div>
-        <button
-          type="button"
-          className={`mini-btn ${highlight ? 'chip-btn-active' : ''}`}
-          title={t('taToggle')}
-          onClick={() => setHighlight((v) => !v)}
-          data-entities-toggle="1"
-        >
-          <Sparkles size={14} />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className={`mini-btn ${highlight ? 'chip-btn-active' : ''}`}
+            title={t('taToggle')}
+            onClick={() => setHighlight((v) => !v)}
+            data-entities-toggle="1"
+          >
+            <Sparkles size={14} />
+          </button>
+          <button
+            type="button"
+            className="mini-btn"
+            title={open ? t('analysisCollapse') : t('analysisExpand')}
+            aria-expanded={open}
+            aria-label={open ? t('analysisCollapse') : t('analysisExpand')}
+            onClick={toggleOpen}
+            data-analysis-toggle="1"
+          >
+            {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+          </button>
+        </div>
       </div>
 
       <div className="text-xs" style={{ color: 'var(--soft)' }} data-analysis-counts="1">
-        {t('taMentions')}: {byType.c + byType.l} · персонажи {byType.c} · места {byType.l}
+        {t('analysisCounts', {
+          m: byType.c + byType.l,
+          c: candidates.length,
+          s: suggestions.length,
+        })}
       </div>
 
+      {!open && (
+        <div className="text-xs" style={{ color: 'var(--soft)' }} data-analysis-collapsed="1" />
+      )}
+
+      {open && (
+        <>
       <div>
         <div className="text-xs font-bold mb-2">{t('taCandidates')}</div>
         {candidates.length === 0 ? (
           <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('taNoCandidates')}</div>
         ) : (
           <div className="flex flex-col gap-1.5" data-analysis-candidates="1">
-            {candidates.slice(0, 12).map((c) => (
+            {candidates.slice(0, candLimit).map((c) => (
               <div key={c.text} className="flex items-center gap-2 flex-wrap text-xs" data-candidate={c.text}>
                 <span className="font-bold">{c.text}</span>
                 <span style={{ color: 'var(--soft)' }}>×{c.count}</span>
@@ -144,6 +264,16 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
                 </button>
               </div>
             ))}
+            {candidates.length > candLimit && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm self-start"
+                onClick={() => setCandLimit((n) => n + CAND_LIMIT)}
+                data-analysis-more-candidates="1"
+              >
+                {t('analysisMore')}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -156,42 +286,53 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
             <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('taNoSuggestions')}</div>
           ) : (
             <div className="flex flex-col gap-2">
-              {suggestions.slice(0, 10).map((h, i) => {
-                const target = characters.find((ch) => h.snippet.toLowerCase().includes(ch.name.toLowerCase()))
+              {suggestions.slice(0, sugLimit).map((h, i) => {
                 return (
                   <div key={h.kind + h.value + i} className="text-xs flex flex-col gap-1" data-suggestion={h.kind}>
                     <div>
-                      <span className="chip">{kindLabel(h.kind)}</span> {h.value}
+                      <span className="chip">{kindLabel(h.kind)}</span> {suggestionLine(h)}
                     </div>
                     <div style={{ color: 'var(--soft)' }}>…{h.snippet}…</div>
-                    {target && (
-                      <div className="flex gap-1.5">
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={busy}
-                          onClick={() => run(() => applySuggestion(bookId, target.id, h.field, h.value, h.kind))}
-                          data-suggestion-accept="1"
-                        >
-                          <Check size={11} /> {t('taAccept')}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={busy}
-                          onClick={() => run(() => dismissSuggestion(bookId, target.id, h.kind, h.value))}
-                          data-suggestion-dismiss="1"
-                        >
-                          <X size={11} /> {t('taDismiss')}
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={busy}
+                        onClick={() => void acceptSuggestion(h)}
+                        data-suggestion-accept="1"
+                        data-sug-accept="1"
+                      >
+                        <Check size={11} /> {t('sugAccept')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={busy}
+                        onClick={() => void dismiss(h)}
+                        data-suggestion-dismiss="1"
+                        data-sug-dismiss="1"
+                      >
+                        <X size={11} /> {t('sugDismiss')}
+                      </button>
+                    </div>
                   </div>
                 )
               })}
+              {suggestions.length > sugLimit && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm self-start"
+                  onClick={() => setSugLimit((n) => n + SUG_LIMIT)}
+                  data-analysis-more-suggestions="1"
+                >
+                  {t('analysisMore')}
+                </button>
+              )}
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   )
