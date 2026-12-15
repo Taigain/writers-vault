@@ -9,6 +9,22 @@ export type ChangeEntry = {
 
 export const CHANGELOG: ChangeEntry[] = [ 
   {
+    version: '1.7.4',
+    date: '15.12.2026',
+    ru: [
+      'Панель анализа текста сворачивается и запоминает состояние; предложения показывают персонажа/поле/значение и кнопки Принять/Отклонить',
+      'Исправлены ошибки отображения страницы Помощи и панели анализа',
+    ],
+    en: [
+      'The text analysis panel collapses and remembers its state; suggestions show character/field/value and Accept/Dismiss buttons',
+      'Fixed display errors on the Help page and in the analysis panel',
+    ],
+    internal: [
+      'починка JSX help/панели (если была), tsconfig покрывает тесты, @types/node; 1.7.3 опубликован с артефактами 53e2f80 — 1.7.4 суперседит',
+    ],
+  },
+
+  {
     version: '1.7.3',
     date: '12.12.2026',
     ru: [
