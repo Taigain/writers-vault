@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { usePlanStatus } from '@/lib/planStatus'
@@ -10,8 +10,12 @@ import type { StrKey } from '@/lib/i18n'
 import { createBook, createChapter, deleteBook } from '@/lib/actions'
 import {
   DEMO_KEY,
+  START_EVENT,
+  clearOnboardActive,
+  isOnboardActive,
   restoreDemo,
   serializeDemo,
+  setOnboardActive,
   sweepDemo,
   stepRoute,
   type OnbDemo,
@@ -59,15 +63,15 @@ function clearDemoKey(): void {
   }
 }
 
-export default function OnboardingTour({ force }: { force?: boolean }) {
+export default function OnboardingTour() {
   const { t } = useLang()
   const plan = usePlanStatus()
   const router = useRouter()
+  const pathname = usePathname()
   // Инициализация из localStorage в ленивом инициализаторе: без setState в эффекте
   // и без рассинхрона SSR (на сервере localStorage нет — вернётся false).
   const [running, setRunning] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
-    if (force) return true
     try {
       return localStorage.getItem(DONE_KEY) !== '1'
     } catch {
@@ -78,6 +82,8 @@ export default function OnboardingTour({ force }: { force?: boolean }) {
   const [box, setBox] = useState<Box>(null)
   const [demo, setDemo] = useState<OnbDemo | null>(() => (typeof window === 'undefined' ? null : readDemo()))
   const [navHint, setNavHint] = useState(false)
+  // Последний маршрут, инициированный туром (чтобы отличить свою навигацию от чужой).
+  const pushedRef = useRef<string | null>(null)
 
   const steps = useMemo(() => STEPS.filter((s) => !(s.pro && plan.view === 'hidden')), [plan.view])
 
@@ -101,16 +107,58 @@ export default function OnboardingTour({ force }: { force?: boolean }) {
     clearDemoKey()
   }, [])
 
-  const finish = useCallback(() => {
-    try {
-      localStorage.setItem(DONE_KEY, '1')
-    } catch {
-      /* ignore */
+  /** Полная остановка тура: флаги снимаются, демо удаляется. */
+  const stop = useCallback(
+    (opts: { goHome?: boolean } = {}) => {
+      const { goHome = true } = opts
+      try {
+        localStorage.setItem(DONE_KEY, '1')
+      } catch {
+        /* ignore */
+      }
+      clearOnboardActive()
+      setRunning(false)
+      setIdx(0)
+      setBox(null)
+      setNavHint(false)
+      pushedRef.current = null
+      setDemo(null)
+      void cleanupDemo(undefined)
+      if (goHome) router.push('/')
+    },
+    [cleanupDemo, router],
+  )
+
+  const finish = useCallback(() => stop({ goHome: true }), [stop])
+  const cancel = useCallback(() => stop({ goHome: false }), [stop])
+
+  // Запуск событием 'wv-onb-start' (кнопки обучения на /help и главной).
+  useEffect(() => {
+    const onStart = () => {
+      try {
+        localStorage.removeItem(DONE_KEY)
+      } catch {
+        /* ignore */
+      }
+      setIdx(0)
+      setBox(null)
+      setNavHint(false)
+      setRunning(true)
     }
-    setRunning(false)
-    void cleanupDemo(demo?.bookId)
-    router.push('/')
-  }, [demo, cleanupDemo, router])
+    window.addEventListener(START_EVENT, onStart)
+    return () => window.removeEventListener(START_EVENT, onStart)
+  }, [])
+
+  // Флаг активного тура: ставим на старте (в микрозадаче, чтобы не делать setState синхронно).
+  useEffect(() => {
+    if (!running) {
+      clearOnboardActive()
+      return
+    }
+    queueMicrotask(() => {
+      if (!isOnboardActive()) setOnboardActive()
+    })
+  }, [running])
 
   // Старт тура: если демо-пары нет — safety-sweep остатка прошлого тура и создание демо-книги с главой.
   useEffect(() => {
@@ -168,9 +216,21 @@ export default function OnboardingTour({ force }: { force?: boolean }) {
   // Навигация при смене шага: router.push на маршрут шага.
   useEffect(() => {
     if (!running) return
-    router.push(stepRoute(idx, demo))
+    const target = stepRoute(idx, demo)
+    pushedRef.current = target.split('?')[0].split('#')[0]
+    router.push(target)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, idx, demo])
+
+  // Отмена тура при чужой навигации: pathname не совпадает с маршрутом шага и не наш push.
+  useEffect(() => {
+    if (!running) return
+    const expected = stepRoute(idx, demo).split('?')[0].split('#')[0]
+    if (pathname === expected) return
+    if (pushedRef.current && pathname === pushedRef.current) return
+    queueMicrotask(() => cancel())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, running, idx])
 
   // Position of the highlight target: rAF retry up to ~2 s, then center fallback.
   useEffect(() => {
@@ -301,11 +361,3 @@ export default function OnboardingTour({ force }: { force?: boolean }) {
   )
 }
 
-/** Снять флаг обучения (кнопка «Показать обучение снова» на /help). */
-export function resetOnboarding(): void {
-  try {
-    localStorage.removeItem(DONE_KEY)
-  } catch {
-    /* ignore */
-  }
-}

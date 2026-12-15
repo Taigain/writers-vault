@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   Archive,
+  GraduationCap,
   Image as ImageIcon,
   LayoutGrid,
   Library,
@@ -18,6 +19,8 @@ import { useLang } from '@/lib/useLang'
 import type { StrKey } from '@/lib/i18n'
 import ImportDocxButton from './ImportDocxButton'
 import ImportProjectButton from './ImportProjectButton'
+import { dispatchOnboardStart } from '@/lib/onboarding'
+import { sweepOnce } from './OnboardSweep'
 
 export type ShelfBook = {
   id: string
@@ -153,6 +156,11 @@ export default function HomeView({
     }
   }, [])
 
+  // Sweep остаточной демо-книги онбординга при открытии главной, если тур не активен.
+  useEffect(() => {
+    void sweepOnce()
+  }, [])
+
   const switchView = (v: 'shelf' | 'tiles') => {
     setView(v)
     try {
@@ -194,6 +202,16 @@ export default function HomeView({
             <Link href="/features" className="btn btn-ghost btn-sm" data-onb-empty-features="1">
               <Sparkles size={13} /> {t('onbFeatures')}
             </Link>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => dispatchOnboardStart()}
+              title={t('onbRestart')}
+              aria-label={t('onbRestart')}
+              data-onb-empty-restart="1"
+            >
+              <GraduationCap size={13} /> {t('onbRestart')}
+            </button>
           </div>
         </div>
       )}
@@ -228,6 +246,16 @@ export default function HomeView({
         </button>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setAddOpen(true)} data-onb-create="1">
           <Plus size={14} /> {t('hvAdd')}
+        </button>
+        <button
+          type="button"
+          className="mini-btn"
+          onClick={() => dispatchOnboardStart()}
+          title={t('onbRestart')}
+          aria-label={t('onbRestart')}
+          data-onb-restart="1"
+        >
+          <GraduationCap size={15} />
         </button>
         </div>
 

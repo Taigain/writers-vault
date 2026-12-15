@@ -6,6 +6,9 @@ import {
   sweepDemo,
   stepRoute,
   isDemoStep,
+  shouldSweepDemo,
+  ACTIVE_KEY,
+  START_EVENT,
   type OnbDemo,
 } from '../lib/onboarding.ts'
 
@@ -47,4 +50,16 @@ test('stepRoute: маршруты шагов по demo-паре', () => {
 
 test('isDemoStep: только шаги 3-5 (индексы 2-4)', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].filter(isDemoStep), [2, 3, 4])
+})
+
+test('shouldSweepDemo: активный тур НЕ трогает демо-книгу; без флага — свипает', () => {
+  assert.equal(shouldSweepDemo(serializeDemo({ bookId: 'b1', chapterId: 'c1' }), true), false)
+  assert.equal(shouldSweepDemo(serializeDemo({ bookId: 'b1', chapterId: 'c1' }), false), true)
+  assert.equal(shouldSweepDemo(null, false), false)
+  assert.equal(shouldSweepDemo('', false), false)
+})
+
+test('константы флага и события', () => {
+  assert.equal(ACTIVE_KEY, 'wv-onb-active')
+  assert.equal(START_EVENT, 'wv-onb-start')
 })

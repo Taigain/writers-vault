@@ -1,6 +1,53 @@
 export const DEMO_KEY = 'wv-onb-demo'
+export const ACTIVE_KEY = 'wv-onb-active'
+export const START_EVENT = 'wv-onb-start'
 
 export type OnbDemo = { bookId: string; chapterId: string }
+
+/** Прочитать флаг активного тура ('1' — тур идёт, демо-книгу не трогать). */
+export function isOnboardActive(): boolean {
+  try {
+    return localStorage.getItem(ACTIVE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** Выставить флаг активного тура. */
+export function setOnboardActive(): void {
+  try {
+    localStorage.setItem(ACTIVE_KEY, '1')
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Снять флаг активного тура. */
+export function clearOnboardActive(): void {
+  try {
+    localStorage.removeItem(ACTIVE_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Sweep только когда тур не активен: активный тур владеет демо-книгой.
+ * Возвращает true, если ключ демо был битым/пустым и его следует очистить.
+ */
+export function shouldSweepDemo(raw: string | null | undefined, active: boolean): boolean {
+  if (active) return false
+  return Boolean(raw)
+}
+
+/** Событие запуска обучения (диспатчат кнопки на /help и главной). */
+export function dispatchOnboardStart(): void {
+  try {
+    window.dispatchEvent(new CustomEvent(START_EVENT))
+  } catch {
+    /* ignore */
+  }
+}
 
 /** Сериализация демо-пары в строку для localStorage. */
 export function serializeDemo(d: OnbDemo): string {

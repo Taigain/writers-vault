@@ -4,13 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Compass } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { FAQ } from '@/lib/faq'
-import OnboardingTour, { resetOnboarding } from '@/components/OnboardingTour'
+import { dispatchOnboardStart } from '@/lib/onboarding'
 
 export default function HelpPage() {
   const { t, lang } = useLang()
   const items = FAQ[lang]
   const [active, setActive] = useState(0)
-  const [tourKey, setTourKey] = useState(0)
   const refs = useRef<(HTMLElement | null)[]>([])
 
   useEffect(() => {
@@ -94,16 +93,12 @@ export default function HelpPage() {
           <button
             type="button"
             className="btn btn-ghost btn-sm mt-3"
-            onClick={() => {
-              resetOnboarding()
-              setTourKey((k) => k + 1)
-            }}
+            onClick={() => dispatchOnboardStart()}
             data-onb-restart="1"
           >
             <Compass size={14} /> {t('onbRestart')}
           </button>
         </header>
-        {tourKey > 0 && <OnboardingTour key={tourKey} force />}
         {items.map((it, i) => {
           const prevGroup = i > 0 ? items[i - 1].group : null
           const showGroupHead = it.group && it.group !== prevGroup
