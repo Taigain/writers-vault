@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ScanSearch, Plus, Ban, Sparkles, Check, X, ChevronDown, ChevronRight } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { usePremium } from '@/components/LicenseProvider'
+import { ANALYSIS_ENABLED } from '@/lib/flags'
 import {
   buildGazetteer,
   buildGazetteerLemmas,
@@ -234,6 +235,22 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
     const target = characters.find((ch) => h.snippet.toLowerCase().includes(ch.name.toLowerCase()))
     const entityId = target?.id ?? h.targetName ?? h.kind
     return run(() => dismissSuggestion(bookId, entityId, h.kind, h.value))
+  }
+
+  if (!ANALYSIS_ENABLED) {
+    return (
+      <div className="card p-4 flex flex-col gap-2" data-analysis-disabled="1">
+        <div className="text-sm font-bold flex items-center gap-2">
+          <ScanSearch size={15} /> {t('taTitle')}
+        </div>
+        <div className="text-xs" style={{ color: 'var(--soft)' }} data-analysis-disabled-note="1">
+          {t('analysisDisabledNote')}
+        </div>
+        <a className="text-xs" href="/help#analysis" data-analysis-disabled-link="1" style={{ color: 'var(--gold)' }}>
+          {t('analysisDisabledLink')}
+        </a>
+      </div>
+    )
   }
 
   return (

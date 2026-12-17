@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import EntityHighlightLayer from './EntityHighlightLayer'
+import { ANALYSIS_ENABLED } from '@/lib/flags'
 import {
   Save,
   PanelRight,
@@ -1316,12 +1317,14 @@ export default function ChapterEditor({
           </div>
         )}
                 <div style={{ position: 'relative' }} data-editor-stage="1">
-                  <EntityHighlightLayer
-                    text={c}
-                    entities={analysisEntities ?? []}
-                    enabled={entitiesOn && (analysisEntities?.length ?? 0) > 0}
-                    taRef={taRef}
-                  />
+                  {ANALYSIS_ENABLED && (
+                    <EntityHighlightLayer
+                      text={c}
+                      entities={analysisEntities ?? []}
+                      enabled={entitiesOn && (analysisEntities?.length ?? 0) > 0}
+                      taRef={taRef}
+                    />
+                  )}
                   <textarea
                   ref={taRef}
                   data-wv-editor="1"

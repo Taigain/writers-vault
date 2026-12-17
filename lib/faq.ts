@@ -353,8 +353,8 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     },
     {
       group: 'Интерфейс',
-      q: 'Что такое кандидаты в персонажи и места?',
-      a: 'Панель «Найдено в тексте» предлагает слова с заглавной буквы, которых ещё нет в реестре. Кандидаты разделены на два списка: «Кандидаты в персонажи» (имя-подобные слова в речевом или серединном контексте) и свёрнутый «Кандидаты в места» (слова в локативном контексте «в/на + название»). Служебные слова, крики и содержимое реплик («— Сейчас, — сказал он») больше не попадают в кандидаты, аббревиатуры и обычные существительные — тоже; склонённые формы уже зарегистрированных имён считаются упоминаниями. Кнопки «В персонажи» / «В места» / «Игнорировать» создают сущность или скрывают слово. Любое слово можно добавить вручную: выделите его в редакторе — в тулбаре появятся кнопки «В персонажи (из выделения)» и «В места (из выделения)».',
+      q: 'Почему анализ текста не работает?',
+      a: 'Автоматический анализ текста (кандидаты в персонажи и места, предложения по карточке и подсветка сущностей) временно отключён: качество распознавания на реальных рукописях не соответствует ожиданиям. Вместо него работает ручной путь: выделите слово или имя в редакторе главы — в тулбаре появятся кнопки «В персонажи (из выделения)» и «В места (из выделения)», которые создают персонажа или место. К функции анализа мы вернёмся отдельным обновлением, когда переработаем её на реальных рукописях.',
     },
 
 
@@ -709,8 +709,8 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     },
     {
       group: 'Interface',
-      q: 'What are character and place candidates?',
-      a: 'The "Found in the text" panel suggests capitalized words that are not yet in the registry. Candidates are split into two lists: "Character candidates" (name-like words in speech or mid-sentence context) and a collapsed "Place candidates" (words in locative context "в/на + name"). Function words, shouts and reply content no longer become candidates, nor do abbreviations and common nouns; inflected forms of already registered names count as mentions. Any word can be added manually: select it in the editor - the toolbar shows buttons to add it to characters or places. The "To characters" / "To places" / "Ignore" buttons create an entity or hide the word.',
+      q: 'Why is text analysis not working?',
+      a: 'Automatic text analysis (character and place candidates, card suggestions and entity highlighting) is temporarily disabled: recognition quality on real manuscripts does not meet expectations. A manual path works instead: select a word or name in the chapter editor - the toolbar shows To characters (from selection) and To places (from selection) buttons that create a character or a place. We will return to the analysis feature in a separate update once it is redesigned on real manuscripts.',
     },
 
 

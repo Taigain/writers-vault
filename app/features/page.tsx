@@ -20,7 +20,7 @@ export default function FeaturesPage() {
     const raw = t(('feat_' + f.id) as Parameters<typeof t>[0])
     const [title, desc] = raw.split('|')
     return (
-      <div key={f.id} className="card p-4 flex items-start gap-3" data-feature={f.id}>
+      <div key={f.id} className="card p-4 flex items-start gap-3" data-feature={f.id} data-feature-disabled={f.disabled ? '1' : undefined}>
         <span
           className="flex items-center justify-center rounded-full flex-none"
           style={{
@@ -33,7 +33,10 @@ export default function FeaturesPage() {
           {isPro ? <Crown size={13} /> : <Check size={13} />}
         </span>
         <div>
-          <div className="text-sm font-bold">{title}</div>
+          <div className="text-sm font-bold flex items-center gap-2 flex-wrap">
+            {title}
+            {f.disabled && <span className="chip" data-feature-badge="disabled">{t('featDisabled')}</span>}
+          </div>
           <div className="text-xs mt-1" style={{ color: 'var(--soft)' }}>{desc}</div>
         </div>
       </div>

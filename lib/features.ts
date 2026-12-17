@@ -13,6 +13,8 @@ export type FeatureTier = 'base' | 'pro'
 export type Feature = {
   id: string
   tier: FeatureTier
+  /** Функция временно отключена (показывается бейдж «временно отключена», без обещания). */
+  disabled?: boolean
 }
 
 export const FEATURES: Feature[] = [
@@ -27,7 +29,7 @@ export const FEATURES: Feature[] = [
   { id: 'world', tier: 'base' },
   { id: 'dict', tier: 'base' },
   { id: 'characters', tier: 'base' },
-  { id: 'analysis', tier: 'base' },
+  { id: 'analysis', tier: 'base', disabled: true },
   { id: 'sprint', tier: 'base' },
   { id: 'split', tier: 'base' },
   { id: 'cloudSync', tier: 'pro' },
