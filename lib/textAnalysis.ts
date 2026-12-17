@@ -11,8 +11,11 @@
  */
 
 import { forwardForms, reverseLemmas, normalizeYo } from './morph.ts'
+import { bucketOf, contextInfo, nameLikeness, placeContextScore } from './nameEvidence.ts'
 
 export { forwardForms, reverseLemmas, normalizeYo }
+export { bucketOf, contextInfo, nameLikeness, placeContextScore } from './nameEvidence.ts'
+export type { CandidateBucket } from './nameEvidence.ts'
 
 export type EntityType = 'character' | 'location'
 
@@ -37,7 +40,14 @@ export type Counters = {
 
 export type CoOccurrence = { a: string; b: string; count: number }
 
-export type Candidate = { text: string; count: number; firstOffset: number; lemma?: string }
+export type Candidate = {
+  text: string
+  count: number
+  firstOffset: number
+  lemma?: string
+  bucket?: 'person' | 'place'
+  surfaces?: string[]
+}
 
 export type TemplateKind = 'age' | 'kinship' | 'place' | 'role' | 'appearance' | 'event'
 
@@ -218,7 +228,8 @@ export function isSentenceStartAt(text: string, pos: number): boolean {
     if (/^[ \t]*$/.test(afterNl)) return true
   }
   if (/[.!?…]["»”'()\]]*$/.test(before)) return true
-  if (/[—–]\s*$/.test(before)) return true
+  // открывающие кавычки/тире реплики тоже начало предложения (реплика «— Он …» / «Он …»)
+  if (/[—–«"„'‘][ \t]*$/.test(before)) return true
   return false
 }
 
@@ -238,30 +249,62 @@ export function findCandidates(
   ignore: Set<string> = new Set(),
   gazetteerLemmas: Set<string> = new Set(),
 ): Candidate[] {
-  const acc = new Map<string, { text: string; count: number; firstOffset: number; inner: number }>()
   const tokens = tokenize(text)
-  for (const tok of tokens) {
+  // Позиции токенов для O(1)-контекста: токены до/после.
+  type Acc = {
+    text: string
+    count: number
+    firstOffset: number
+    placeHits: number
+    personHits: number
+    inner: number
+  }
+  const acc = new Map<string, Acc>()
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i]
     const firstCh = tok.text[0]
     if (!firstCh || firstCh !== firstCh.toUpperCase() || firstCh === firstCh.toLowerCase()) continue
     const norm = normalizeYo(tok.text)
     if (norm.length < 3) continue
-    if (CANDIDATE_STOP.has(norm)) continue
-    if (PLACE_STOP.has(norm)) continue
     if (ignore.has(norm)) continue
     if (gazetteer.has(norm)) continue
     if (gazetteerLemmas.size > 0 && reverseLemmas(tok.text).some((l) => gazetteerLemmas.has(l))) continue
+    const before = tokens.slice(Math.max(0, i - 2), i).map((t) => t.text)
+    const after = tokens.slice(i + 1, i + 2).map((t) => t.text)
+    const ctx = contextInfo(text, tok.start, tok.end, before, after)
+    const pc = placeContextScore(before)
+    const nl = nameLikeness(norm)
+    const bucket = bucketOf({ norm, nameLikeness: nl, context: ctx, placeContext: pc })
     const startOfSentence = isSentenceStartAt(text, tok.start)
-    const cur = acc.get(norm)
-    if (cur) {
+    let cur = acc.get(norm)
+    if (!cur) {
+      cur = { text: tok.text, count: 1, firstOffset: tok.start, placeHits: 0, personHits: 0, inner: startOfSentence ? 0 : 1 }
+      acc.set(norm, cur)
+    } else {
       cur.count += 1
       if (!startOfSentence) cur.inner += 1
-    } else {
-      acc.set(norm, { text: tok.text, count: 1, firstOffset: tok.start, inner: startOfSentence ? 0 : 1 })
     }
+    if (bucket === 'place') cur.placeHits += 1
+    else if (bucket === 'person') cur.personHits += 1
+  }
+
+  // Bucket: токен получает place/person по большинству сигналов; иначе подавляется.
+  const cands: [string, Acc][] = []
+  for (const entry of acc) {
+    const [, v] = entry
+    const bucket: Candidate['bucket'] =
+      v.placeHits >= 1 && v.placeHits >= v.personHits
+        ? 'place'
+        : v.personHits >= 1
+          ? 'person'
+          : undefined
+    if (!bucket) continue
+    // Только-начала реплик/предложений без середины: не кандидат (кроме place с локативом).
+    if (bucket === 'person' && v.inner < 1 && v.personHits < 1) continue
+    cands.push(entry)
   }
 
   // Лемма-группировка (O(n)): индекс лемма→поверхности, затем объединение связанных.
-  const cands = [...acc.entries()].filter(([, v]) => v.inner >= 1)
   const lemmaToSurfaces = new Map<string, string[]>()
   for (const [surf] of cands) {
     for (const l of reverseLemmas(surf)) {
@@ -286,46 +329,60 @@ export function findCandidates(
     if (arr.length < 2) continue
     for (let k = 1; k < arr.length; k++) union(arr[0], arr[k])
   }
-  const groups = new Map<string, { text: string; count: number; firstOffset: number; norm: string; multi: boolean }>()
+  const groups = new Map<string, { text: string; count: number; firstOffset: number; multi: boolean; surfaces: string[]; bucket: Candidate['bucket'] }>()
   for (const [norm, v] of cands) {
     const root = find(norm)
     const g = groups.get(root)
     if (g) {
       g.count += v.count
       g.multi = true
-      if (v.count > groups.get(root)!.count - v.count) {
-        // самая частая поверхность — отображение
-      }
+      g.surfaces.push(norm)
     } else {
-      groups.set(root, { text: v.text, count: v.count, firstOffset: v.firstOffset, norm, multi: false })
+      groups.set(root, { text: v.text, count: v.count, firstOffset: v.firstOffset, multi: false, surfaces: [norm], bucket: undefined })
     }
   }
-  // Для многочленных групп — отображение по самой частой поверхности, лемма — предпочитаем форму на -а/-я.
   const merged: Candidate[] = []
   for (const [root, g] of groups) {
-    if (!g.multi) {
-      merged.push({ text: g.text, count: g.count, firstOffset: g.firstOffset })
-      continue
-    }
-    const surfaces = [...acc.keys()].filter((n) => find(n) === root && (acc.get(n)?.inner ?? 0) >= 1)
+    const surfaces = g.surfaces
     let best = surfaces[0]
     for (const s of surfaces) {
       if ((acc.get(s)?.count ?? 0) > (acc.get(best)?.count ?? 0)) best = s
     }
-    // Лемма группы: общая гипотеза (встречается у >=2 поверхностей), предпочитая -а/-я.
-    const lemCount = new Map<string, number>()
-    for (const s of surfaces) {
-      for (const l of reverseLemmas(s)) lemCount.set(l, (lemCount.get(l) ?? 0) + 1)
-    }
-    const shared = [...lemCount.entries()].filter(([, n]) => n >= 2).map(([l]) => l)
-    const lemma =
-      shared.find((l) => l.endsWith('я')) ??
-      shared.find((l) => l.endsWith('а')) ??
-      shared[0] ??
-      reverseLemmas(best)[0] ??
-      best
     const rep = acc.get(best)!
-    merged.push({ text: rep.text, count: g.count, firstOffset: Math.min(g.firstOffset, rep.firstOffset), lemma })
+    // bucket группы: по суммарным сигналам поверхностей.
+    let place = 0
+    let person = 0
+    for (const s of surfaces) {
+      place += acc.get(s)?.placeHits ?? 0
+      person += acc.get(s)?.personHits ?? 0
+    }
+    const bucket: Candidate['bucket'] = place >= person && place > 0 ? 'place' : person > 0 ? 'person' : rep.placeHits >= 1 ? 'place' : undefined
+    if (!bucket) continue
+    let lemma: string | undefined
+    if (g.multi) {
+      const lemCount = new Map<string, number>()
+      for (const s of surfaces) for (const l of reverseLemmas(s)) lemCount.set(l, (lemCount.get(l) ?? 0) + 1)
+      const shared = [...lemCount.entries()].filter(([, n]) => n >= 2).map(([l]) => l)
+      lemma = shared.find((l) => l.endsWith('я')) ?? shared.find((l) => l.endsWith('а')) ?? shared[0] ?? reverseLemmas(best)[0] ?? best
+    } else {
+      // Одна поверхность: лемма — при окончании -е/-и/-у/-ю предпочитаем -я/-а (земле→земля),
+      // при -а/-я берём основу-кандидат (марса→марс).
+      const lem = reverseLemmas(best)
+      const stem = lem.find((l) => l.length < best.length && best.startsWith(l))
+      const ya = lem.find((l) => l.endsWith('я'))
+      const a = lem.find((l) => l.endsWith('а'))
+      const oblique = /[еиую]$/.test(best)
+      lemma = oblique ? (ya ?? a ?? stem ?? lem[0] ?? best) : (stem ?? ya ?? a ?? lem[0] ?? best)
+    }
+    merged.push({
+      text: rep.text,
+      count: g.count,
+      firstOffset: Math.min(g.firstOffset, rep.firstOffset),
+      lemma,
+      bucket,
+      surfaces: surfaces.map((s) => acc.get(s)?.text ?? s),
+    })
+    void root
   }
   return merged
     .filter((c) => c.count >= 2)

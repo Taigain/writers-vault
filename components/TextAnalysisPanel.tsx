@@ -11,9 +11,11 @@ import {
   findMentions,
   findCandidates,
   extractTemplates,
+  type Candidate,
   type GazEntity,
   type TemplateHit,
 } from '@/lib/textAnalysis'
+import type { StrKey } from '@/lib/i18n'
 import {
   promoteAnalysisCandidate,
   ignoreAnalysisWord,
@@ -40,6 +42,52 @@ type Props = {
   characters: { id: string; name: string }[]
 }
 
+type CandidateRowProps = {
+  c: Candidate
+  busy: boolean
+  onRun: (fn: () => Promise<unknown>) => Promise<void>
+  bookId: string
+  t: (k: StrKey, v?: Record<string, string | number>) => string
+}
+
+function CandidateRow({ c, busy, onRun, bookId, t }: CandidateRowProps) {
+  return (
+    <div className="flex items-center gap-2 flex-wrap text-xs" data-candidate={c.text} data-candidate-bucket={c.bucket}>
+      <span className="font-bold">{c.text}</span>
+      <span style={{ color: 'var(--soft)' }}>×{c.count}</span>
+      {c.lemma && <span className="chip" title={c.lemma} data-candidate-lemma={c.lemma}>{c.lemma}</span>}
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        disabled={busy}
+        onClick={() => onRun(() => promoteAnalysisCandidate(bookId, c.text, 'character'))}
+        data-candidate-to-char="1"
+      >
+        <Plus size={11} /> {t('taToCharacters')}
+      </button>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        disabled={busy}
+        onClick={() => onRun(() => promoteAnalysisCandidate(bookId, c.text, 'location'))}
+        data-candidate-to-loc="1"
+      >
+        <Plus size={11} /> {t('taToLocations')}
+      </button>
+      <button
+        type="button"
+        className="mini-btn"
+        disabled={busy}
+        title={t('taIgnore')}
+        onClick={() => onRun(() => ignoreAnalysisWord(bookId, c.text))}
+        data-candidate-ignore="1"
+      >
+        <Ban size={11} />
+      </button>
+    </div>
+  )
+}
+
 export default function TextAnalysisPanel({ bookId, content, entities, ignored, dismissed, characters }: Props) {
   const { t } = useLang()
   const router = useRouter()
@@ -57,6 +105,7 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
   })
   const [candLimit, setCandLimit] = useState(CAND_LIMIT)
   const [sugLimit, setSugLimit] = useState(SUG_LIMIT)
+  const [placeOpen, setPlaceOpen] = useState(false)
 
   const gazetteer = useMemo(() => buildGazetteer(entities), [entities])
   const gazetteerLemmas = useMemo(() => buildGazetteerLemmas(entities), [entities])
@@ -65,6 +114,8 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
     () => findCandidates(content, gazetteer, ignoreSet, gazetteerLemmas),
     [content, gazetteer, ignoreSet, gazetteerLemmas],
   )
+  const personCandidates = useMemo(() => candidates.filter((c) => c.bucket === 'person'), [candidates])
+  const placeCandidates = useMemo(() => candidates.filter((c) => c.bucket === 'place'), [candidates])
   const mentions = useMemo(() => findMentions(content, gazetteer), [content, gazetteer])
 
   const dismissedSet = useMemo(
@@ -230,47 +281,15 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
       {open && (
         <>
       <div>
-        <div className="text-xs font-bold mb-2">{t('taCandidates')}</div>
-        {candidates.length === 0 ? (
+        <div className="text-xs font-bold mb-2" data-analysis-person-title="1">{t('taCandidatesPerson')}</div>
+        {personCandidates.length === 0 ? (
           <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('taNoCandidates')}</div>
         ) : (
-          <div className="flex flex-col gap-1.5" data-analysis-candidates="1">
-            {candidates.slice(0, candLimit).map((c) => (
-              <div key={c.text} className="flex items-center gap-2 flex-wrap text-xs" data-candidate={c.text}>
-                <span className="font-bold">{c.text}</span>
-                <span style={{ color: 'var(--soft)' }}>×{c.count}</span>
-                {c.lemma && <span className="chip" title={c.lemma} data-candidate-lemma={c.lemma}>{c.lemma}</span>}
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={busy}
-                  onClick={() => run(() => promoteAnalysisCandidate(bookId, c.text, 'character'))}
-                  data-candidate-to-char="1"
-                >
-                  <Plus size={11} /> {t('taToCharacters')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={busy}
-                  onClick={() => run(() => promoteAnalysisCandidate(bookId, c.text, 'location'))}
-                  data-candidate-to-loc="1"
-                >
-                  <Plus size={11} /> {t('taToLocations')}
-                </button>
-                <button
-                  type="button"
-                  className="mini-btn"
-                  disabled={busy}
-                  title={t('taIgnore')}
-                  onClick={() => run(() => ignoreAnalysisWord(bookId, c.text))}
-                  data-candidate-ignore="1"
-                >
-                  <Ban size={11} />
-                </button>
-              </div>
+          <div className="flex flex-col gap-1.5" data-analysis-candidates="1" data-analysis-person="1">
+            {personCandidates.slice(0, candLimit).map((c) => (
+              <CandidateRow key={c.text} c={c} busy={busy} onRun={run} bookId={bookId} t={t} />
             ))}
-            {candidates.length > candLimit && (
+            {personCandidates.length > candLimit && (
               <button
                 type="button"
                 className="btn btn-ghost btn-sm self-start"
@@ -282,6 +301,29 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
             )}
           </div>
         )}
+        <div className="mt-3">
+          <button
+            type="button"
+            className="text-xs font-bold"
+            style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: 0, color: 'inherit', cursor: 'pointer' }}
+            aria-expanded={placeOpen}
+            onClick={() => setPlaceOpen((v) => !v)}
+            data-analysis-place-toggle="1"
+          >
+            {placeOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />} {t('taCandidatesPlaces')} ({placeCandidates.length})
+          </button>
+          {placeOpen && (
+            <div className="flex flex-col gap-1.5 mt-1.5" data-analysis-places="1">
+              {placeCandidates.length === 0 ? (
+                <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('taNoCandidatesPlaces')}</div>
+              ) : (
+                placeCandidates.slice(0, candLimit).map((c) => (
+                  <CandidateRow key={c.text} c={c} busy={busy} onRun={run} bookId={bookId} t={t} />
+                ))
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
 

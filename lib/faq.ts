@@ -351,6 +351,12 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       q: 'Что такое разделённый экран и как его открыть?',
       a: 'Разделённый экран показывает рядом две области работы. Кнопка с иконкой правой панели в панели инструментов редактора главы открывает (или разворачивает) узкую правую колонку. В ней большая кнопка «+» — нажмите её и выберите во второй панели одно из четырёх: главу, сцену, заметку или карточку персонажа (есть поиск по названию). Разделение происходит прямо в рабочей зоне вкладки: контент сжимается влево, справа открывается панель, дублей редактора нет. Заголовок панели содержит бейдж типа, кнопку разворота на всю ширину и крестик закрытия; закрыть разделённый экран можно крестиком, повторным нажатием кнопки в тулбаре или клавишей Esc. Ширина панелей регулируется перетаскиванием разделителя (двойной клик — сброс 50/50) и запоминается для книги. На узких окнах (меньше 900 px) вместо двух панелей показываются вкладки «Панель 1» / «Панель 2». Быстрее всего открыть панель кнопкой «Открыть рядом» прямо в списках: в строке сцены, в строке заметки и на карточке персонажа — объект сразу появится справа. В узкой панели персонаж показывается рабочей карточкой: досье (все заполненные поля), связи, упоминания и сцены; клик по связи открывает связанного персонажа в той же панели, клик по упоминанию или сцене — соответствующую главу слева; полная анкета с редактированием открывается кнопкой «Открыть анкету».',
     },
+    {
+      group: 'Интерфейс',
+      q: 'Что такое кандидаты в персонажи и места?',
+      a: 'Панель «Найдено в тексте» предлагает слова с заглавной буквы, которых ещё нет в реестре. Кандидаты разделены на два списка: «Кандидаты в персонажи» (имя-подобные слова в речевом или серединном контексте) и свёрнутый «Кандидаты в места» (слова в локативном контексте «в/на + название»). Служебные слова и слова в начале реплики больше не попадают в кандидаты, а склонённые формы уже зарегистрированных имён считаются упоминаниями. Кнопки «В персонажи» / «В места» / «Игнорировать» создают сущность или скрывают слово.',
+    },
+
 
 
   ],
@@ -701,6 +707,12 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       q: 'What is split view and how do I open it?',
       a: 'Split view shows two work areas side by side. The button with the right-pane icon in the chapter editor toolbar opens (or expands) a narrow right column. It holds a big "+" button — click it and pick one of four things for the second pane: a chapter, a scene, a note or a character card (with a title search). Splitting happens right in the tab work area: the content shrinks to the left and a pane opens on the right, with no duplicated editor. The pane header has a type badge, a maximize button and an X to close; you can close split view with the X, by pressing the toolbar button again, or with Esc. Pane width is adjusted by dragging the divider (double-click resets to 50/50) and is remembered per book. On narrow windows (under 900 px) two tabs "Pane 1" / "Pane 2" replace the two panes. The quickest way to open a pane is the "Open beside" button right in the lists: on a scene row, a note row and a character tile — the item appears on the right immediately. In the narrow pane a character is shown as a working card: dossier (all filled fields), relations, mentions and scenes; a click on a relation opens the related character in the same pane, a click on a mention or scene opens the chapter on the left; the full profile with editing opens by the "Open full profile" button.'
     },
+    {
+      group: 'Interface',
+      q: 'What are character and place candidates?',
+      a: 'The "Found in the text" panel suggests capitalized words that are not yet in the registry. Candidates are split into two lists: "Character candidates" (name-like words in speech or mid-sentence context) and a collapsed "Place candidates" (words in locative context "в/на + name"). Function words and words at the start of a reply no longer become candidates, and inflected forms of already registered names count as mentions. The "To characters" / "To places" / "Ignore" buttons create an entity or hide the word.',
+    },
+
 
 
   ],

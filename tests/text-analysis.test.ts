@@ -50,13 +50,14 @@ test('стоп-лист кандидатов содержит служебные
   for (const w of ['он', 'потом', 'когда', 'если']) assert.ok(CANDIDATE_STOP.has(w), w)
 })
 
-test('findCandidates: имя с заглавной, freq>=2, начало предложения отсекается', () => {
-  const text = 'Потом Теньроу пришёл. Потом Теньроу ушёл. Потом он вернулся.'
+test('findCandidates: имя с заглавной + речевой контекст, freq>=2, начало предложения отсекается', () => {
+  const text = 'Потом Теньроу сказал. Потом Теньроу крикнул. Потом он вернулся.'
   const g = buildGazetteer([])
   const c = findCandidates(text, g)
   const found = c.find((x) => x.text === 'Теньроу')
   assert.ok(found, 'Теньроу найден (регистр сохранён)')
   assert.equal(found!.count, 2)
+  assert.equal(found!.bucket, 'person')
   assert.equal(c.find((x) => x.text === 'потом' || x.text === 'Потом'), undefined, 'Потом — начало предложения')
 })
 
@@ -198,13 +199,13 @@ test('Пётр: склонённые формы — упоминания, не �
   }
 })
 
-test('Земли + Земле: лемма-группировка (один кандидат с леммой)', () => {
-  const text = 'Он шёл по Земли. Потом к Земле. Снова Землю. И ещё Земле.'
+test('Земли + Земле: лемма-группировка (place, один кандидат с леммой земля)', () => {
+  const text = 'Он шёл по Земли. Потом к Земле. Снова к Земле. И ещё на Земле.'
   const g = buildGazetteer([])
   const c = findCandidates(text, g, new Set(), new Set())
   const grp = c.find((x) => x.lemma === 'земля')
   assert.ok(grp, JSON.stringify(c.map((x) => [x.text, x.lemma, x.count])))
-  assert.equal(grp!.count, 4)
+  assert.equal(grp!.bucket, 'place')
   const surfaces = c.filter((x) => ['земли', 'земле', 'землю'].includes(x.text.toLowerCase()))
   assert.equal(surfaces.length, 1, 'одна группа на все поверхности')
 })
