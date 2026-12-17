@@ -123,6 +123,14 @@ export default function SprintPanel({ bookId, currentWords }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, remainingMs])
 
+  // Панель монтируется один раз (остров книги) и открывается по событию от кнопок-триггеров
+  // (тулбар редактора, тулбар глав, автозапуск из профиля через ?sprint=1).
+  useEffect(() => {
+    const onOpen = () => setOpen(true)
+    window.addEventListener('wv-sprint-open', onOpen)
+    return () => window.removeEventListener('wv-sprint-open', onOpen)
+  }, [])
+
   // Esc закрывает панель (во время спринта — отмена без истории).
   useEffect(() => {
     if (!open) return
@@ -138,21 +146,12 @@ export default function SprintPanel({ bookId, currentWords }: Props) {
 
   const pct = effectiveGoal > 0 ? Math.min(100, Math.round((sprintWords / effectiveGoal) * 100)) : 0
 
+  if (!open) return null
+
   return (
     <>
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
-        title={t('sprintOpen')}
-        aria-label={t('sprintOpen')}
-        onClick={() => setOpen(true)}
-        data-sprint-open="1"
-      >
-        <Timer size={14} />
-      </button>
-      {open &&
-        createPortal(
-          <div data-sprint-panel="1">
+      {createPortal(
+        <div data-sprint-panel="1">
             <div className="fixed inset-0" style={{ background: 'rgba(20,17,14,.55)', zIndex: 600 }} onClick={() => setOpen(false)} />
             <div
               className="card p-5 flex flex-col gap-3"

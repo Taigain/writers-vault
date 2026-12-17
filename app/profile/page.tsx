@@ -1,5 +1,6 @@
-import { PenLine, BookOpen, Library, Users, CalendarClock, Clapperboard } from 'lucide-react'
-import { getAuthorProfile, getProfileStats, getSprints, saveAuthorProfile } from '@/lib/actions'
+import Link from 'next/link'
+import { PenLine, BookOpen, Library, Users, CalendarClock, Clapperboard, Timer } from 'lucide-react'
+import { getAuthorProfile, getBooks, getProfileStats, getSprints, saveAuthorProfile } from '@/lib/actions'
 import { getLang } from '@/lib/lang-server'
 import { tr } from '@/lib/i18n'
 import ProfilePlanCard from '@/components/ProfilePlanCard'
@@ -9,6 +10,8 @@ export default async function ProfilePage() {
   const profile = await getAuthorProfile()
   const stats = await getProfileStats()
   const sprints = await getSprints()
+  const books = await getBooks()
+  const lastBookId = books[0]?.id ?? null
   const fmt = (n: number) => n.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')
   const rows = [
     { Icon: PenLine, label: tr(lang, 'pfStatWords'), value: stats.words },
@@ -57,7 +60,23 @@ export default async function ProfilePage() {
         <ProfilePlanCard />
       </div>
       <div className="pf-activity" data-sprint-history="1">
-        <div className="pf-activity-title">{tr(lang, 'sprintHistory')}</div>
+        <div className="pf-activity-title flex items-center justify-between gap-2 flex-wrap">
+          <span>{tr(lang, 'sprintHistory')}</span>
+          {lastBookId ? (
+            <Link
+              href={`/book/${lastBookId}?tab=chapters&sprint=1`}
+              className="btn btn-primary btn-sm"
+              data-sprint-start-profile="1"
+              title={tr(lang, 'sprintStartProfile')}
+            >
+              <Timer size={13} /> {tr(lang, 'sprintStartProfile')}
+            </Link>
+          ) : (
+            <span className="text-xs" style={{ color: 'var(--soft)' }} data-sprint-start-profile="0">
+              {tr(lang, 'sprintHistoryEmpty')}
+            </span>
+          )}
+        </div>
         <div className="card">
           {sprints.total === 0 ? (
             <div className="text-xs p-3" style={{ color: 'var(--soft)' }}>{tr(lang, 'sprintHistoryEmpty')}</div>

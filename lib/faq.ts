@@ -343,7 +343,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Интерфейс',
       q: 'Что такое спринты письма и как ими пользоваться?',
-      a: 'Спринт письма — это таймер сосредоточенной работы: нажмите кнопку «Спринт письма» (иконка таймера) в панели инструментов глав, выберите длительность 15, 25 или 45 минут либо свои минуты (5–120) и цель по словам (например, 250/500/750 или своё число). Во время спринта виден обратный отсчёт, живой счёт слов спринта, прогресс-бар к цели и скорость (слов в минуту). Кнопка «Завершить досрочно» записывает спринт в историю, «Отменить» — нет. В профиле видны последние 10 спринтов и агрегаты: всего спринтов, всего слов и средний wpm.',
+      a: 'Спринт письма — это таймер сосредоточенной работы. Точки входа: кнопка с иконкой таймера в панели инструментов редактора главы, кнопка «Спринт письма» в панели инструментов вкладки «Главы», а также кнопка «Начать спринт» в профиле в карточке истории спринтов (она открывает спринт на последней книге). Выберите длительность 15, 25 или 45 минут либо свои минуты (5–120) и цель по словам (например, 250/500/750 или своё число). Во время спринта виден обратный отсчёт, живой счёт слов спринта, прогресс-бар к цели и скорость (слов в минуту). Кнопка «Завершить досрочно» записывает спринт в историю, «Отменить» — нет. В профиле видны последние 10 спринтов и агрегаты: всего спринтов, всего слов и средний wpm.',
     },
 
     {
@@ -700,7 +700,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Interface',
       q: 'What are writing sprints and how do I use them?',
-      a: 'A writing sprint is a focused-work timer: press the "Writing sprint" button (timer icon) in the chapters toolbar, pick a duration of 15, 25 or 45 minutes or custom minutes (5–120), and a word goal (e.g. 250/500/750 or any number). While the sprint runs you see a countdown, a live sprint word counter, a progress bar toward the goal and the pace (words per minute). "Finish early" saves the sprint to history, "Cancel" does not. The profile shows the last 10 sprints and totals: sprints, words and average wpm.',
+      a: 'A writing sprint is a focused-work timer. Entry points: the timer icon button in the chapter editor toolbar, the \"Writing sprint\" button in the Chapters tab toolbar, and the \"Start sprint\" button in the profile sprint history card (it opens a sprint on the last book). Pick a duration of 15, 25 or 45 minutes or custom minutes (5–120), and a word goal (e.g. 250/500/750 or any number). While the sprint runs you see a countdown, a live sprint word counter, a progress bar toward the goal and the pace (words per minute). \"Finish early\" saves the sprint to history, \"Cancel\" does not. The profile shows the last 10 sprints and totals: sprints, words and average wpm.',
     },
     {
       group: 'Interface',

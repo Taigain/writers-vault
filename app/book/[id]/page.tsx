@@ -64,6 +64,8 @@ import CharactersRegistry from '@/components/CharactersRegistry'
 import { getCharacterRelations } from '@/lib/actions'
 import SnapshotsButton from '@/components/SnapshotsButton'
 import SprintPanel from '@/components/SprintPanel'
+import SprintAutoOpen from '@/components/SprintAutoOpen'
+import SprintTriggerButton from '@/components/SprintTriggerButton'
 import CloudUploadButton from '@/components/CloudUploadButton'
 
 const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
@@ -86,10 +88,10 @@ export default async function BookPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ tab?: string; ch?: string; q?: string; pos?: string; scene?: string}>
+  searchParams: Promise<{ tab?: string; ch?: string; q?: string; pos?: string; scene?: string; sprint?: string }>
 }) {
   const { id } = await params
-  const { tab, ch: chParam, q, pos, scene } = await searchParams
+  const { tab, ch: chParam, q, pos, scene, sprint } = await searchParams
   const view = tab && VIEWS.includes(tab) ? tab : 'passport'
   const lang = await getLang()
   const book = await getBook(id)
@@ -163,7 +165,9 @@ export default async function BookPage({
           <ExportMdButton bookId={id} />
           <ExportFb2Button bookId={id} />
           <SnapshotsButton bookId={id} />
-          <SprintPanel bookId={id} currentWords={totalWords} />
+          <span className="contents" data-sprint-trigger="chapters">
+            <SprintTriggerButton label={tr(lang, 'sprintOpen')} />
+          </span>
           <ImportDocxButton label={tr(lang, 'chImportDocx')} onFile={importChaptersAction} />
           <ImportFb2Button label={tr(lang, 'imFb2')} onFile={importFb2Action} />
           <form
@@ -485,6 +489,9 @@ const charactersSection = (
           </SplitViewProvider>
         </>
       )}
+      {/* Панель спринта — один экземпляр на книгу (остров), открывается по событию wv-sprint-open. */}
+      <SprintPanel bookId={id} currentWords={totalWords} />
+      {sprint === '1' && <SprintAutoOpen />}
     </div>
   )
 }

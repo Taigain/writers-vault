@@ -39,6 +39,7 @@ import {
 } from 'lucide-react'
 import RichPreview from './RichPreview'
 import ExportButton from './ExportButton'
+import SprintTriggerButton from './SprintTriggerButton'
 import { useLang } from '@/lib/useLang'
 import { checkPunctuation, type PunctIssue } from '@/lib/punct'
 import RepeatsPanel from './RepeatsPanel'
@@ -1179,6 +1180,7 @@ export default function ChapterEditor({
                   </button>
                   <span className="tb-sep" />
                   <ExportButton bookId={bookId} baseName={chTitle || t('chUntitled')} chapterId={id} mini />
+                  <SprintTriggerButton label={t('sprintOpen')} compact dataAttr="chapter-editor" />
                   <span className="tb-sep" />
                   {!paneMode && (
                     <button
