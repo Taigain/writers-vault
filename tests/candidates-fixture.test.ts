@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildGazetteer, buildGazetteerLemmas, findCandidates, type GazEntity } from '../lib/textAnalysis.ts'
+import { buildGazetteer, buildGazetteerLemmas, findCandidates, lemmaNominative, type GazEntity } from '../lib/textAnalysis.ts'
 import {
   REJECT_CASES,
   REJECT_QUOTE_CASES,
+  REJECT_REPLICA_CASES,
+  ACCEPT_CONTEXT_CASES,
   NOT_PERSON_CASES,
   PERSON_CASES,
   REGISTERED_CASES,
@@ -30,7 +32,7 @@ function runCase(c: FixtureCase) {
 }
 
 test('fixture: reject-set НЕ попадает в person (100%)', () => {
-  const all = [...REJECT_CASES, ...REJECT_QUOTE_CASES]
+  const all = [...REJECT_CASES, ...REJECT_QUOTE_CASES, ...REJECT_REPLICA_CASES]
   const bad: string[] = []
   for (const c of all) {
     const { hit } = runCase(c)
@@ -41,11 +43,20 @@ test('fixture: reject-set НЕ попадает в person (100%)', () => {
 
 test('fixture: person-set попадает в person (100%)', () => {
   const bad: string[] = []
-  for (const c of PERSON_CASES) {
+  for (const c of [...PERSON_CASES, ...ACCEPT_CONTEXT_CASES]) {
     const { hit } = runCase(c)
     if (!hit || hit.bucket !== 'person') bad.push(c.word + '→' + (hit ? hit.bucket : 'none'))
   }
   assert.deepEqual(bad, [], 'person-missed: ' + bad.join(', '))
+})
+
+test('fixture: лемма-именительный (Федя, Ваня, Логика, Беляй, Земля, Марс)', () => {
+  assert.equal(lemmaNominative('Федя', ['Федя']), 'федя')
+  assert.equal(lemmaNominative('Ваня', ['Ваня']), 'ваня')
+  assert.equal(lemmaNominative('Логика', ['Логика']), 'логика')
+  assert.equal(lemmaNominative('Беляй', ['Беляй']), 'беляй')
+  assert.equal(lemmaNominative('Земле', ['Земли', 'Земле']), 'земля')
+  assert.equal(lemmaNominative('Марса', ['Марса']), 'марс')
 })
 
 test('fixture: не-имя-подобные — не person (place или reject)', () => {

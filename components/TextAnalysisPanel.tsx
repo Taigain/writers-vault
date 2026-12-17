@@ -282,6 +282,7 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
         <>
       <div>
         <div className="text-xs font-bold mb-2" data-analysis-person-title="1">{t('taCandidatesPerson')}</div>
+        <div className="text-xs mb-2" style={{ color: 'var(--soft)' }} data-analysis-hint="1">{t('taCandidatesHint')}</div>
         {personCandidates.length === 0 ? (
           <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('taNoCandidates')}</div>
         ) : (

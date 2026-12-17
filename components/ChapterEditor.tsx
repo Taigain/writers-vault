@@ -33,6 +33,8 @@ import {
   ChevronDown,
   Image as ImageIcon,
   Superscript,
+  UserPlus,
+  MapPin,
 } from 'lucide-react'
 import RichPreview from './RichPreview'
 import ExportButton from './ExportButton'
@@ -60,6 +62,8 @@ import {
   updateFootnote,
   deleteFootnote,
   getBookFootnotes,
+  createCharacter,
+  createLocation,
 } from '@/lib/actions'
 import { registerEditor, setEditorDirty, unregisterEditor } from '@/lib/autosave'
 import type { DictMap } from '@/lib/dict'
@@ -267,6 +271,25 @@ export default function ChapterEditor({
   }
 
   const [selInfo, setSelInfo] = useState<{ w: number; c: number } | null>(null)
+
+  /** Ручной выбор: выделенный текст → персонаж/место (trim, без кавычек/тире, штатные actions). */
+  const selToEntity = async (kind: 'character' | 'location') => {
+    const ta = taRef.current
+    if (!ta) return
+    const raw = ta.value.slice(ta.selectionStart ?? 0, ta.selectionEnd ?? 0)
+    const name = raw
+      .replace(/^[\s«»"„“”'‘’—–\-]+|[\s«»"„“”'‘’—–\-]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (!name) return
+    try {
+      if (kind === 'character') await createCharacter(bookId, name, 'secondary')
+      else await createLocation(bookId, name)
+    } catch {
+      /* ignore */
+    }
+  }
+
 
   const [caret, setCaret] = useState(0)
   const updateSel = () => {
@@ -1174,6 +1197,29 @@ export default function ChapterEditor({
                     </button>
                   )}
                   {!paneMode && <span className="tb-sep" />}
+                  {selInfo && (
+                    <>
+                      <button
+                        type="button"
+                        title={t('selToChars')}
+                        aria-label={t('selToChars')}
+                        onClick={() => void selToEntity('character')}
+                        data-sel-to-chars="1"
+                      >
+                        <UserPlus size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        title={t('selToPlaces')}
+                        aria-label={t('selToPlaces')}
+                        onClick={() => void selToEntity('location')}
+                        data-sel-to-places="1"
+                      >
+                        <MapPin size={15} />
+                      </button>
+                      <span className="tb-sep" />
+                    </>
+                  )}
                   {!paneMode && (
                     <button
                       type="button"

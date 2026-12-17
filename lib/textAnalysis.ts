@@ -243,6 +243,30 @@ export function isSentenceStartAt(text: string, pos: number): boolean {
  * Лемма-группировка: поверхности с общей леммой-гипотезой объединяются в одного кандидата
  * (отображение — наиболее частая поверхность, в поле lemma — нормализованная лемма).
  */
+/**
+ * Лемма-именительный: выбор леммы из гипотез с приоритетом формы, равной наблюдаемой поверхности
+ * в именительном (Федя→федя, Ваня→ваня, Логика→логика, Беляй→беляй); иначе -я/-а гипотеза
+ * (Земле/Земли→земля); иначе основа (Марса→марс). Чистая функция, нормализованные строки.
+ */
+export function lemmaNominative(best: string, surfaces: string[]): string {
+  const b = normalizeYo(best)
+  const shared = new Map<string, number>()
+  for (const s of surfaces) for (const l of reverseLemmas(s)) shared.set(l, (shared.get(l) ?? 0) + 1)
+  const hyps = [...shared.entries()].filter(([, n]) => n >= 2 || surfaces.length <= 1).map(([l]) => l)
+  const pool = hyps.length > 0 ? hyps : reverseLemmas(b)
+  // 1) косвенная форма (-е/-и/-у/-ю) → -я/-а гипотеза (земле/земли → земля)
+  if (/[еиую]$/.test(b)) {
+    const ya = pool.find((l) => l.endsWith('я'))
+    const a = pool.find((l) => l.endsWith('а'))
+    return ya ?? a ?? b
+  }
+  // 2) поверхность в именительном: -я/-ей/-ий/-ай/-ой/-ь, либо обычное сущ. на -ика (логика)
+  if (/(я|ей|ий|ай|ой|ь)$/.test(b) || b.endsWith('ика')) return b
+  // 3) основа (марса → марс)
+  const stem = pool.find((l) => l.length < b.length && b.startsWith(l))
+  return stem ?? pool.find((l) => l.endsWith('я')) ?? pool.find((l) => l.endsWith('а')) ?? pool[0] ?? b
+}
+
 export function findCandidates(
   text: string,
   gazetteer: Map<string, { entityId: string; type: EntityType }>,
@@ -270,11 +294,11 @@ export function findCandidates(
     if (gazetteer.has(norm)) continue
     if (gazetteerLemmas.size > 0 && reverseLemmas(tok.text).some((l) => gazetteerLemmas.has(l))) continue
     const before = tokens.slice(Math.max(0, i - 2), i).map((t) => t.text)
-    const after = tokens.slice(i + 1, i + 2).map((t) => t.text)
+    const after = tokens.slice(i + 1, i + 3).map((t) => t.text)
     const ctx = contextInfo(text, tok.start, tok.end, before, after)
     const pc = placeContextScore(before)
-    const nl = nameLikeness(norm)
-    const bucket = bucketOf({ norm, nameLikeness: nl, context: ctx, placeContext: pc })
+    const nl = nameLikeness(tok.text)
+    const bucket = bucketOf({ norm, surface: tok.text, nameLikeness: nl, context: ctx, placeContext: pc })
     const startOfSentence = isSentenceStartAt(text, tok.start)
     let cur = acc.get(norm)
     if (!cur) {
@@ -358,22 +382,8 @@ export function findCandidates(
     }
     const bucket: Candidate['bucket'] = place >= person && place > 0 ? 'place' : person > 0 ? 'person' : rep.placeHits >= 1 ? 'place' : undefined
     if (!bucket) continue
-    let lemma: string | undefined
-    if (g.multi) {
-      const lemCount = new Map<string, number>()
-      for (const s of surfaces) for (const l of reverseLemmas(s)) lemCount.set(l, (lemCount.get(l) ?? 0) + 1)
-      const shared = [...lemCount.entries()].filter(([, n]) => n >= 2).map(([l]) => l)
-      lemma = shared.find((l) => l.endsWith('я')) ?? shared.find((l) => l.endsWith('а')) ?? shared[0] ?? reverseLemmas(best)[0] ?? best
-    } else {
-      // Одна поверхность: лемма — при окончании -е/-и/-у/-ю предпочитаем -я/-а (земле→земля),
-      // при -а/-я берём основу-кандидат (марса→марс).
-      const lem = reverseLemmas(best)
-      const stem = lem.find((l) => l.length < best.length && best.startsWith(l))
-      const ya = lem.find((l) => l.endsWith('я'))
-      const a = lem.find((l) => l.endsWith('а'))
-      const oblique = /[еиую]$/.test(best)
-      lemma = oblique ? (ya ?? a ?? stem ?? lem[0] ?? best) : (stem ?? ya ?? a ?? lem[0] ?? best)
-    }
+    // Лемма-именительный: поверхность в именительном (Федя/Ваня/Логика/Беляй), иначе -я/-а (Земля), иначе основа (Марс).
+    const lemma = lemmaNominative(best, surfaces)
     merged.push({
       text: rep.text,
       count: g.count,

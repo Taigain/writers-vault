@@ -93,36 +93,105 @@ export const EVIDENCE_STOP = new Set(
 /** Типичные «не-имена»: суффиксы отвлечённых существительных/прилагательных. */
 const NON_NAME_SUFFIXES = [
   'ние', 'нье', 'ость', 'есть', 'ция', 'зия', 'ство', 'ствие', 'ание', 'ение', 'ация',
-  'изация', 'фикация', 'лование', 'тие', 'иха', 'ина', 'изм', 'ист',
+  'изация', 'фикация', 'лование', 'тие', 'иха', 'ина', 'изм', 'ист', 'ика', 'ицы', 'ики',
   'ский', 'цкий', 'ская', 'ское', 'ские', 'ого', 'его', 'ому', 'ему', 'ыми', 'ими', 'ых', 'их',
-  'ая', 'яя', 'ое', 'ее', 'ые', 'ие', 'ый', 'ий', 'ой',
+  'ая', 'ое', 'ее', 'ые', 'ие', 'ый', 'ий', 'ой',
 ]
 
+const IMPERATIVES = new Set([
+  'послушай', 'слушай', 'смотри', 'иди', 'идите', 'стой', 'стойте', 'помоги', 'помогите', 'дай', 'дайте',
+  'возьми', 'возьмите', 'подожди', 'подождите', 'молчи', 'молчите', 'гляди', 'беги', 'бегите', 'пошли',
+  'идём', 'идем', 'пойдём', 'пойдем', 'погоди', 'погодите', 'замри', 'замрите', 'ответь', 'ответьте',
+  'скажи', 'скажите', 'пойди', 'уходи', 'уходите', 'вставай', 'вставайте', 'садись', 'садитесь',
+])
+
+/** Частотные обычные существительные (не имена) — подавляют person. */
+export const COMMON_NOUN_STOP = new Set(
+  [
+    'мозг', 'шум', 'логика', 'ряд', 'время', 'день', 'ночь', 'рука', 'глаз', 'голос', 'свет', 'тьма',
+    'вода', 'огонь', 'небо', 'солнце', 'луна', 'звезда', 'корабль', 'станция', 'планета', 'система',
+    'дверь', 'окно', 'стол', 'стул', 'кровать', 'пол', 'потолок', 'стена', 'крыша', 'дорога', 'путь',
+    'лес', 'поле', 'гора', 'река', 'море', 'океан', 'остров', 'город', 'деревня', 'дом', 'комната',
+    'кухня', 'спальня', 'коридор', 'лестница', 'лифт', 'зеркало', 'полотенце', 'мыло', 'зуб', 'щётка',
+    'щетка', 'паста', 'расчёска', 'расческа', 'бритва', 'нож', 'вилка', 'ложка', 'тарелка', 'чашка',
+    'стакан', 'бокал', 'бутылка', 'банка', 'кастрюля', 'сковорода', 'чайник', 'кофе', 'чай', 'сок',
+    'молоко', 'хлеб', 'масло', 'сыр', 'колбаса', 'мясо', 'рыба', 'курица', 'овощ', 'фрукт', 'яблоко',
+    'груша', 'апельсин', 'банан', 'лимон', 'помидор', 'огурец', 'картошка', 'морковь', 'лук', 'чеснок',
+    'капуста', 'тыква', 'перец', 'салат', 'зелень', 'сахар', 'соль', 'уксус', 'жир', 'мука', 'крахмал',
+    'рис', 'гречка', 'овсянка', 'манка', 'пшено', 'кукуруза', 'пшеница', 'рожь', 'ячмень', 'овёс',
+    'овес', 'солод', 'тело', 'лицо', 'сердце', 'душа', 'голова', 'нога', 'ноги', 'руки', 'глаза',
+    'слово', 'речь', 'взгляд', 'память', 'мысль', 'идея', 'план', 'цель', 'смысл', 'жизнь', 'смерть',
+    'судьба', 'страх', 'радость', 'печаль', 'гнев', 'надежда', 'вера', 'любовь', 'сила', 'слабость',
+    'война', 'мир', 'служба', 'работа', 'дело', 'место', 'сторона', 'край', 'конец', 'начало',
+    'середина', 'часть', 'кусок', 'пора', 'случай', 'событие', 'вещь', 'предмет', 'явление', 'процесс',
+    'структура', 'форма', 'тип', 'вид', 'род', 'класс', 'группа', 'отряд', 'команда', 'отдел',
+    'организация', 'учреждение', 'предприятие', 'завод', 'фабрика', 'контора', 'штаб', 'управление',
+    'центр', 'пункт', 'база', 'лаборатория', 'институт', 'академия', 'атом', 'молекула', 'энергия',
+    'волна', 'частота', 'сигнал', 'канал', 'связь', 'сеть', 'экран', 'пульт', 'панель',
+    'кнопка', 'рычаг', 'штурвал', 'прибор', 'датчик', 'мотор', 'двигатель', 'топливо', 'кислород',
+    'воздух', 'вакуум', 'орбита', 'гравитация', 'радиация', 'температура', 'давление', 'уровень',
+    'риск', 'шанс', 'ошибка', 'проблема', 'задача', 'вопрос', 'ответ', 'решение', 'вывод', 'итог',
+    'результат', 'причина', 'следствие', 'факт', 'пример', 'опыт', 'знание', 'наука',
+    'техника', 'технология', 'машина', 'робот', 'компьютер', 'программа', 'код', 'файл', 'запись',
+    'данные', 'число', 'цифра', 'буква', 'бумага', 'документ', 'карта', 'схема', 'чертёж', 'чертеж',
+    'рисунок', 'фото', 'снимок', 'кадр', 'фильм', 'книга', 'страница', 'строка', 'текст', 'стих',
+  ].map((w) => w.toLowerCase()),
+)
+
+/** Интеръекции/крики: повтор ≥3 гласных подряд или типовой паттерн. */
+export function isInterjection(token: string): boolean {
+  const t = token.toLowerCase()
+  if (/[аеёиоуыэюя]{3,}/.test(t)) return true
+  if (/^(ай|ой|эй|ах|ох|ух|фу|тьфу|ба|бу|брр|тсс|шш|цц|чш)/.test(t) && t.length <= 5) return true
+  return false
+}
+
+/** Аббревиатура: все буквы заглавные (ЦУП, СССР, NASA) — не person. */
+export function isAbbrev(token: string): boolean {
+  const letters = token.replace(/[^A-Za-zА-Яа-яЁё]/g, '')
+  if (letters.length < 2) return false
+  return letters === letters.toUpperCase() && letters !== letters.toLowerCase()
+}
+
 /** Типичные «имя-подобные» окончания (мужские/женские имена). */
-const NAME_SUFFIXES = ['а', 'я', 'ей', 'ий', 'ай', 'ой', 'ин', 'ов', 'ев', 'ёв', 'ёк', 'ек', 'ок', 'ик', 'он', 'ен', 'ан', 'ас', 'ис', 'ос', 'ус', 'ил', 'ел', 'ал', 'ар', 'ер', 'ор']
+const NAME_SUFFIXES = ['а', 'я', 'ей', 'ий', 'ай', 'яй', 'ой', 'ин', 'ов', 'ев', 'ёв', 'ёк', 'ек', 'ок', 'ик', 'он', 'ен', 'ан', 'ас', 'ис', 'ос', 'ус', 'ил', 'ел', 'ал', 'ар', 'ер', 'ор']
 
 const endsWithAny = (s: string, list: string[]): boolean => list.some((x) => s.endsWith(x))
 
-/** Морфология «похоже на имя»: 2 — явно имя-подобно, 1 — нейтрально, -1 — явно не имя. */
+/**
+ * Морфология «похоже на имя»: 2 — явно имя-подобно, 1 — нейтрально, -1 — явно не имя.
+ * Короткое слово на согласную НЕ даёт +2 автоматически (ЦУП/мозг/шум/сейчас-подобные):
+ * только -а/-я/-ей/-ий и т.п. окончания, и только при наличии контекста в bucketOf.
+ */
 export function nameLikeness(token: string): number {
   const t = token.toLowerCase()
   if (t.length < 3) return -1
   if (endsWithAny(t, NON_NAME_SUFFIXES)) return -1
+  if (isInterjection(token)) return -1
+  if (COMMON_NOUN_STOP.has(t)) return -1
+  if (EVIDENCE_STOP.has(t)) return -1
+  if (isAbbrev(token)) return 1
   if (t.length <= 12 && endsWithAny(t, NAME_SUFFIXES)) return 2
-  if (t.length <= 9 && !'аяооеиыуюэ'.includes(t.slice(-1))) return 2
   return 1
 }
 
 export type ContextInfo = {
-  /** Глагол речи/действия рядом (до/после) — сильный сигнал персонажа. */
+  /** Субъект речи (a/b): токен перед или после глагола речи вне тире-реплики. */
   speechVerb: boolean
-  /** Адресация/звательная: тире реплики перед именем, «!» или «,» сразу после. */
+  /** Адресат (c): «— Федя!» / «— Федя, …» / «Ваня, послушай». */
   vocative: boolean
   /** Середина предложения (не начало). */
   midSentence: boolean
+  /** Токен — содержимое тире-реплики (не субъект и не адресат). */
+  replicaContent: boolean
 }
 
-/** Контекстные сигналы токена (O(1): смотрит соседние символы и 2 токена до/после). */
+/**
+ * Контекстные сигналы токена (O(1): окно 8 символов + 2 токена до/после).
+ *  - replicaContent: токен внутри тире-реплики до закрывающего тире («— Сейчас, — сказал он»);
+ *  - vocative: «— Федя!»/«— Федя?» (тире + '!'/'?') или «Федя, послушай» (запятая + императив);
+ *  - speechVerb: только вне реплики (субъект до/после глагола речи: «Федя сказал», «ответил Мозг»).
+ */
 export function contextInfo(text: string, start: number, end: number, tokensBefore: string[], tokensAfter: string[]): ContextInfo {
   const from = Math.max(0, start - 8)
   const rawBefore = text.slice(from, start)
@@ -133,13 +202,23 @@ export function contextInfo(text: string, start: number, end: number, tokensBefo
     /[—–]\s*$/.test(trimmed) ||
     /[«"„']\s*$/.test(trimmed) ||
     /\n[ \t]*$/.test(rawBefore)
-  const afterChar = text.slice(end, end + 2)
-  const vocative = /[—–]\s*$/.test(trimmed) || afterChar.startsWith('!') || afterChar.startsWith(',')
-  const prev = tokensBefore[tokensBefore.length - 1]?.toLowerCase() ?? ''
-  const prev2 = tokensBefore[tokensBefore.length - 2]?.toLowerCase() ?? ''
-  const nextTok = tokensAfter[0]?.toLowerCase() ?? ''
-  const speechVerb = SPEECH_VERBS.has(prev) || SPEECH_VERBS.has(prev2) || SPEECH_VERBS.has(nextTok)
-  return { speechVerb, vocative, midSentence: !isStart }
+  const after = text.slice(end, end + 6).replace(/^[ \t]+/, '')
+  const afterTok = tokensAfter[0]?.toLowerCase() ?? ''
+  const afterTok2 = tokensAfter[1]?.toLowerCase() ?? ''
+  const prevTok = tokensBefore[tokensBefore.length - 1]?.toLowerCase() ?? ''
+  const prevTok2 = tokensBefore[tokensBefore.length - 2]?.toLowerCase() ?? ''
+  const afterDash = /[—–][ \t]*[«"„']?[ \t]*$/.test(trimmed)
+  const speechVerbAdjacent =
+    SPEECH_VERBS.has(prevTok) || SPEECH_VERBS.has(prevTok2) || SPEECH_VERBS.has(afterTok) || SPEECH_VERBS.has(afterTok2)
+  // Конец реплики: «, — сказал» или «! — крикнул» / «? — спросила».
+  const closesReplica = /^,?[ \t]*[—–]/.test(after) || /^[!?…][ \t]*[—–]/.test(after)
+  // Содержимое реплики: тире перед токеном и реплика закрыта дальше (не адресат с !/?).
+  const replicaContent = afterDash && closesReplica && !/^[!?]/.test(after)
+  // Адресат: сразу после тире с '!'/'?' («— Федя!») ИЛИ «Имя, послушай/стой/…».
+  const vocative =
+    (afterDash && /^[!?]/.test(after)) || (after.startsWith(',') && IMPERATIVES.has(afterTok) && !afterDash)
+  const speechVerb = speechVerbAdjacent && !replicaContent
+  return { speechVerb, vocative, midSentence: !isStart, replicaContent }
 }
 
 /** Локативный контекст: перед токеном предлог «в/на/к/из/по/…». */
@@ -151,6 +230,8 @@ export function placeContextScore(tokensBefore: string[]): number {
 export type BucketInput = {
   /** Нормализованная поверхность (нижний регистр, ё→е). */
   norm: string
+  /** Исходная поверхность токена (для аббревиатур/криков). */
+  surface?: string
   nameLikeness: number
   context: ContextInfo
   placeContext: number
@@ -158,19 +239,28 @@ export type BucketInput = {
 
 /**
  * Итоговый bucket по сигналам; null → токен подавляется (не кандидат).
- * Приоритет: локативный контекст → place (даже если слово в стоп-листе: «в Земле»).
- * Персонаж: не в стоп-листе, имя-подобно и есть речевой/звательный/серединный сигнал.
+ * Приоритет: сильный person-контекст (речь/звательность) → person; иначе локатив → place;
+ * иначе подавление. Фильтры person: содержимое реплики, крики/интеръекции, аббревиатуры,
+ * обычные существительные.
  */
 export function bucketOf(input: BucketInput): CandidateBucket | null {
   const { norm, nameLikeness: nl, context: ctx, placeContext: pc } = input
+  const surface = input.surface ?? norm
+  const personOk =
+    !isAbbrev(surface) &&
+    !ctx.replicaContent &&
+    !EVIDENCE_STOP.has(norm) &&
+    !COMMON_NOUN_STOP.has(norm) &&
+    !isInterjection(surface) &&
+    nl > -1
+  if (personOk) {
+    const strong = (ctx.speechVerb ? 3 : 0) + (ctx.vocative ? 3 : 0)
+    const weak = ctx.midSentence ? 1 : 0
+    if (nl >= 2 && strong >= 3) return 'person'
+    if (nl >= 2 && strong >= 1 && weak >= 1) return 'person'
+    if (nl >= 1 && strong >= 3 && weak >= 1) return 'person'
+  }
   if (pc >= 3) return 'place'
-  if (EVIDENCE_STOP.has(norm)) return null
-  if (nl <= -1) return null
-  const strong = (ctx.speechVerb ? 3 : 0) + (ctx.vocative ? 3 : 0)
-  const weak = ctx.midSentence ? 1 : 0
-  if (nl >= 2 && strong >= 3) return 'person'
-  if (nl >= 2 && strong >= 1 && weak >= 1) return 'person'
-  if (nl >= 1 && strong >= 3 && weak >= 1) return 'person'
   return null
 }
 

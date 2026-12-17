@@ -354,7 +354,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Интерфейс',
       q: 'Что такое кандидаты в персонажи и места?',
-      a: 'Панель «Найдено в тексте» предлагает слова с заглавной буквы, которых ещё нет в реестре. Кандидаты разделены на два списка: «Кандидаты в персонажи» (имя-подобные слова в речевом или серединном контексте) и свёрнутый «Кандидаты в места» (слова в локативном контексте «в/на + название»). Служебные слова и слова в начале реплики больше не попадают в кандидаты, а склонённые формы уже зарегистрированных имён считаются упоминаниями. Кнопки «В персонажи» / «В места» / «Игнорировать» создают сущность или скрывают слово.',
+      a: 'Панель «Найдено в тексте» предлагает слова с заглавной буквы, которых ещё нет в реестре. Кандидаты разделены на два списка: «Кандидаты в персонажи» (имя-подобные слова в речевом или серединном контексте) и свёрнутый «Кандидаты в места» (слова в локативном контексте «в/на + название»). Служебные слова, крики и содержимое реплик («— Сейчас, — сказал он») больше не попадают в кандидаты, аббревиатуры и обычные существительные — тоже; склонённые формы уже зарегистрированных имён считаются упоминаниями. Кнопки «В персонажи» / «В места» / «Игнорировать» создают сущность или скрывают слово. Любое слово можно добавить вручную: выделите его в редакторе — в тулбаре появятся кнопки «В персонажи (из выделения)» и «В места (из выделения)».',
     },
 
 
@@ -710,7 +710,7 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     {
       group: 'Interface',
       q: 'What are character and place candidates?',
-      a: 'The "Found in the text" panel suggests capitalized words that are not yet in the registry. Candidates are split into two lists: "Character candidates" (name-like words in speech or mid-sentence context) and a collapsed "Place candidates" (words in locative context "в/на + name"). Function words and words at the start of a reply no longer become candidates, and inflected forms of already registered names count as mentions. The "To characters" / "To places" / "Ignore" buttons create an entity or hide the word.',
+      a: 'The "Found in the text" panel suggests capitalized words that are not yet in the registry. Candidates are split into two lists: "Character candidates" (name-like words in speech or mid-sentence context) and a collapsed "Place candidates" (words in locative context "в/на + name"). Function words, shouts and reply content no longer become candidates, nor do abbreviations and common nouns; inflected forms of already registered names count as mentions. Any word can be added manually: select it in the editor - the toolbar shows buttons to add it to characters or places. The "To characters" / "To places" / "Ignore" buttons create an entity or hide the word.',
     },
 
 

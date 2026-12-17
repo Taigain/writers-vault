@@ -26,6 +26,24 @@ export type FixtureCase = {
   registered?: { name: string; type: 'character' | 'location' }[]
 }
 
+/** Reject-сет П5: содержимое реплик, крики, аббревиатуры, обычные существительные → НЕ person. */
+export const REJECT_REPLICA_CASES: FixtureCase[] = [
+  { word: 'Сейчас', expect: 'reject', text: '— Сейчас, — сказал он. — Сейчас, — повторил он.' },
+  { word: 'Рядом', expect: 'reject', text: '— Рядом, — ответили они. — Рядом, — сказал он снова.' },
+  { word: 'Аaaaa', expect: 'reject', text: '— Аaaaa! — крикнул он. — Аaaaa! — снова крикнул он.' },
+  { word: 'ЦУП', expect: 'reject', text: 'ЦУП подтвердил. ЦУП ответил.' },
+  { word: 'Мозг', expect: 'reject', text: 'Мозг ответил. Мозг подсказал.' },
+  { word: 'Шум', expect: 'reject', text: 'Шум нарастал. Шум усилился.' },
+  { word: 'Логика', expect: 'reject', text: 'Логика подсказывала. Логика требовала.' },
+]
+
+/** Accept-кейсы П5: адресат-крик, субъект речи до/после глагола, звательная с императивом. */
+export const ACCEPT_CONTEXT_CASES: FixtureCase[] = [
+  { word: 'Федя', expect: 'person', text: '— Федя! — крикнул он. — Федя! — снова крикнул он.' },
+  { word: 'Беляй', expect: 'person', text: 'Ответил Беляй. Снова ответил Беляй.' },
+  { word: 'Ваня', expect: 'person', text: 'Ваня, послушай меня. Ваня, послушай ещё раз.' },
+]
+
 /** Reject-сет: только начало предложения/реплики в кавычках — НЕ person. */
 export const REJECT_CASES: FixtureCase[] = [
   { word: 'Вскоре', expect: 'reject', text: 'Вскоре всё стихло. Вскоре он вернулся.' },
@@ -92,6 +110,8 @@ export const LEMMA_CASES: FixtureCase[] = [
 export const ALL_FIXTURE_CASES: FixtureCase[] = [
   ...REJECT_CASES,
   ...REJECT_QUOTE_CASES,
+  ...REJECT_REPLICA_CASES,
+  ...ACCEPT_CONTEXT_CASES,
   ...NOT_PERSON_CASES,
   ...PERSON_CASES,
   ...REGISTERED_CASES,
