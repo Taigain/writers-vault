@@ -2,13 +2,17 @@
  * Локальный анализ текста без ИИ и без сети.
  *
  * Слои:
- *  - morph: правила русских падежных форм (муж/жен/несклоняемые);
+ *  - morph: правила русских падежных форм (муж/жен/несклоняемые) — lib/morph.ts;
  *  - gazetteer: сущности книги (персонажи, места) с формами и алиасами;
  *  - tokenize/match: токенизация с границами слов и поиск сущностей;
  *  - counters: счётчики по главам/сценам, первое/последнее появление, со-встречаемость;
- *  - candidates: capitalized-токены вне газеттира;
+ *  - candidates: capitalized-токены вне газеттира (фильтр начала предложения, лемма-группировка);
  *  - templates: предложения по карточке (возраст, родство, место, роль, внешность, событие).
  */
+
+import { forwardForms, reverseLemmas, normalizeYo } from './morph.ts'
+
+export { forwardForms, reverseLemmas, normalizeYo }
 
 export type EntityType = 'character' | 'location'
 
@@ -33,7 +37,7 @@ export type Counters = {
 
 export type CoOccurrence = { a: string; b: string; count: number }
 
-export type Candidate = { text: string; count: number; firstOffset: number }
+export type Candidate = { text: string; count: number; firstOffset: number; lemma?: string }
 
 export type TemplateKind = 'age' | 'kinship' | 'place' | 'role' | 'appearance' | 'event'
 
@@ -52,40 +56,9 @@ export type TemplateHit = {
   offset: number
 }
 
-const FEMALE_ENDINGS = ['а', 'я', 'ия', 'ья']
-const INDECLINABLE = ['о', 'е', 'и', 'у', 'ю', 'э', 'ы']
-
-/**
- * Падежные формы имени.
- * Мужские на согласный: +а/+я, +у/+ю, +ом/+ем, +е.
- * Женские на -а/-я: -а→-ы/-и, -а→-е, -а→-у, -а→-ой/-ей.
- * Несклоняемые на гласную (о/е/и/у/ю/э/ы): без изменений.
- */
+/** Падежные формы имени (делегирует в lib/morph.ts: беглая гласная, ё→е). */
 export function nameForms(name: string): string[] {
-  const n = name.trim()
-  if (!n) return []
-  const lower = n.toLowerCase()
-  const out = new Set<string>([n])
-  const last = lower.slice(-1)
-  if (INDECLINABLE.includes(last)) return [...out]
-  const isFemale = FEMALE_ENDINGS.some((e) => lower.endsWith(e))
-  if (isFemale) {
-    const stem = n.slice(0, -1)
-    const soft = lower.endsWith('я')
-    out.add(stem + (soft ? 'и' : 'ы'))
-    out.add(stem + 'е')
-    out.add(stem + 'у')
-    out.add(stem + (soft ? 'ей' : 'ой'))
-    return [...out]
-  }
-  out.add(n + 'а')
-  out.add(n + 'я')
-  out.add(n + 'у')
-  out.add(n + 'ю')
-  out.add(n + 'ом')
-  out.add(n + 'ем')
-  out.add(n + 'е')
-  return [...out]
+  return forwardForms(name)
 }
 
 /** Кириллица, латиница или цифра — символ слова. */
@@ -110,26 +83,35 @@ export function tokenize(text: string): Token[] {
   return out
 }
 
-/** Сборка газеттира: имя + алиасы + морф-формы. */
+/** Сборка газеттира: имя + алиасы + морф-формы; ключи нормализованы (нижний регистр, ё→е). */
 export function buildGazetteer(entities: GazEntity[]): Map<string, { entityId: string; type: EntityType }> {
   const map = new Map<string, { entityId: string; type: EntityType }>()
   for (const e of entities) {
     const bases = [e.name, ...e.aliases.map((a) => a.trim()).filter(Boolean)]
     for (const b of bases) {
-      for (const f of nameForms(b)) map.set(f.toLowerCase(), { entityId: e.id, type: e.type })
+      for (const f of nameForms(b)) map.set(normalizeYo(f), { entityId: e.id, type: e.type })
     }
   }
   return map
 }
 
-/** Поиск упоминаний сущностей в тексте. */
+/** Леммы газеттира (нормализованные: имена + алиасы) — для исключения склонённых форм. */
+export function buildGazetteerLemmas(entities: GazEntity[]): Set<string> {
+  const lem = new Set<string>()
+  for (const e of entities) {
+    for (const b of [e.name, ...e.aliases.map((a) => a.trim()).filter(Boolean)]) lem.add(normalizeYo(b))
+  }
+  return lem
+}
+
+/** Поиск упоминаний сущностей в тексте (токен нормализуется: ё→е, нижний регистр). */
 export function findMentions(
   text: string,
   gazetteer: Map<string, { entityId: string; type: EntityType }>,
 ): Mention[] {
   const out: Mention[] = []
   for (const tok of tokenize(text)) {
-    const hit = gazetteer.get(tok.text.toLowerCase())
+    const hit = gazetteer.get(normalizeYo(tok.text))
     if (hit) out.push({ entityId: hit.entityId, type: hit.type, start: tok.start, end: tok.end, form: tok.text })
   }
   return out
@@ -183,7 +165,7 @@ export function coOccurrence(
   return [...pairs.values()].sort((x, y) => y.count - x.count)
 }
 
-/** Стоп-лист кандидатов: служебные и частые слова, в т.ч. начинающие предложение. */
+/** Стоп-лист кандидатов: служебные и частые слова, в т.ч. начинающие предложение/реплику. */
 export const CANDIDATE_STOP = new Set(
   [
     'но', 'а', 'и', 'он', 'она', 'они', 'оно', 'это', 'этот', 'эта', 'эти', 'тот', 'та', 'те',
@@ -194,6 +176,13 @@ export const CANDIDATE_STOP = new Set(
     'пока', 'раз', 'нет', 'да', 'не', 'ни', 'бы', 'же', 'ли', 'вот', 'ведь', 'для', 'при',
     'без', 'над', 'под', 'про', 'его', 'её', 'их', 'мой', 'моя', 'наш', 'ваш', 'свой', 'сам',
     'сама', 'само', 'сами', 'был', 'была', 'были', 'было', 'будет', 'может', 'надо', 'нужно',
+    // Частые начала реплик/предложений (чтобы не всплывали кандидатами в диалогах):
+    'спасибо', 'значит', 'наверное', 'конечно', 'возможно', 'правда', 'верно', 'хорошо',
+    'ладно', 'точно', 'ясно', 'понятно', 'послушай', 'слушай', 'смотри', 'погоди', 'подожди',
+    'давай', 'давайте', 'извини', 'прости', 'прошу', 'пожалуйста', 'здравствуй', 'здравствуйте',
+    'привет', 'прощай', 'прощайте', 'пока', 'дальше', 'впрочем', 'однако', 'итак', 'кстати',
+    'наконец', 'вдобавок', 'напротив', 'наоборот', 'похоже', 'видимо', 'очевидно', 'разумеется',
+    'безусловно', 'несомненно', 'наверняка', 'вероятно', 'кажется', 'думаю', 'скажи', 'скажу',
     'the', 'and', 'but', 'when', 'then', 'if', 'what', 'who', 'how', 'one', 'two', 'all',
   ].map((w) => w.toLowerCase()),
 )
@@ -208,43 +197,228 @@ const PLACE_STOP = new Set(
 )
 
 /**
- * Кандидаты в сущности: слова с заглавной буквы вне газеттира, freq >= 2.
- * Lowercase-токены никогда не кандидаты; группировка по нормализованной форме,
- * для отображения сохраняется оригинальный регистр (первое вхождение).
- * Газеттир (с морф-формами, без учёта регистра) исключается — склонённые имена
- * зарегистрированных персонажей/мест считаются упоминаниями, а не кандидатами.
- * Слово сразу после терминатора предложения считается началом предложения
- * и не засчитывается (эвристика против «Он», «Потом»).
+ * Начало предложения (или реплики): перед токеном — терминатор (.!?…),
+ * начало строки или тире реплики (— / –) после пробела/начала.
+ * Запятая/кавычка/двоеточие/скобка НЕ считаются началом предложения.
+ */
+/**
+ * Начало предложения (или реплики): перед токеном — терминатор (.!?…),
+ * начало строки или тире реплики (— / –) после пробела/начала.
+ * Запятая/кавычка/двоеточие/скобка НЕ считаются началом предложения.
+ * O(1): читаем только ограниченный контекст перед токеном (до 8 символов).
+ */
+export function isSentenceStartAt(text: string, pos: number): boolean {
+  if (pos <= 0) return true
+  const from = Math.max(0, pos - 8)
+  const rawBefore = text.slice(from, pos)
+  if (/^\s*$/.test(rawBefore)) return true // перед токеном только пробелы/новые строки (начало строки/текста)
+  const before = rawBefore.replace(/[ \t]+$/, '')
+  if (/\n/.test(rawBefore)) {
+    const afterNl = rawBefore.slice(rawBefore.lastIndexOf('\n') + 1)
+    if (/^[ \t]*$/.test(afterNl)) return true
+  }
+  if (/[.!?…]["»”'()\]]*$/.test(before)) return true
+  if (/[—–]\s*$/.test(before)) return true
+  return false
+}
+
+/**
+ * Кандидаты в сущности: capitalized-токены вне газеттира, freq >= 2.
+ * Lowercase-токены никогда не кандидаты.
+ * Исключение газеттира — по формам И по леммам (reverseLemmas ∩ gazetteerLemmas):
+ * склонённая форма зарегистрированного имени («Петра» при «Пётр») — упоминание, не кандидат.
+ * Токен засчитывается ТОЛЬКО если есть >= 1 вхождение с заглавной ВНУТРИ предложения
+ * (не в начале); токены только в начале предложения/реплики — не кандидаты.
+ * Лемма-группировка: поверхности с общей леммой-гипотезой объединяются в одного кандидата
+ * (отображение — наиболее частая поверхность, в поле lemma — нормализованная лемма).
  */
 export function findCandidates(
   text: string,
   gazetteer: Map<string, { entityId: string; type: EntityType }>,
   ignore: Set<string> = new Set(),
+  gazetteerLemmas: Set<string> = new Set(),
 ): Candidate[] {
-  const acc = new Map<string, { text: string; count: number; firstOffset: number }>()
-  for (const tok of tokenize(text)) {
+  const acc = new Map<string, { text: string; count: number; firstOffset: number; inner: number }>()
+  const tokens = tokenize(text)
+  for (const tok of tokens) {
     const firstCh = tok.text[0]
     if (!firstCh || firstCh !== firstCh.toUpperCase() || firstCh === firstCh.toLowerCase()) continue
-    const lower = tok.text.toLowerCase()
-    if (lower.length < 3) continue
-    if (CANDIDATE_STOP.has(lower)) continue
-    if (PLACE_STOP.has(lower)) continue
-    if (ignore.has(lower)) continue
-    if (gazetteer.has(lower)) continue
-    const before = text.slice(Math.max(0, tok.start - 3), tok.start)
-    if (/[.!?…]\s*$/.test(before)) continue
-    const cur = acc.get(lower)
-    if (cur) cur.count += 1
-    else acc.set(lower, { text: tok.text, count: 1, firstOffset: tok.start })
+    const norm = normalizeYo(tok.text)
+    if (norm.length < 3) continue
+    if (CANDIDATE_STOP.has(norm)) continue
+    if (PLACE_STOP.has(norm)) continue
+    if (ignore.has(norm)) continue
+    if (gazetteer.has(norm)) continue
+    if (gazetteerLemmas.size > 0 && reverseLemmas(tok.text).some((l) => gazetteerLemmas.has(l))) continue
+    const startOfSentence = isSentenceStartAt(text, tok.start)
+    const cur = acc.get(norm)
+    if (cur) {
+      cur.count += 1
+      if (!startOfSentence) cur.inner += 1
+    } else {
+      acc.set(norm, { text: tok.text, count: 1, firstOffset: tok.start, inner: startOfSentence ? 0 : 1 })
+    }
   }
-  return [...acc.entries()]
-    .filter(([, v]) => v.count >= 2)
-    .map(([, v]) => ({ text: v.text, count: v.count, firstOffset: v.firstOffset }))
+
+  // Лемма-группировка (O(n)): индекс лемма→поверхности, затем объединение связанных.
+  const cands = [...acc.entries()].filter(([, v]) => v.inner >= 1)
+  const lemmaToSurfaces = new Map<string, string[]>()
+  for (const [surf] of cands) {
+    for (const l of reverseLemmas(surf)) {
+      const arr = lemmaToSurfaces.get(l)
+      if (arr) arr.push(surf)
+      else lemmaToSurfaces.set(l, [surf])
+    }
+  }
+  const parent = new Map<string, string>()
+  const find = (x: string): string => {
+    let r = x
+    while (parent.get(r) && parent.get(r) !== r) r = parent.get(r) as string
+    parent.set(x, r)
+    return r
+  }
+  const union = (a: string, b: string) => {
+    const ra = find(a)
+    const rb = find(b)
+    if (ra !== rb) parent.set(ra, rb)
+  }
+  for (const [, arr] of lemmaToSurfaces) {
+    if (arr.length < 2) continue
+    for (let k = 1; k < arr.length; k++) union(arr[0], arr[k])
+  }
+  const groups = new Map<string, { text: string; count: number; firstOffset: number; norm: string; multi: boolean }>()
+  for (const [norm, v] of cands) {
+    const root = find(norm)
+    const g = groups.get(root)
+    if (g) {
+      g.count += v.count
+      g.multi = true
+      if (v.count > groups.get(root)!.count - v.count) {
+        // самая частая поверхность — отображение
+      }
+    } else {
+      groups.set(root, { text: v.text, count: v.count, firstOffset: v.firstOffset, norm, multi: false })
+    }
+  }
+  // Для многочленных групп — отображение по самой частой поверхности, лемма — предпочитаем форму на -а/-я.
+  const merged: Candidate[] = []
+  for (const [root, g] of groups) {
+    if (!g.multi) {
+      merged.push({ text: g.text, count: g.count, firstOffset: g.firstOffset })
+      continue
+    }
+    const surfaces = [...acc.keys()].filter((n) => find(n) === root && (acc.get(n)?.inner ?? 0) >= 1)
+    let best = surfaces[0]
+    for (const s of surfaces) {
+      if ((acc.get(s)?.count ?? 0) > (acc.get(best)?.count ?? 0)) best = s
+    }
+    // Лемма группы: общая гипотеза (встречается у >=2 поверхностей), предпочитая -а/-я.
+    const lemCount = new Map<string, number>()
+    for (const s of surfaces) {
+      for (const l of reverseLemmas(s)) lemCount.set(l, (lemCount.get(l) ?? 0) + 1)
+    }
+    const shared = [...lemCount.entries()].filter(([, n]) => n >= 2).map(([l]) => l)
+    const lemma =
+      shared.find((l) => l.endsWith('я')) ??
+      shared.find((l) => l.endsWith('а')) ??
+      shared[0] ??
+      reverseLemmas(best)[0] ??
+      best
+    const rep = acc.get(best)!
+    merged.push({ text: rep.text, count: g.count, firstOffset: Math.min(g.firstOffset, rep.firstOffset), lemma })
+  }
+  return merged
+    .filter((c) => c.count >= 2)
     .sort((a, b) => b.count - a.count || a.firstOffset - b.firstOffset)
 }
 
 const KINSHIP = ['брат', 'сестра', 'мать', 'отец', 'сын', 'дочь', 'жена', 'муж', 'дядя', 'тётя', 'дед', 'бабка']
-const APPEARANCE = ['высокий', 'низкий', 'худой', 'полный', 'бледный', 'рыжий', 'седой', 'смуглый', 'красивый', 'старый', 'молодой']
+
+/** Курируемый лексикон ролей/титулов/профессий/архетипов (~100 реально полезных для писателя). */
+export const ROLE_LEXICON = new Set([
+  'король', 'королева', 'принц', 'принцесса', 'император', 'императрица', 'князь', 'княгиня',
+  'царь', 'царица', 'барон', 'баронесса', 'граф', 'графиня', 'герцог', 'герцогиня', 'маркиз',
+  'виконт', 'лорд', 'леди', 'рыцарь', 'паладин', 'капитан', 'адмирал', 'генерал', 'полковник',
+  'майор', 'лейтенант', 'сержант', 'офицер', 'солдат', 'командир', 'командующий', 'наёмник',
+  'страж', 'стражник', 'телохранитель', 'охранник', 'воин', 'ратник', 'ополченец', 'ветеран',
+  'врач', 'доктор', 'медик', 'хирург', 'фельдшер', 'санитар', 'знахарь', 'знахарка', 'травник',
+  'алхимик', 'аптекарь', 'биолог', 'инженер', 'механик', 'электрик', 'пилот', 'космонавт',
+  'испытатель', 'навигатор', 'штурман', 'лоцман', 'капитан', 'боцман', 'матрос', 'корсар',
+  'пират', 'контрабандист', 'купец', 'торговец', 'лавочник', 'меняла', 'ростовщик', 'банкир',
+  'казначей', 'сборщик', 'мытарь', 'кузнец', 'гончар', 'ткач', 'портной', 'сапожник', 'пекарь',
+  'мясник', 'рыбак', 'охотник', 'лесник', 'егерь', 'пастух', 'фермер', 'крестьянин', 'пахарь',
+  'садовник', 'повар', 'горничная', 'слуга', 'управляющий', 'приказчик', 'хозяин', 'хозяйка',
+  'трактирщик', 'корчмарь', 'шинкарь', 'жрец', 'жрица', 'монах', 'монахиня', 'отшельник',
+  'послушник', 'епископ', 'кардинал', 'патриарх', 'пророк', 'провидец', 'гадалка', 'ведьма',
+  'колдун', 'чародей', 'волшебник', 'маг', 'некромант', 'инквизитор', 'палач', 'тюремщик',
+  'надзиратель', 'судья', 'прокурор', 'адвокат', 'нотариус', 'следователь', 'дознаватель',
+  'сыщик', 'детектив', 'шпион', 'разведчик', 'лазутчик', 'диверсант', 'вор', 'убийца',
+  'разбойник', 'бандит', 'мошенник', 'авантюрист', 'картёжник', 'игрок', 'наставник',
+  'учитель', 'профессор', 'учёный', 'магистр', 'студент', 'ученик', 'подмастерье', 'бард',
+  'менестрель', 'летописец', 'хронист', 'писец', 'поэт', 'певец', 'музыкант', 'актёр',
+  'режиссёр', 'художник', 'скульптор', 'архитектор', 'картограф', 'астролог', 'часовщик',
+  'ювелир', 'оружейник', 'бронник', 'кораблестроитель', 'старейшина', 'вождь', 'шаман',
+  'оракул', 'дипломат', 'посол', 'советник', 'министр', 'герой', 'героиня', 'злодей',
+  'антагонист', 'протагонист', 'избранный', 'изгнанник', 'изгой', 'отступник', 'беглец',
+  'пленник', 'раб', 'невольник', 'сирота', 'наследник', 'наследница', 'правитель',
+  'владыка', 'повелитель', 'господин', 'госпожа', 'мастер', 'старшина', 'архонт', 'стратег',
+])
+
+/** Курируемый лексикон прилагательных внешности (~45). */
+export const APPEARANCE_LEXICON = new Set([
+  'рыжий', 'рыжая', 'седой', 'седая', 'русый', 'русая', 'брюнет', 'брюнетка', 'шатен', 'шатенка',
+  'блондин', 'блондинка', 'лысый', 'лысая', 'бородатый', 'усатый', 'веснушчатый', 'рябой',
+  'хромой', 'хромоногий', 'горбатый', 'сутулый', 'плечистый', 'широкоплечий', 'узкоплечий',
+  'коренастый', 'долговязый', 'жилистый', 'мускулистый', 'тучный', 'худой', 'тощий', 'худощавый',
+  'полный', 'упитанный', 'измождённый', 'изможденный', 'бледный', 'смуглый', 'загорелый',
+  'румяный', 'голубоглазый', 'кареглазый', 'черноглазый', 'сероглазый', 'зеленоглазый',
+  'большеглазый', 'узкоглазый', 'одноглазый', 'кривой', 'косой', 'щербатый', 'беззубый',
+  'морщинистый', 'юный', 'молодой', 'старый', 'пожилой', 'древний', 'величавый',
+  'представительный', 'невзрачный', 'неприметный', 'яркий', 'броский', 'эффектный',
+  'импозантный', 'грозный', 'суровый', 'высокий', 'низкий', 'высокая', 'низкая', 'красивый',
+  'красивая', 'некрасивый', 'статная', 'статный', 'стройный', 'стройная', 'тонкий', 'толстый',
+])
+
+/** Приведение прилагательного/роли к словарной (мужской) форме для сверки с лексиконом. */
+function lexiconBase(word: string): string {
+  const w = normalizeYo(word)
+  if (w.endsWith('ая') || w.endsWith('яя')) return w.slice(0, -2) + (w.endsWith('яя') ? 'ий' : 'ый')
+  if (w.endsWith('ой')) return w.slice(0, -2) + 'ый'
+  if (w.endsWith('ая')) return w.slice(0, -2) + 'ый'
+  if (w.endsWith('ый') || w.endsWith('ий')) return w
+  if (w.endsWith('а') && w.length > 4) return w.slice(0, -1)
+  return w
+}
+
+/** true, если слово (в любой родовой/падежной форме) входит в лексикон ролей. */
+export function isRole(word: string): boolean {
+  const w = normalizeYo(word)
+  if (ROLE_LEXICON.has(w)) return true
+  if (w.endsWith('а') && w.length > 4 && ROLE_LEXICON.has(w.slice(0, -1))) return true
+  if (w.endsWith('ы') || w.endsWith('и')) {
+    const a = w.slice(0, -1) + 'а'
+    if (ROLE_LEXICON.has(a)) return true
+  }
+  if (w.endsWith('е') || w.endsWith('у')) {
+    const a = w.slice(0, -1) + 'а'
+    if (ROLE_LEXICON.has(a)) return true
+  }
+  return false
+}
+
+/** true, если слово (с родовыми/падежными формами) входит в лексикон внешности. */
+export function isAppearance(word: string): boolean {
+  const w = normalizeYo(word)
+  if (APPEARANCE_LEXICON.has(w)) return true
+  if (APPEARANCE_LEXICON.has(lexiconBase(word))) return true
+  if (w.endsWith('ой') || w.endsWith('ым') || w.endsWith('ом') || w.endsWith('ого') || w.endsWith('ему') || w.endsWith('ую') || w.endsWith('ий') || w.endsWith('его')) {
+    const stem = w.replace(/(ой|ым|ом|ого|ему|ую|ий|его)$/, '')
+    for (const e of ['ый', 'ий', 'ой']) if (APPEARANCE_LEXICON.has(stem + e)) return true
+    if (APPEARANCE_LEXICON.has(stem)) return true
+  }
+  return false
+}
+
 const EVENT_MARKERS = ['утром', 'вечером', 'ночью', 'на рассвете', 'через год', 'через месяц', 'на следующий день']
 
 function snippet(text: string, start: number, end: number): string {
@@ -289,20 +463,49 @@ export function extractTemplates(text: string, entities: GazEntity[]): TemplateH
   const nameToDisplay = new Map<string, string>()
   for (const e of entities) {
     for (const f of nameForms(e.name)) {
-      names.add(f.toLowerCase())
-      if (!nameToDisplay.has(f.toLowerCase())) nameToDisplay.set(f.toLowerCase(), e.name)
+      names.add(normalizeYo(f))
+      if (!nameToDisplay.has(normalizeYo(f))) nameToDisplay.set(normalizeYo(f), e.name)
     }
     for (const a of e.aliases) {
       for (const f of nameForms(a)) {
-        names.add(f.toLowerCase())
-        if (!nameToDisplay.has(f.toLowerCase())) nameToDisplay.set(f.toLowerCase(), e.name)
+        names.add(normalizeYo(f))
+        if (!nameToDisplay.has(normalizeYo(f))) nameToDisplay.set(normalizeYo(f), e.name)
       }
     }
   }
+  // Леммы имён: склонённые формы, не попавшие в forwardForms (беглая гласная и пр.), тоже исключаем.
+  for (const e of entities) {
+    for (const b of [e.name, ...e.aliases]) {
+      const nl = normalizeYo(b)
+      if (!nameToDisplay.has(nl)) nameToDisplay.set(nl, e.name)
+    }
+  }
   const tokens = tokenize(text)
-  const lower = (s: string) => s.toLowerCase()
-  const targetOf = (tok: string) => nameToDisplay.get(lower(tok)) ?? ''
-  const isSentenceStart = (start: number) => /[.!?…]\s*$/.test(text.slice(Math.max(0, start - 3), start))
+  const lower = (s: string) => normalizeYo(s)
+  const nameCache = new Map<string, boolean>()
+  const isNameToken = (tok: string) => {
+    const nl = lower(tok)
+    const cached = nameCache.get(nl)
+    if (cached !== undefined) return cached
+    let res = names.has(nl)
+    if (!res) res = reverseLemmas(tok).some((l) => names.has(l) || nameToDisplay.has(l))
+    nameCache.set(nl, res)
+    return res
+  }
+  const targetCache = new Map<string, string>()
+  const targetOf = (tok: string) => {
+    const nl = lower(tok)
+    const cached = targetCache.get(nl)
+    if (cached !== undefined) return cached
+    let hit = nameToDisplay.get(nl) ?? ''
+    if (!hit) {
+      const lem = reverseLemmas(tok).find((l) => nameToDisplay.has(l))
+      hit = lem ? (nameToDisplay.get(lem) as string) : ''
+    }
+    targetCache.set(nl, hit)
+    return hit
+  }
+  void isNameToken
 
   for (let i = 0; i < tokens.length; i++) {
     const w = lower(tokens[i].text)
@@ -333,7 +536,7 @@ export function extractTemplates(text: string, entities: GazEntity[]): TemplateH
     }
 
     // Родство: «брат/сестра/… + Имя»
-    if (KINSHIP.includes(w) && i + 1 < tokens.length && names.has(lower(tokens[i + 1].text))) {
+    if (KINSHIP.includes(w) && i + 1 < tokens.length && isNameToken(tokens[i + 1].text)) {
       hits.push({
         kind: 'kinship',
         field: 'relations',
@@ -352,8 +555,8 @@ export function extractTemplates(text: string, entities: GazEntity[]): TemplateH
       const nxLow = lower(nx)
       const okCap = isCapitalized(nx)
       const notStop = !CANDIDATE_STOP.has(nxLow) && !PLACE_STOP.has(nxLow)
-      const notName = !names.has(nxLow)
-      const notStart = !isSentenceStart(tokens[i].start)
+      const notName = !isNameToken(nx)
+      const notStart = !isSentenceStartAt(text, tokens[i].start)
       if (okCap && nx.length >= 3 && notStop && notName && notStart) {
         hits.push({
           kind: 'place',
@@ -368,8 +571,8 @@ export function extractTemplates(text: string, entities: GazEntity[]): TemplateH
       }
     }
 
-    // Внешность: прилагательное + имя
-    if (APPEARANCE.includes(w) && i + 1 < tokens.length && names.has(lower(tokens[i + 1].text))) {
+    // Внешность: прилагательное из лексикона + имя
+    if (isAppearance(w) && i + 1 < tokens.length && isNameToken(tokens[i + 1].text)) {
       hits.push({
         kind: 'appearance',
         field: 'appearance',
@@ -382,11 +585,11 @@ export function extractTemplates(text: string, entities: GazEntity[]): TemplateH
       })
     }
 
-    // Роль-аппозиция: «Имя, король» / «Имя — король»
-    if (names.has(w) && i + 1 < tokens.length) {
+    // Роль-аппозиция: «Имя, король» / «Имя — король» (роль из лексикона)
+    if (isNameToken(tokens[i].text) && i + 1 < tokens.length) {
       const sep = text.slice(tokens[i].end, tokens[i + 1].start)
       const role = tokens[i + 1].text
-      if (/^[,\s—-]+$/.test(sep) && role.length >= 3 && !CANDIDATE_STOP.has(lower(role)) && !names.has(lower(role))) {
+      if (/^[,\s—-]+$/.test(sep) && role.length >= 3 && isRole(role) && !isNameToken(role)) {
         hits.push({
           kind: 'role',
           field: 'role',

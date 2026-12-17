@@ -7,6 +7,7 @@ import { useLang } from '@/lib/useLang'
 import { usePremium } from '@/components/LicenseProvider'
 import {
   buildGazetteer,
+  buildGazetteerLemmas,
   findMentions,
   findCandidates,
   extractTemplates,
@@ -58,8 +59,12 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
   const [sugLimit, setSugLimit] = useState(SUG_LIMIT)
 
   const gazetteer = useMemo(() => buildGazetteer(entities), [entities])
+  const gazetteerLemmas = useMemo(() => buildGazetteerLemmas(entities), [entities])
   const ignoreSet = useMemo(() => new Set(ignored.map((w) => w.toLowerCase())), [ignored])
-  const candidates = useMemo(() => findCandidates(content, gazetteer, ignoreSet), [content, gazetteer, ignoreSet])
+  const candidates = useMemo(
+    () => findCandidates(content, gazetteer, ignoreSet, gazetteerLemmas),
+    [content, gazetteer, ignoreSet, gazetteerLemmas],
+  )
   const mentions = useMemo(() => findMentions(content, gazetteer), [content, gazetteer])
 
   const dismissedSet = useMemo(
@@ -234,6 +239,7 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
               <div key={c.text} className="flex items-center gap-2 flex-wrap text-xs" data-candidate={c.text}>
                 <span className="font-bold">{c.text}</span>
                 <span style={{ color: 'var(--soft)' }}>×{c.count}</span>
+                {c.lemma && <span className="chip" title={c.lemma} data-candidate-lemma={c.lemma}>{c.lemma}</span>}
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"

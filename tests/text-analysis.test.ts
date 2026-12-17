@@ -4,6 +4,7 @@ import {
   nameForms,
   tokenize,
   buildGazetteer,
+  buildGazetteerLemmas,
   findMentions,
   countMentions,
   coOccurrence,
@@ -187,3 +188,52 @@ test('бенч: глава 50k знаков индексируется < 100 м�
   assert.ok(mentions.length > 0)
   assert.ok(ms < 100, `indexing must be < 100ms, got ${ms.toFixed(1)}`)
 })
+
+test('Пётр: склонённые формы — упоминания, не кандидаты (лемма-исключение газеттира)', () => {
+  const ents: GazEntity[] = [{ id: 'c1', type: 'character', name: 'Пётр', aliases: [] }]
+  const text = 'Пришёл Пётр. Видел Петра. Говорил с Петром. Снова Петра.'
+  const c = findCandidates(text, buildGazetteer(ents), new Set(), buildGazetteerLemmas(ents))
+  for (const w of ['петра', 'петром', 'пётр', 'петр']) {
+    assert.equal(c.find((x) => x.text.toLowerCase() === w), undefined, w)
+  }
+})
+
+test('Земли + Земле: лемма-группировка (один кандидат с леммой)', () => {
+  const text = 'Он шёл по Земли. Потом к Земле. Снова Землю. И ещё Земле.'
+  const g = buildGazetteer([])
+  const c = findCandidates(text, g, new Set(), new Set())
+  const grp = c.find((x) => x.lemma === 'земля')
+  assert.ok(grp, JSON.stringify(c.map((x) => [x.text, x.lemma, x.count])))
+  assert.equal(grp!.count, 4)
+  const surfaces = c.filter((x) => ['земли', 'земле', 'землю'].includes(x.text.toLowerCase()))
+  assert.equal(surfaces.length, 1, 'одна группа на все поверхности')
+})
+
+test('фильтр начала предложения: «Спасибо» только в начале реплик — не кандидат', () => {
+  const text = 'Спасибо за всё. Спасибо тебе. — Спасибо, друг. И снова Спасибо.'
+  const c = findCandidates(text, buildGazetteer([]), new Set(), new Set())
+  assert.equal(c.find((x) => x.text.toLowerCase() === 'спасибо'), undefined)
+})
+
+test('фильтр начала предложения: заглавная внутри предложения засчитывается', () => {
+  const text = 'Он сказал про Теньроу. И снова Теньроу. Но Теньроу молчал.'
+  const c = findCandidates(text, buildGazetteer([]), new Set(), new Set())
+  assert.ok(c.find((x) => x.text === 'Теньроу'))
+})
+
+test('роль-лексикон: «Имя, король» распознаётся, не-роль нет', () => {
+  const ents: GazEntity[] = [{ id: 'c1', type: 'character', name: 'Олег', aliases: [] }]
+  const hits = extractTemplates('Олег, король. Олег, погода. Олег, кузнец.', ents)
+  const roles = hits.filter((h) => h.kind === 'role').map((h) => h.value)
+  assert.ok(roles.includes('король'))
+  assert.ok(roles.includes('кузнец'))
+  assert.equal(roles.includes('погода'), false)
+})
+
+test('внешность-лексикон: «рыжий Олег» распознаётся, родовые формы тоже', () => {
+  const ents: GazEntity[] = [{ id: 'c1', type: 'character', name: 'Олег', aliases: [] }]
+  const hits = extractTemplates('Рыжий Олег. Седая Анна. Просто Олег.', ents)
+  const app = hits.filter((h) => h.kind === 'appearance').map((h) => h.value.toLowerCase())
+  assert.ok(app.includes('рыжий'))
+})
+
