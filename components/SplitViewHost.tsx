@@ -15,6 +15,10 @@ import type { DictMap } from '@/lib/dict'
 
 type Props = {
   bookId: string
+  /** Текущий контент активной вкладки (левая колонка; сжимается при активном сплите). */
+  children: React.ReactNode
+  /** Заголовок левой колонки (имя вкладки) — для компактных табов. */
+  leftLabel?: string
   chapters: { id: string; name: string }[]
   scenes: { id: string; name: string }[]
   notes: { id: string; name: string }[]
@@ -31,6 +35,8 @@ type Props = {
 
 export default function SplitViewHost({
   bookId,
+  children,
+  leftLabel,
   chapters,
   scenes,
   notes,
@@ -45,17 +51,14 @@ export default function SplitViewHost({
   characterOptions,
 }: Props) {
   const lift: SplitLift = useSplitLift()
-  // Контекст левой панели: текущая глава; если её нет — первая доступная глава (иначе персист).
-  const leftPane: PaneRef | null =
-    lift.left ?? (chapters[0] ? { kind: 'chapter', id: chapters[0].id } : null)
   const [pickerOpen, setPickerOpen] = useState(false)
 
-  // Кнопка сплита в тулбаре редактора диспатчит событие — открываем пикер правой панели.
+  // Кнопка сплита в тулбаре редактора диспатчит событие — тогглит active (открытие → right=null, колонка «+»).
   useEffect(() => {
-    const onOpen = () => setPickerOpen(true)
+    const onOpen = () => lift.toggleSplit()
     window.addEventListener('wv-split-open', onOpen)
     return () => window.removeEventListener('wv-split-open', onOpen)
-  }, [])
+  }, [lift])
 
   const renderPane = (ref: PaneRef): React.ReactNode => {
     if (ref.kind === 'chapter') {
@@ -98,25 +101,26 @@ export default function SplitViewHost({
         bookId={bookId}
         character={ch}
         allCharacters={fullCharacters}
-        onClose={() => lift.setRight(null)}
+        onClose={() => lift.toggleSplit()}
       />
     )
   }
 
   return (
-    <>
-      <SplitView
-        bookId={bookId}
-        renderPane={renderPane}
-        picker={{ chapters, scenes, notes, characters }}
-        pickerOpen={pickerOpen}
-        onPickerOpenChange={setPickerOpen}
-        leftRef={leftPane}
-        onLeftChange={lift.setLeft}
-        right={lift.right}
-        onRightChange={lift.setRight}
-      />
-    </>
+    <SplitView
+      bookId={bookId}
+      leftLabel={leftLabel}
+      renderPane={renderPane}
+      picker={{ chapters, scenes, notes, characters }}
+      pickerOpen={pickerOpen}
+      onPickerOpenChange={setPickerOpen}
+      activeProp={lift.active}
+      onActiveChange={lift.setActive}
+      right={lift.right}
+      onRightChange={lift.setRight}
+    >
+      {children}
+    </SplitView>
   )
 }
 

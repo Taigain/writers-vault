@@ -2,11 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeftRight, Maximize2, Minimize2, X, Search } from 'lucide-react'
+import { Maximize2, Minimize2, X, Search } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import {
   clampRatio,
-  DEFAULT_RATIO,
   modeForWidth,
   splitKey,
   restoreSplit,
@@ -18,6 +17,10 @@ import {
 
 type Props = {
   bookId: string
+  /** Текущий контент активной вкладки (левая колонка; сжимается при активном сплите). */
+  children: React.ReactNode
+  /** Заголовок левой колонки (имя вкладки) — для компактных табов. */
+  leftLabel?: string
   renderPane: (ref: PaneRef) => React.ReactNode
   picker: {
     chapters: { id: string; name: string }[]
@@ -25,27 +28,33 @@ type Props = {
     notes: { id: string; name: string }[]
     characters: { id: string; name: string }[]
   }
-  /** Управляемый флаг пикера (кнопка сплита в тулбаре редактора). */
+  /** Управляемый флаг пикера (кнопка «+» / кнопка сплита в тулбаре). */
   pickerOpen?: boolean
   onPickerOpenChange?: (v: boolean) => void
-  /** Поднятое в провайдер правое состояние (lift): если задано, используется вместо локального. */
+  /** Поднятое в провайдер состояние сплита (lift): если задано, используется вместо локального. */
+  activeProp?: boolean
+  onActiveChange?: (a: boolean) => void
   right?: PaneRef | null
   onRightChange?: (r: PaneRef | null) => void
-  /** Поднятая в провайдер левая панель (текущая глава контекста). */
-  leftRef?: PaneRef | null
-  onLeftChange?: (l: PaneRef) => void
 }
 
+/**
+ * Инлайн-сплит рабочей зоны: при !active рендерит children на всю ширину;
+ * при active — flex-row [children (ratio), divider, правая панель].
+ * Закрытие (× / повторная кнопка / Esc) возвращает children на всю ширину.
+ */
 export default function SplitView({
   bookId,
+  children,
+  leftLabel,
   renderPane,
   picker,
-  pickerOpen,
+  pickerOpen: pickerOpenProp,
   onPickerOpenChange,
+  activeProp,
+  onActiveChange,
   right: rightProp,
   onRightChange,
-  leftRef,
-  onLeftChange,
 }: Props) {
   const { t } = useLang()
   const [state, setState] = useState<SplitState>(() => {
@@ -55,16 +64,9 @@ export default function SplitView({
       return restoreSplit(null)
     }
   })
-  // Поднятое правое состояние (если провайдер его передал) — иначе локальное.
+  // Поднятое состояние (если провайдер его передал) — иначе локальное.
   const right: PaneRef | null = rightProp !== undefined ? rightProp : state.right
-  const left: PaneRef = leftRef ?? state.left
-  const setLeft = useCallback(
-    (l: PaneRef) => {
-      if (onLeftChange) onLeftChange(l)
-      setState((s) => ({ ...s, left: l }))
-    },
-    [onLeftChange],
-  )
+  const active: boolean = activeProp !== undefined ? activeProp : state.active
   const setRight = useCallback(
     (r: PaneRef | null) => {
       if (onRightChange) onRightChange(r)
@@ -72,7 +74,17 @@ export default function SplitView({
     },
     [onRightChange],
   )
-  const syncedState: SplitState = rightProp !== undefined ? { ...state, right: rightProp } : state
+  const setActive = useCallback(
+    (a: boolean) => {
+      if (onActiveChange) onActiveChange(a)
+      setState((s) => ({ ...s, active: a }))
+    },
+    [onActiveChange],
+  )
+  const syncedState: SplitState =
+    rightProp !== undefined || activeProp !== undefined
+      ? { ...state, right, active }
+      : state
   const [maximized, setMaximized] = useState<'left' | 'right' | null>(null)
   const [pickerTab, setPickerTab] = useState<PaneKind>('scene')
   const [query, setQuery] = useState('')
@@ -89,7 +101,7 @@ export default function SplitView({
       /* ignore */
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, rightProp, bookId])
+  }, [state, rightProp, activeProp, bookId])
 
   useEffect(() => {
     const el = containerRef.current
@@ -111,18 +123,13 @@ export default function SplitView({
     setState((s) => ({ ...s, ratio: clampRatio(r) }))
   }, [])
 
+  /** Закрытие сплита целиком: контент вкладки возвращается на всю ширину. */
   const closeSplit = useCallback(() => {
     setRight(null)
-    setState((s) => ({ ...s, ratio: DEFAULT_RATIO }))
+    setActive(false)
     setMaximized(null)
-  }, [setRight])
-
-  const swap = useCallback(() => {
-    if (!right) return
-    const prevLeft = left
-    setLeft(right)
-    setRight(prevLeft)
-  }, [right, left, setLeft, setRight])
+    setActiveTab('left')
+  }, [setRight, setActive])
 
   const setPickerOpen = useCallback(
     (v: boolean) => {
@@ -131,8 +138,25 @@ export default function SplitView({
     [onPickerOpenChange],
   )
 
+  // Esc: пикер закрывается первым; при активном сплите без модалок — закрывает сплит.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (pickerOpenProp) {
+        setPickerOpen(false)
+        return
+      }
+      if (active && !document.querySelector('[role="dialog"]')) {
+        closeSplit()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pickerOpenProp, active, closeSplit, setPickerOpen])
+
   const pick = (ref: PaneRef) => {
     setRight(ref)
+    setActive(true)
     setPickerOpen(false)
   }
 
@@ -200,9 +224,6 @@ export default function SplitView({
         <span className="text-sm font-bold truncate">{nameOf(ref)}</span>
       </div>
       <div className="flex items-center gap-1">
-        <button type="button" className="mini-btn" title={t('splitSwap')} onClick={swap}>
-          <ArrowLeftRight size={14} />
-        </button>
         <button
           type="button"
           className="mini-btn"
@@ -214,8 +235,10 @@ export default function SplitView({
         <button
           type="button"
           className="mini-btn"
-          title={side === 'left' ? t('splitReset') : t('splitClose')}
+          title={t('splitClose')}
+          aria-label={t('splitClose')}
           onClick={closeSplit}
+          data-split-close="1"
         >
           <X size={14} />
         </button>
@@ -223,28 +246,39 @@ export default function SplitView({
     </div>
   )
 
+  if (!active) {
+    return <div ref={containerRef} data-split-inline="1" data-split-row="1">{children}</div>
+  }
 
   return (
     <div
       ref={containerRef}
-      className="card"
-      style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', position: 'relative', overflow: 'hidden', minWidth: 0 }}
+      style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', alignItems: 'stretch', position: 'relative', minWidth: 0 }}
+      data-split-inline="1"
       data-split-view="1"
       data-split-row={compact ? undefined : '1'}
     >
       {compact && (
         <div className="flex gap-1.5 px-3 py-2" style={{ borderBottom: '1px solid var(--line)' }} role="tablist" data-split-tabs="1">
           <button type="button" role="tab" aria-selected={activeTab === 'left'} className={`chip ${activeTab === 'left' ? 'chip-btn-active' : ''}`} onClick={() => setActiveTab('left')}>
-            {t('splitTabLeft')}
+            {leftLabel ?? t('splitTabLeft')}
           </button>
           <button type="button" role="tab" aria-selected={activeTab === 'right'} className={`chip ${activeTab === 'right' ? 'chip-btn-active' : ''}`} onClick={() => setActiveTab('right')}>
-            {t('splitTabRight')}
+            {right ? kindLabel(right) : t('splitTabRight')}
           </button>
         </div>
       )}
-      <div style={{ flex: compact ? undefined : `0 0 ${(leftRatio * 100).toFixed(1)}%`, minWidth: 0, display: compact ? (activeTab === 'left' ? 'flex' : 'none') : maximized === 'right' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="left">
-        {header(left, 'left')}
-        <div style={{ flex: 1, overflow: 'auto', minHeight: 0, minWidth: 0 }}>{renderPane(left)}</div>
+      <div
+        style={{
+          flex: compact ? undefined : `0 0 ${(leftRatio * 100).toFixed(1)}%`,
+          minWidth: 0,
+          display: compact ? (activeTab === 'left' ? 'flex' : 'none') : maximized === 'right' ? 'none' : 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+        data-split-pane="left"
+      >
+        <div style={{ flex: 1, overflow: 'auto', minHeight: 0, minWidth: 0 }}>{children}</div>
       </div>
       {!compact && (
         <div
@@ -259,11 +293,21 @@ export default function SplitView({
           data-split-separator="1"
         />
       )}
-      <div style={{ flex: compact ? undefined : `0 0 ${(rightRatio * 100).toFixed(1)}%`, minWidth: 0, display: compact ? (activeTab === 'right' ? 'flex' : 'none') : maximized === 'left' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="right">
+      <div
+        style={{
+          flex: compact ? undefined : `0 0 ${(rightRatio * 100).toFixed(1)}%`,
+          minWidth: 0,
+          display: compact ? (activeTab === 'right' ? 'flex' : 'none') : maximized === 'left' ? 'none' : 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          borderLeft: compact ? undefined : '1px solid var(--line)',
+        }}
+        data-split-pane="right"
+      >
         {right ? header(right, 'right') : (
           <div className="flex items-center justify-between gap-2 px-3 py-2" style={{ borderBottom: '1px solid var(--line)' }}>
             <span className="text-sm font-bold truncate">{t('splitOpen')}</span>
-            <button type="button" className="mini-btn" title={t('splitReset')} onClick={closeSplit} data-split-close="1">
+            <button type="button" className="mini-btn" title={t('splitClose')} aria-label={t('splitClose')} onClick={closeSplit} data-split-close="1">
               <X size={14} />
             </button>
           </div>
@@ -290,7 +334,7 @@ export default function SplitView({
         )}
       </div>
 
-      {pickerOpen &&
+      {pickerOpenProp &&
         createPortal(
           <div className="fixed inset-0 flex items-center justify-center p-6" style={{ background: 'rgba(20,17,14,.45)', zIndex: 370 }} onClick={() => setPickerOpen(false)}>
             <div className="card p-5 w-full max-w-md flex flex-col gap-3" onClick={(e) => e.stopPropagation()} data-split-picker="1">

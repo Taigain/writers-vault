@@ -48,6 +48,13 @@
   старт оптимистично row, data-split-row на контейнере), панели min-width:0/overflow, paneMode без
   дока + перенос тулбара (CSS .pane-mode); дубль data-split-here убран из CharactersRegistry
   (оставлена одна кнопка на плитку в CharacterTile); в бэклоге 1.7.5 splitHere помечен выполненным.
+  №118: split на месте — SplitLayout-обёртка контента активной вкладки (`data-split-inline`,
+  children = левая колонка с ratio), блок SplitViewHost под списком и дубль ChapterEditor слева
+  удалены (редактор главы живёт только в своём аккордеоне); `active` в модели SplitState
+  (старые сохранения без active → active=false); закрытие целиком (× `data-split-close` /
+  повторная кнопка тулбара / Esc → active=false+right=null); компактные табы [имя вкладки |
+  kind правой панели]; i18n splitClose = «Закрыть разделённый экран» / «Close split view»;
+  мёртвые splitSwap/splitReset удалены.
 
 ## Рабочий набор 1.7.0 (готовится к релизу)
 
@@ -180,7 +187,7 @@ source=admin_promo, не увеличивает usedCount, не пишется �
   идей→сцена под вопросом.
 - ~~**1.7.5:** splitHere-кнопки в SceneCard/NotesSection/CharactersRegistry + lift split-состояния
   в page.tsx~~ — **выполнено в №115** (splitHere в списках, lift в SplitViewProvider; кнопка сплита в
-  тулбаре редактора — №114). Осталось только: возможные правки по прогонам.
+  тулбаре редактора — №114; split на месте и закрытие целиком — №118). Пункт закрыт.
 - **1.8:** mac-сборка + подпись + нотаризация (по прибытии карты); админ-косметика (дубль `licRecoverGeneric`
   в RecoverDialog, мёртвый экспорт `setTransportForTests`, дебаунс двойного refresh
   focus+visibility); инструмент чистки дублей-лицензий эпохи случайного порта; тикет хостеру

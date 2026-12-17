@@ -26,7 +26,7 @@ import ImportFb2Button from '@/components/ImportFb2Button'
 import ReadMode from '@/components/ReadMode'
 import { ROLES } from '@/lib/roles'
 import { getLang } from '@/lib/lang-server'
-import { tr } from '@/lib/i18n'
+import { tr, type StrKey } from '@/lib/i18n'
 import { buildDictMap } from '@/lib/dict'
 import BookStats from '@/components/BookStats'
 import GoalsCard from '@/components/GoalsCard'
@@ -68,6 +68,18 @@ import CloudUploadButton from '@/components/CloudUploadButton'
 
 const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
 const VIEWS = ['chapters', 'characters', 'world', 'locations', 'timeline', 'graph', 'notes', 'plot', 'dict', 'scenes']
+const VIEW_LABEL_KEY: Record<string, StrKey> = {
+  chapters: 'secChapters',
+  characters: 'secCharacters',
+  world: 'secWorld',
+  locations: 'secLocations',
+  timeline: 'secTimeline',
+  graph: 'secGraph',
+  notes: 'secNotes',
+  plot: 'secPlot',
+  dict: 'secDict',
+  scenes: 'secScenes',
+}
 
 export default async function BookPage({
   params,
@@ -443,18 +455,9 @@ const charactersSection = (
       ) : (
         <>
           <SplitViewProvider currentChapterId={chParam ?? null}>
-            {view === 'chapters' && chaptersSection}
-            {view === 'characters' && charactersSection}
-            {view === 'world' && worldSection}
-            {view === 'locations' && locationsSection}
-            {view === 'timeline' && timelineSection}
-            {view === 'graph' && graphSection}
-            {view === 'notes' && notesSection}
-            {view === 'plot' && plotSection}
-            {view === 'dict' && dictSection}
-            {view === 'scenes' && scenesSection}
             <SplitViewHost
               bookId={id}
+              leftLabel={tr(lang, VIEW_LABEL_KEY[view] ?? 'secChapters')}
               chapters={chapterOptions.map((c) => ({ id: c.id, name: c.title }))}
               scenes={scenes.map((s) => ({ id: s.id, name: s.title }))}
               notes={notes.map((n) => ({ id: n.id, name: n.title }))}
@@ -467,7 +470,18 @@ const charactersSection = (
               dict={dictMap}
               analysisEntities={analysisEntities}
               characterOptions={characterOptions}
-            />
+            >
+              {view === 'chapters' && chaptersSection}
+              {view === 'characters' && charactersSection}
+              {view === 'world' && worldSection}
+              {view === 'locations' && locationsSection}
+              {view === 'timeline' && timelineSection}
+              {view === 'graph' && graphSection}
+              {view === 'notes' && notesSection}
+              {view === 'plot' && plotSection}
+              {view === 'dict' && dictSection}
+              {view === 'scenes' && scenesSection}
+            </SplitViewHost>
           </SplitViewProvider>
         </>
       )}

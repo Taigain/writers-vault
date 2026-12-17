@@ -24,7 +24,12 @@ test('splitKey: содержит bookId', () => {
 })
 
 test('serialize/restore roundtrip', () => {
-  const s = { left: { kind: 'scene' as const, id: 'sc1' }, right: { kind: 'note' as const, id: 'n1' }, ratio: 0.6 }
+  const s = {
+    active: true,
+    left: { kind: 'scene' as const, id: 'sc1' },
+    right: { kind: 'note' as const, id: 'n1' },
+    ratio: 0.6,
+  }
   const restored = restoreSplit(serializeSplit(s))
   assert.deepEqual(restored, s)
 })
@@ -55,7 +60,12 @@ test('restoreSplit: правая панель null сохраняется', () =
 })
 
 test('split: kind chapter валиден в обеих панелях', () => {
-  const s = { left: { kind: 'chapter' as const, id: 'ch1' }, right: { kind: 'chapter' as const, id: 'ch2' }, ratio: 0.72 }
+  const s = {
+    active: true,
+    left: { kind: 'chapter' as const, id: 'ch1' },
+    right: { kind: 'chapter' as const, id: 'ch2' },
+    ratio: 0.72,
+  }
   assert.deepEqual(restoreSplit(serializeSplit(s)), s)
 })
 
@@ -65,6 +75,21 @@ test('split: старая пара scene+note (без chapter) восстана�
   assert.deepEqual(restored.left, { kind: 'scene', id: 's1' })
   assert.deepEqual(restored.right, { kind: 'note', id: 'n1' })
   assert.equal(restored.ratio, 0.6)
+})
+
+test('split: старое сохранение без active → active=false', () => {
+  const old = '{"left":{"kind":"chapter","id":"c1"},"right":{"kind":"scene","id":"s1"},"ratio":0.72}'
+  const restored = restoreSplit(old)
+  assert.equal(restored.active, false)
+  assert.deepEqual(restored.right, { kind: 'scene', id: 's1' })
+  assert.equal(restored.ratio, 0.72)
+})
+
+test('split: active=true сохраняется, дефолт active=false', () => {
+  assert.equal(defaultSplit().active, false)
+  const s = restoreSplit('{"active":true,"left":{"kind":"chapter","id":"c1"},"right":null,"ratio":0.72}')
+  assert.equal(s.active, true)
+  assert.equal(s.right, null)
 })
 
 test('split: неизвестный kind → дефолт', () => {

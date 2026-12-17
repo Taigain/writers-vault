@@ -8,6 +8,8 @@ export type PaneKind = 'chapter' | 'scene' | 'note' | 'character'
 export type PaneRef = { kind: PaneKind; id: string }
 
 export type SplitState = {
+  /** Сплит включён (контент вкладки сжат влево, справа панель). */
+  active: boolean
   left: PaneRef
   right: PaneRef | null
   ratio: number
@@ -22,8 +24,13 @@ export const clampRatio = (r: number): number => Math.min(MAX_RATIO, Math.max(MI
 /** Ключ localStorage для состояния сплита книги. */
 export const splitKey = (bookId: string): string => 'wv-split:' + bookId
 
-/** Дефолт при отсутствии/битом JSON: узкая правая панель (0.72), без пары. */
-export const defaultSplit = (): SplitState => ({ left: { kind: 'chapter', id: '' }, right: null, ratio: DEFAULT_RATIO })
+/** Дефолт при отсутствии/битом JSON: сплит выключен, узкая правая панель (0.72), без пары. */
+export const defaultSplit = (): SplitState => ({
+  active: false,
+  left: { kind: 'chapter', id: '' },
+  right: null,
+  ratio: DEFAULT_RATIO,
+})
 
 /** Сериализация в JSON (для localStorage). */
 export function serializeSplit(s: SplitState): string {
@@ -41,9 +48,9 @@ export function modeForWidth(width: number): 'row' | 'tabs' {
 }
 
 /**
- * Восстановление из JSON. Битый/несовместимый JSON → дефолт (0.72 без пары).
- * Старые сохранённые пары без 'chapter' валидны; неизвестный kind → дефолт.
- * ratio приводится к диапазону clampRatio.
+ * Восстановление из JSON. Битый/несовместимый JSON → дефолт (0.72 без пары, active=false).
+ * Старые сохранения без `active` → active=false; старые пары без 'chapter' валидны;
+ * неизвестный kind → дефолт. ratio приводится к диапазону clampRatio.
  */
 export function restoreSplit(raw: string | null): SplitState {
   if (!raw) return defaultSplit()
@@ -60,7 +67,8 @@ export function restoreSplit(raw: string | null): SplitState {
       }
     }
     const ratio = typeof p.ratio === 'number' && Number.isFinite(p.ratio) ? clampRatio(p.ratio) : DEFAULT_RATIO
-    return { left, right, ratio }
+    const active = p.active === true
+    return { active, left, right, ratio }
   } catch {
     return defaultSplit()
   }
