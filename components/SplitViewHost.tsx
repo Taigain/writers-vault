@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import SplitView from './SplitView'
-import CharacterModal from './CharacterModal'
+import CharacterPane from './CharacterPane'
 import ChapterEditor from './ChapterEditor'
 import { ScenePane } from './SceneSection'
 import { NotePane } from './NotesSection'
@@ -93,7 +93,13 @@ export default function SplitViewHost({
     }
     const ch = fullCharacters.find((c) => c.id === ref.id) ?? null
     return (
-      <CharacterModal key={'split-chr-' + ref.id} bookId={bookId} character={ch} allCharacters={fullCharacters} onClose={() => {}} embedded />
+      <CharacterPane
+        key={'split-chr-' + ref.id}
+        bookId={bookId}
+        character={ch}
+        allCharacters={fullCharacters}
+        onClose={() => lift.setRight(null)}
+      />
     )
   }
 

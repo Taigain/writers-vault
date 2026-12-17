@@ -6,6 +6,7 @@ import {
   serializeSplit,
   restoreSplit,
   defaultSplit,
+  modeForWidth,
   MIN_RATIO,
   MAX_RATIO,
 } from '../lib/splitView.ts'
@@ -74,4 +75,12 @@ test('split: дефолт — узкая правая панель 0.72 и бе�
   const d = defaultSplit()
   assert.equal(d.ratio, 0.72)
   assert.equal(d.right, null)
+})
+
+test('modeForWidth: >=900 row, иначе tabs', () => {
+  assert.equal(modeForWidth(900), 'row')
+  assert.equal(modeForWidth(1200), 'row')
+  assert.equal(modeForWidth(899), 'tabs')
+  assert.equal(modeForWidth(0), 'tabs')
+  assert.equal(modeForWidth(300), 'tabs')
 })

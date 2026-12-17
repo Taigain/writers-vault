@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { Users, LayoutGrid, Network, GitBranch, PanelRight, Search, Plus, X, Settings2 } from 'lucide-react'
+import { Users, LayoutGrid, Network, GitBranch, Search, Plus, X, Settings2 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { addCharacterRelation, getSeriesCast, getKinTree, setKinLink, clearKinLink, getCustomFieldDefs } from '@/lib/actions'
 import type { SeriesCast, KinRelation, KinChar } from '@/lib/actions'
@@ -16,7 +16,6 @@ import SeriesCastDialog from './SeriesCastDialog'
 import FamilyTree from './FamilyTree'
 import CustomFieldsDialog from './CustomFieldsDialog'
 import type { CharRow, CharRelation } from './characterTypes'
-import { useSplitHere } from './SplitViewContext'
 
 export default function CharactersRegistry({
   bookId,
@@ -31,7 +30,6 @@ export default function CharactersRegistry({
 }) {
   const { t } = useLang()
   const router = useRouter()
-  const splitHere = useSplitHere()
   const [view, setView] = useState<'grid' | 'board' | 'tree'>('grid')
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
@@ -141,20 +139,7 @@ export default function CharactersRegistry({
             <span>{t('crNew')}</span>
           </button>
           {filtered.map((c) => (
-            <div key={c.id} className="cr-tile-wrap" style={{ position: 'relative' }}>
-              <CharacterTile character={c} onOpen={() => setOpenId(c.id)} />
-              <button
-                type="button"
-                className="mini-btn"
-                style={{ position: 'absolute', top: 4, right: 4, zIndex: 2 }}
-                title={t('splitHere')}
-                aria-label={t('splitHere')}
-                onClick={() => splitHere('character', c.id)}
-                data-split-here="1"
-              >
-                <PanelRight size={13} />
-              </button>
-            </div>
+            <CharacterTile key={c.id} character={c} onOpen={() => setOpenId(c.id)} />
           ))}
           {filtered.length === 0 && characters.length > 0 && (
             <div className="cr-empty">{t('crNotFound')}</div>

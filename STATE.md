@@ -42,6 +42,12 @@
   (NotesSection), карточке персонажа (CharactersRegistry + CharacterTile); splitEmpty как подпись
   «+» в пустой правой панели; удалён мёртвый taApplyOk; sprintMinShort ('мин'/'min') в истории
   спринтов профиля вместо sprintPresets.
+  №117: CharacterPane (компактная карточка персонажа в правой панели: портрет/имя/роль/теги/счётчики,
+  bio excerpt раскрывается; кнопка «Открыть анкету» → полный CharacterModal порталом) — embedded
+  CharacterModal из сплита убран; ResizeObserver+modeForWidth (compact по реальной ширине >=900,
+  старт оптимистично row, data-split-row на контейнере), панели min-width:0/overflow, paneMode без
+  дока + перенос тулбара (CSS .pane-mode); дубль data-split-here убран из CharactersRegistry
+  (оставлена одна кнопка на плитку в CharacterTile); в бэклоге 1.7.5 splitHere помечен выполненным.
 
 ## Рабочий набор 1.7.0 (готовится к релизу)
 
@@ -172,8 +178,9 @@ source=admin_promo, не увеличивает usedCount, не пишется �
   BookBar; эстетический проход; Yandex Speller opt-in.
 - **Доска идей:** переработать смысл и привязку к книге (IdeaNote без bookId), ценность слияния
   идей→сцена под вопросом.
-- **1.7.5:** splitHere-кнопки в SceneCard/NotesSection/CharactersRegistry + lift split-состояния
-  в page.tsx, кнопка сплита в тулбаре вкладок chapters/scenes; возможные правки по прогонам.
+- ~~**1.7.5:** splitHere-кнопки в SceneCard/NotesSection/CharactersRegistry + lift split-состояния
+  в page.tsx~~ — **выполнено в №115** (splitHere в списках, lift в SplitViewProvider; кнопка сплита в
+  тулбаре редактора — №114). Осталось только: возможные правки по прогонам.
 - **1.8:** mac-сборка + подпись + нотаризация (по прибытии карты); админ-косметика (дубль `licRecoverGeneric`
   в RecoverDialog, мёртвый экспорт `setTransportForTests`, дебаунс двойного refresh
   focus+visibility); инструмент чистки дублей-лицензий эпохи случайного порта; тикет хостеру

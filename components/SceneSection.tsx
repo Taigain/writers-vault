@@ -477,18 +477,20 @@ export function ScenePane({
 }) {
   const { unlocked: imgsUnlocked } = usePremium('inlineImages')
   return (
-    <SceneCard
-      scene={scene}
-      characters={characters}
-      index={0}
-      defaultOpen={true}
-      bookId={bookId}
-      dict={dict}
-      images={undefined}
-      imgsUnlocked={imgsUnlocked}
-      picked={[]}
-      onPick={() => {}}
-      onSplit={() => {}}
-    />
+    <div style={{ minWidth: 0, width: '100%' }} data-scene-pane="1">
+      <SceneCard
+        scene={scene}
+        characters={characters}
+        index={0}
+        defaultOpen={true}
+        bookId={bookId}
+        dict={dict}
+        images={undefined}
+        imgsUnlocked={imgsUnlocked}
+        picked={[]}
+        onPick={() => {}}
+        onSplit={() => {}}
+      />
+    </div>
   )
 }

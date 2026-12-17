@@ -33,7 +33,11 @@ const sig = (n: NoteRow) => `${n.title}|${n.text}|${n.kind}|${n.done}|${n.imageB
 const fallbackPos = (i: number) => ({ x: 24 + (i % 4) * 230, y: 24 + Math.floor(i / 4) * 170 })
 
 export function NotePane({ note }: { note: NoteRow }) {
-  return <NoteEditor note={note} />
+  return (
+    <div style={{ minWidth: 0, width: '100%' }} data-note-pane="1">
+      <NoteEditor note={note} />
+    </div>
+  )
 }
 
 function NoteEditor({ note }: { note: NoteRow }) {

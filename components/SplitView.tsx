@@ -7,6 +7,7 @@ import { useLang } from '@/lib/useLang'
 import {
   clampRatio,
   DEFAULT_RATIO,
+  modeForWidth,
   splitKey,
   restoreSplit,
   serializeSplit,
@@ -76,7 +77,9 @@ export default function SplitView({
   const [pickerTab, setPickerTab] = useState<PaneKind>('scene')
   const [query, setQuery] = useState('')
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const [compact, setCompact] = useState(false)
+  // Оптимистично — ряд; корректировка после замера реальной ширины контейнера (modeForWidth).
+  const [mode, setMode] = useState<'row' | 'tabs'>('row')
+  const compact = mode === 'tabs'
   const [activeTab, setActiveTab] = useState<'left' | 'right'>('left')
 
   useEffect(() => {
@@ -91,7 +94,15 @@ export default function SplitView({
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    const ro = new ResizeObserver(() => setCompact(el.clientWidth < 900))
+    const apply = (w: number) => {
+      if (w <= 0) return
+      setMode(modeForWidth(w))
+    }
+    apply(el.clientWidth)
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width ?? el.clientWidth
+      apply(w)
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -217,8 +228,9 @@ export default function SplitView({
     <div
       ref={containerRef}
       className="card"
-      style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', position: 'relative', overflow: 'hidden' }}
+      style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', position: 'relative', overflow: 'hidden', minWidth: 0 }}
       data-split-view="1"
+      data-split-row={compact ? undefined : '1'}
     >
       {compact && (
         <div className="flex gap-1.5 px-3 py-2" style={{ borderBottom: '1px solid var(--line)' }} role="tablist" data-split-tabs="1">
@@ -232,7 +244,7 @@ export default function SplitView({
       )}
       <div style={{ flex: compact ? undefined : `0 0 ${(leftRatio * 100).toFixed(1)}%`, minWidth: 0, display: compact ? (activeTab === 'left' ? 'flex' : 'none') : maximized === 'right' ? 'none' : 'flex', flexDirection: 'column' }} data-split-pane="left">
         {header(left, 'left')}
-        <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(left)}</div>
+        <div style={{ flex: 1, overflow: 'auto', minHeight: 0, minWidth: 0 }}>{renderPane(left)}</div>
       </div>
       {!compact && (
         <div
@@ -257,7 +269,7 @@ export default function SplitView({
           </div>
         )}
         {right ? (
-          <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>{renderPane(right)}</div>
+          <div style={{ flex: 1, overflow: 'auto', minHeight: 0, minWidth: 0 }}>{renderPane(right)}</div>
         ) : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 0, padding: 12 }}>
             <button

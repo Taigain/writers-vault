@@ -812,7 +812,7 @@ export default function ChapterEditor({
   }
 
   return (
-    <div className={`editor-shell ${refs.length > 0 && !zen ? 'with-dock' : ''}`}>
+    <div className={`editor-shell ${refs.length > 0 && !zen && !paneMode ? 'with-dock' : ''} ${paneMode ? 'pane-mode' : ''}`}>
       <div className="acc min-w-0" ref={rootRef} data-chapter-row="1">
       <div
         role="button"

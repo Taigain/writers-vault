@@ -1047,6 +1047,24 @@ body.sb-collapsed .masonry {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Панель split view: редактор без док-колонки, компактный тулбар, без выхода за ширину панели. */
+.editor-shell.pane-mode {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: .5rem;
+}
+.editor-shell.pane-mode > * {
+  min-width: 0;
+}
+.editor-shell.pane-mode .tb {
+  flex-wrap: wrap;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.editor-shell.pane-mode .tb-find {
+  max-width: 100%;
+  min-width: 0;
+}
 .ref-dock {
   position: sticky;
   top: 1rem;

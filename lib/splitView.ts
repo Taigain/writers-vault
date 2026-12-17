@@ -32,6 +32,14 @@ export function serializeSplit(s: SplitState): string {
 
 const KINDS: PaneKind[] = ['chapter', 'scene', 'note', 'character']
 
+/** Порог реальной ширины контейнера сплита: >=900 — две панели в ряд, иначе вкладки. */
+export const SPLIT_ROW_MIN = 900
+
+/** Режим отображения сплита по реальной ширине контейнера. */
+export function modeForWidth(width: number): 'row' | 'tabs' {
+  return width >= SPLIT_ROW_MIN ? 'row' : 'tabs'
+}
+
 /**
  * Восстановление из JSON. Битый/несовместимый JSON → дефолт (0.72 без пары).
  * Старые сохранённые пары без 'chapter' валидны; неизвестный kind → дефолт.
