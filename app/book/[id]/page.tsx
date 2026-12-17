@@ -458,6 +458,20 @@ const charactersSection = (
         </>
       ) : (
         <>
+          <div
+            className="flex items-center justify-between gap-2 flex-wrap mb-4"
+            data-book-header="1"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-bold text-lg truncate" data-book-header-title="1">{book.title}</span>
+              <span className="chip" data-book-header-words="1">
+                <Feather size={12} /> {totalWords.toLocaleString('ru-RU')}
+              </span>
+            </div>
+            <span className="contents" data-sprint-trigger="book-header">
+              <SprintTriggerButton label={tr(lang, 'sprintOpen')} />
+            </span>
+          </div>
           <SplitViewProvider currentChapterId={chParam ?? null}>
             <SplitViewHost
               bookId={id}

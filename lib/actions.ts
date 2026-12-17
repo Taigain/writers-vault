@@ -47,7 +47,8 @@ export async function readImageField(
 
 // --- BOOKS ---
 export async function getBooks() {
-  return prisma.book.findMany({ orderBy: { createdAt: 'desc' } })
+  await schemaReady
+  return prisma.book.findMany({ orderBy: { updatedAt: 'desc' } })
 }
 
 export async function createBook(fd: FormData) {
@@ -150,6 +151,7 @@ export async function saveChapter(
   })
   if (!chapter) return { unknownEvents: [] }
   const bookId = chapter.bookId
+  await prisma.book.update({ where: { id: bookId }, data: { updatedAt: new Date() } }).catch(() => {})
 
   const characters = await prisma.character.findMany({ where: { bookId } })
   const findChar = (raw: string) => {
@@ -3391,6 +3393,7 @@ export async function finishSprint(payload: SprintInput) {
   })
   revalidatePath(`/book/${payload.bookId}`)
   revalidatePath('/profile')
+  await prisma.book.update({ where: { id: payload.bookId }, data: { updatedAt: new Date() } }).catch(() => {})
   return { ok: true as const, id: row.id }
 }
 

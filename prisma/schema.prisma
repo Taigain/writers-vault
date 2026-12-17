@@ -46,6 +46,8 @@ model Book {
   goalMonthly Int     @default(0)
   charSectionsOrder String @default("")
   worldMapData String @default("")
+  // Последняя активность (сохранение главы, спринт) — «последняя рабочая книга» в профиле.
+  updatedAt DateTime @default(now())
 }
 
 model DictGroup {
