@@ -1,16 +1,27 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { X, UserRound, ChevronDown, ChevronRight } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { X, UserRound, ChevronDown, ChevronRight, Copy, Check, Link2, Quote, Clapperboard, FileText } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { roleLabel } from '@/lib/roles'
 import { portraitSrc } from '@/lib/portrait'
-import { getCharacterAnalytics, getCharacterRelations } from '@/lib/actions'
-import type { CharRow, CharRelation } from './characterTypes'
+import {
+  getCharacterAnalytics,
+  getCharacterRelations,
+  getCustomFieldValues,
+  type CustomFieldRow,
+} from '@/lib/actions'
+import { buildPaneSections, type PaneAnalytics, type PaneRelation } from '@/lib/characterPane'
+import type { StrKey } from '@/lib/i18n'
+import type { CharRow } from './characterTypes'
 import CharacterModal from './CharacterModal'
+import { usePremium } from './LicenseProvider'
+import { useSplitLift } from './SplitViewContext'
 
 /**
- * Компактная карточка персонажа для правой панели split view.
+ * Контекст-карточка персонажа для правой панели split view:
+ * досье (непустые поля), связи, упоминания, сцены, кастомные поля (Pro).
  * Без модальных ширин: width:100%, min-width:0, overflow-y:auto; полная анкета — по кнопке.
  */
 export default function CharacterPane({
@@ -25,25 +36,44 @@ export default function CharacterPane({
   onClose: () => void
 }) {
   const { t, lang } = useLang()
-  const [bioOpen, setBioOpen] = useState(false)
+  const router = useRouter()
+  const lift = useSplitLift()
+  const { unlocked: customUnlocked } = usePremium('customFields')
   const [fullOpen, setFullOpen] = useState(false)
-  const [counts, setCounts] = useState<{ relations: number; mentions: number; scenes: number }>({
-    relations: 0,
-    mentions: 0,
-    scenes: 0,
-  })
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [collapsed, setCollapsed] = useState({ relations: false, mentions: false, scenes: false, custom: false })
+  const [relations, setRelations] = useState<PaneRelation[]>([])
+  const [analytics, setAnalytics] = useState<PaneAnalytics>({ mentions: [], scenes: [], withScenes: 0 })
+  const [customValues, setCustomValues] = useState<CustomFieldRow[]>([])
 
   useEffect(() => {
     if (!character) return
     let cancelled = false
     ;(async () => {
       try {
-        const [rels, a] = await Promise.all([getCharacterRelations(bookId), getCharacterAnalytics(character.id)])
+        const [rels, a, cf] = await Promise.all([
+          getCharacterRelations(bookId),
+          getCharacterAnalytics(character.id),
+          customUnlocked ? getCustomFieldValues(character.id) : Promise.resolve([] as CustomFieldRow[]),
+        ])
         if (cancelled) return
-        const relCount = (rels as CharRelation[]).filter(
-          (r) => r.characterId === character.id || r.relatedId === character.id,
-        ).length
-        setCounts({ relations: relCount, mentions: a.mentions.length, scenes: a.withScenes })
+        setRelations((rels as PaneRelation[]) ?? [])
+        setAnalytics({
+          mentions: (a.mentions ?? []).map((m) => ({
+            id: m.id,
+            chapterId: m.chapterId,
+            chapterTitle: m.chapterTitle,
+            snippet: m.snippet ?? '',
+          })),
+          scenes: (a.scenes ?? []).map((s) => ({
+            id: s.id,
+            title: s.title,
+            chapterId: s.chapterId,
+            chapterTitle: s.chapterTitle,
+          })),
+          withScenes: a.withScenes ?? 0,
+        })
+        setCustomValues((cf as CustomFieldRow[]) ?? [])
       } catch {
         /* ignore */
       }
@@ -51,7 +81,19 @@ export default function CharacterPane({
     return () => {
       cancelled = true
     }
-  }, [bookId, character])
+  }, [bookId, character, customUnlocked])
+
+  const sections = useMemo(() => {
+    if (!character) return null
+    return buildPaneSections(
+      character,
+      relations,
+      allCharacters.map((c) => ({ id: c.id, name: c.name })),
+      analytics,
+      customValues,
+      customUnlocked,
+    )
+  }, [character, relations, allCharacters, analytics, customValues, customUnlocked])
 
   const aliases = useMemo(
     () =>
@@ -62,7 +104,7 @@ export default function CharacterPane({
     [character?.aliases],
   )
 
-  if (!character) {
+  if (!character || !sections) {
     return (
       <div className="p-4 text-xs" style={{ color: 'var(--soft)' }} data-char-pane="1" data-char-missing="1">
         {t('crNotFound')}
@@ -70,10 +112,61 @@ export default function CharacterPane({
     )
   }
 
-  const bio = (character.bio || '').trim()
   const meta: string[] = []
   if (character.gender) meta.push(character.gender === 'female' ? 'Ж' : character.gender === 'male' ? 'М' : character.gender)
   if (character.age) meta.push(character.age)
+
+  const copyValue = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopiedKey(key)
+      window.setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 1200)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const toggle = (k: keyof typeof collapsed) => setCollapsed((c) => ({ ...c, [k]: !c[k] }))
+
+  const sectionHead = (id: string, label: string, count: number, key: keyof typeof collapsed, icon: React.ReactNode) => (
+    <button
+      type="button"
+      onClick={() => toggle(key)}
+      aria-expanded={!collapsed[key]}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        width: '100%',
+        background: 'none',
+        border: 'none',
+        padding: 0,
+        color: 'inherit',
+        cursor: 'pointer',
+        fontWeight: 700,
+        fontSize: 12,
+      }}
+      data-char-pane-section={id}
+    >
+      {collapsed[key] ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+      {icon}
+      <span>{label}</span>
+      <span className="chip" style={{ fontSize: 10 }}>{count}</span>
+    </button>
+  )
+
+  const rowStyle: React.CSSProperties = {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 2,
+    padding: '4px 6px',
+    borderRadius: 6,
+    border: '1px solid var(--line)',
+    background: 'none',
+    color: 'inherit',
+    cursor: 'pointer',
+    textAlign: 'left',
+  }
 
   return (
     <div
@@ -130,41 +223,133 @@ export default function CharacterPane({
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }} className="text-xs">
-        <span className="chip" data-char-pane-count="relations">{t('charPaneRelations')}: {counts.relations}</span>
-        <span className="chip" data-char-pane-count="mentions">{t('charPaneMentions')}: {counts.mentions}</span>
-        <span className="chip" data-char-pane-count="scenes">{t('charPaneScenes')}: {counts.scenes}</span>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} className="text-xs">
+        <a className="chip" href="#cp-dossier" onClick={(e) => { e.preventDefault(); scrollToId('cp-dossier') }} data-char-pane-count="dossier">
+          {t('charPaneDossier')}: {sections.dossier.reduce((n, g) => n + g.fields.length, 0)}
+        </a>
+        <a className="chip" href="#cp-relations" onClick={(e) => { e.preventDefault(); scrollToId('cp-relations') }} data-char-pane-count="relations">
+          {t('charPaneRelations')}: {sections.relations.length}
+        </a>
+        <a className="chip" href="#cp-mentions" onClick={(e) => { e.preventDefault(); scrollToId('cp-mentions') }} data-char-pane-count="mentions">
+          {t('charPaneMentions')}: {sections.mentions.length}
+        </a>
+        <a className="chip" href="#cp-scenes" onClick={(e) => { e.preventDefault(); scrollToId('cp-scenes') }} data-char-pane-count="scenes">
+          {t('charPaneScenes')}: {sections.scenes.length}
+        </a>
       </div>
 
-      {bio && (
-        <div style={{ minWidth: 0 }}>
-          <button
-            type="button"
-            className="text-xs font-bold"
-            style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: 0, color: 'inherit', cursor: 'pointer' }}
-            onClick={() => setBioOpen((v) => !v)}
-            data-char-pane-bio-toggle="1"
-          >
-            {bioOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />} {t('charPaneBio')}
-          </button>
-          <div
-            className="text-xs"
-            style={{
-              color: 'var(--soft)',
-              marginTop: 4,
-              overflow: 'hidden',
-              display: '-webkit-box',
-              WebkitLineClamp: bioOpen ? undefined : 4,
-              WebkitBoxOrient: 'vertical',
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-            }}
-            data-char-pane-bio="1"
-          >
-            {bio}
+      <div id="cp-dossier" style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-char-pane-dossier="1">
+        <div className="text-xs font-bold">{t('charPaneDossier')}</div>
+        {sections.dossier.map((g) => (
+          <div key={g.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {g.fields.map((f) => (
+              <div key={f.key} data-char-pane-field={f.key} style={{ minWidth: 0 }}>
+                <div className="text-xs" style={{ color: 'var(--soft)' }}>{t(f.labelKey as StrKey)}</div>
+                <div className="text-xs" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', display: 'flex', gap: 4, alignItems: 'flex-start' }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>{f.value}</span>
+                  {f.long && (
+                    <button
+                      type="button"
+                      className="mini-btn"
+                      title={copiedKey === f.key ? t('charPaneCopied') : t('charPaneCopy')}
+                      aria-label={copiedKey === f.key ? t('charPaneCopied') : t('charPaneCopy')}
+                      onClick={() => copyValue(f.key, f.value)}
+                      data-char-pane-copy={f.key}
+                    >
+                      {copiedKey === f.key ? <Check size={12} /> : <Copy size={12} />}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
-      )}
+        ))}
+      </div>
+      <div id="cp-relations" style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-char-pane-relations="1">
+        {sectionHead('relations', t('charPaneRelations'), sections.relations.length, 'relations', <Link2 size={12} />)}
+        {!collapsed.relations &&
+          (sections.relations.length === 0 ? (
+            <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('charPaneEmptyRelations')}</div>
+          ) : (
+            sections.relations.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                className="text-xs"
+                style={rowStyle}
+                onClick={() => lift.setRight({ kind: 'character', id: r.relatedId })}
+                data-char-pane-rel={r.relatedId}
+              >
+                <span style={{ fontWeight: 600 }}>{r.name}</span>
+                <span style={{ color: 'var(--soft)' }}>
+                  {t(r.kindLabel)}
+                  {r.note && !r.note.startsWith('oneway') ? ' — ' + r.note : ''}
+                </span>
+              </button>
+            ))
+          ))}
+      </div>
+
+      <div id="cp-mentions" style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-char-pane-mentions="1">
+        {sectionHead('mentions', t('charPaneMentions'), sections.mentions.length, 'mentions', <Quote size={12} />)}
+        {!collapsed.mentions &&
+          (sections.mentions.length === 0 ? (
+            <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('charPaneEmptyMentions')}</div>
+          ) : (
+            sections.mentions.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className="text-xs"
+                style={rowStyle}
+                onClick={() => router.push(`/book/${bookId}?tab=chapters&ch=${m.chapterId}`)}
+                data-char-pane-men={m.chapterId}
+              >
+                <span style={{ color: 'var(--soft)' }}>{m.chapterTitle}</span>
+                {m.snippet && <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.snippet}</span>}
+              </button>
+            ))
+          ))}
+      </div>
+
+      <div id="cp-scenes" style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-char-pane-scenes="1">
+        {sectionHead('scenes', t('charPaneScenes'), sections.scenes.length, 'scenes', <Clapperboard size={12} />)}
+        {!collapsed.scenes &&
+          (sections.scenes.length === 0 ? (
+            <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('charPaneEmptyScenes')}</div>
+          ) : (
+            sections.scenes.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="text-xs"
+                style={rowStyle}
+                onClick={() => router.push(`/book/${bookId}?tab=chapters&ch=${s.chapterId}`)}
+                data-char-pane-scene={s.chapterId}
+              >
+                <span style={{ fontWeight: 600 }}>{s.title}</span>
+                <span style={{ color: 'var(--soft)' }}>{s.chapterTitle}</span>
+              </button>
+            ))
+          ))}
+      </div>
+
+      <div id="cp-custom" style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-char-pane-custom="1">
+        {sectionHead('custom', t('charPaneCustom'), sections.custom.length, 'custom', <FileText size={12} />)}
+        {!collapsed.custom &&
+          (sections.customLocked ? (
+            <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('charPaneCustomUpsell')}</div>
+          ) : sections.custom.length === 0 ? (
+            <div className="text-xs" style={{ color: 'var(--soft)' }}>—</div>
+          ) : (
+            sections.custom.map((c) => (
+              <div key={c.fieldId} className="text-xs" style={{ minWidth: 0 }}>
+                <div style={{ color: 'var(--soft)' }}>{c.label}</div>
+                <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.value}</div>
+              </div>
+            ))
+          ))}
+      </div>
 
       {fullOpen && (
         <CharacterModal
@@ -177,3 +362,10 @@ export default function CharacterPane({
     </div>
   )
 }
+
+function scrollToId(id: string) {
+  const el = document.getElementById(id)
+  if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
+
+

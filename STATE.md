@@ -55,6 +55,14 @@
   повторная кнопка тулбара / Esc → active=false+right=null); компактные табы [имя вкладки |
   kind правой панели]; i18n splitClose = «Закрыть разделённый экран» / «Close split view»;
   мёртвые splitSwap/splitReset удалены.
+  №119: CharacterPane — рабочая контекст-карточка: lib/characterPane.ts `buildPaneSections`
+  (досье — только непустые поля по группам main/demographics/personality/appearance; связи —
+  kind-подпись + имя связанного; упоминания до 8; сцены до 8; кастомные поля под гейтом
+  `customFields` из lib/premium.ts, иначе апсейл); секции с collapse, счётчики-якоря (скролл
+  внутри панели), копирование длинных значений (clipboard + «Скопировано»); навигация: клик по
+  связи → `lift.setRight({kind:'character',id})`, по упоминанию/сцене → `router.push(?tab=chapters&ch=)`;
+  unit tests/character-pane.test.ts (6 кейсов, test:analysis 73/73); мёртвый charPaneBio удалён,
+  добавлены ccRelMutual/ccRelOneway.
 
 ## Рабочий набор 1.7.0 (готовится к релизу)
 
