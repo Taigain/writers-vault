@@ -370,41 +370,76 @@ function setupExternalBridge() {
 }
 
 /* ---------- автообновление ---------- */
+// Фон без навязчивости: автоскачивание + установка при выходе; НИКАКИХ диалогов при downloaded —
+// решение о моменте принимает renderer (UpdateProvider): «Перезапустить и установить» / «Установить при выходе» / «Позже».
+let updateDownloadedInfo = null
+let flushBeforeInstall = false
+
+function updateInfoPayload(info) {
+  if (!info || typeof info !== 'object') return null
+  return {
+    version: typeof info.version === 'string' ? info.version : null,
+    releaseDate: typeof info.releaseDate === 'string' ? info.releaseDate : null,
+    size: typeof info.files === 'object' && Array.isArray(info.files) && info.files[0] && typeof info.files[0].size === 'number' ? info.files[0].size : null,
+  }
+}
+
 function setupAutoUpdate() {
   if (!app.isPackaged) return
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.disableDifferentialDownload = true
-  autoUpdater.on('error', (e) => log('updater error: ' + (e && e.message)))
-  autoUpdater.on('update-available', (info) => log('update available: ' + info.version))
-  autoUpdater.on('update-available', () => sendUpdateStatus('available'))
-  autoUpdater.on('update-not-available', () => sendUpdateStatus('not-available'))
-  autoUpdater.on('update-downloaded', () => sendUpdateStatus('downloaded'))
-  autoUpdater.on('error', () => sendUpdateStatus('error'))
+  autoUpdater.on('error', (e) => {
+    log('updater error: ' + (e && e.message))
+    sendUpdateEvent('error', { message: String((e && e.message) || e) })
+  })
+  autoUpdater.on('update-available', (info) => {
+    log('update available: ' + info.version)
+    sendUpdateEvent('available', updateInfoPayload(info))
+  })
+  autoUpdater.on('update-not-available', () => sendUpdateEvent('not-available', null))
+  autoUpdater.on('download-progress', (p) => {
+    if (!p) return
+    sendUpdateEvent('progress', {
+      percent: typeof p.percent === 'number' ? Math.round(p.percent) : 0,
+      transferred: typeof p.transferred === 'number' ? p.transferred : 0,
+      total: typeof p.total === 'number' ? p.total : 0,
+    })
+  })
   autoUpdater.on('update-downloaded', (info) => {
     log('update downloaded: ' + info.version)
-    dialog
-      .showMessageBox({
-        type: 'info',
-        title: "Writer's Vault",
-        message: 'Обновление готово',
-        detail: 'Версия ' + info.version + ' загружена. Перезапустить приложение сейчас?',
-        buttons: ['Перезапустить', 'Позже'],
-        defaultId: 0,
-      })
-      .then(({ response }) => {
-        if (response === 0) autoUpdater.quitAndInstall()
-      })
+    updateDownloadedInfo = updateInfoPayload(info)
+    // Не показываем диалог и не перезапускаем: тост/бейдж в renderer + установка при выходе (autoInstallOnAppQuit).
+    sendUpdateEvent('downloaded', updateDownloadedInfo)
   })
   setTimeout(() => {
     autoUpdater.checkForUpdatesAndNotify().catch((e) => log('update check failed: ' + (e && e.message)))
   }, 5000)
 }
 
-function sendUpdateStatus(status) {
+function sendUpdateEvent(status, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('update:status', status)
+    mainWindow.webContents.send('update:status', status, payload || null)
   }
+}
+
+function sendUpdateStatus(status) {
+  sendUpdateEvent(status, null)
+}
+
+/** Сохранить все несохранённые редакторы (главы в обеих панелях) перед установкой обновления. */
+async function flushEditors() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  try {
+    await mainWindow.webContents.executeJavaScript(
+      'window.__wvSaveAll ? window.__wvSaveAll() : Promise.resolve()',
+    )
+  } catch (e) {}
+  try {
+    await mainWindow.webContents.executeJavaScript(
+      'window.dispatchEvent(new CustomEvent("wv-flush-save")); Promise.resolve()',
+    )
+  } catch (e) {}
 }
 
 function setupUpdateBridge() {
@@ -415,6 +450,41 @@ function setupUpdateBridge() {
       return { ok: true, version: (res && res.updateInfo && res.updateInfo.version) || null }
     } catch (e) {
       return { ok: false, reason: 'error', message: String((e && e.message) || e) }
+    }
+  })
+  // «Перезапустить и установить»: flush сохранений → тихая NSIS-установка → запуск новой версии.
+  ipcMain.handle('update:install', async () => {
+    if (!app.isPackaged) return { ok: false, reason: 'dev' }
+    if (!updateDownloadedInfo) return { ok: false, reason: 'not-downloaded' }
+    try {
+      flushBeforeInstall = true
+      await flushEditors()
+      setTimeout(() => {
+        try {
+          autoUpdater.quitAndInstall(true, true)
+        } catch (e) {
+          log('quitAndInstall failed: ' + (e && e.message))
+        }
+      }, 300)
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, reason: 'error', message: String((e && e.message) || e) }
+    }
+  })
+  ipcMain.handle('update:state', () => ({
+    ok: true,
+    downloaded: updateDownloadedInfo,
+    version: app.getVersion(),
+    packaged: app.isPackaged,
+  }))
+  // Пометка «снапшот сессии записан» из renderer перед установкой (порядок flush → snapshot → install).
+  ipcMain.handle('wv-workspace-save', async (_e, json) => {
+    try {
+      const file = path.join(app.getPath('userData'), 'workspace-snapshot.json')
+      fs.writeFileSync(file, String(json || ''))
+      return true
+    } catch (e) {
+      return false
     }
   })
 }

@@ -30,6 +30,7 @@ import { useLang } from '@/lib/useLang'
 import { usePlanStatus } from '@/lib/planStatus'
 import { useLicense } from '@/components/LicenseProvider'
 import { APP_NAME, APP_VERSION } from '@/lib/appinfo'
+import { UpdateBadge } from '@/components/UpdateProvider'
 
 export type SidebarBook = {
   id: string
@@ -383,6 +384,7 @@ export default function SidebarNav({ books }: { books: SidebarBook[] }) {
         <div className="px-4 pb-1 text-[10px] sb-hide" style={{ color: 'rgba(243,237,228,.35)' }}>
           {t('sbVersion', { v: APP_VERSION })}
         </div>
+        <UpdateBadge />
         <div className="px-4 pb-3 text-[10px] sb-hide" style={{ color: 'rgba(243,237,228,.4)' }}>
           {t('footer1')} {t('footer2')}
         </div>

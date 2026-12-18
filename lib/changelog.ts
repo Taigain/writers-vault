@@ -9,6 +9,19 @@ export type ChangeEntry = {
 
 export const CHANGELOG: ChangeEntry[] = [ 
   {
+    version: '1.7.5',
+    date: '16.12.2026',
+    ru: [
+      'Обновления в фоне: установка при выходе или по вашей кнопке, без потери рабочего места — после перезапуска открыты та же книга, глава и панели',
+    ],
+    en: [
+      'Background updates: install on exit or by button, without losing your workspace — after restart the same book, chapter and panes are open',
+    ],
+    internal: [
+      'electron-updater: autoDownload=true, autoInstallOnAppQuit=true; update-downloaded без модального диалога (решение о моменте — UpdateProvider: бейдж в футере сайдбара, карточка в Настройках, неблокирующий тост Перезапустить/Установить при выходе/Позже + snooze 24ч wv-update-snooze); IPC update:status(status,payload version/size/percent), update:install (flush → NSIS silent → forceRunAfter), update:state, wv-workspace-save; preload installUpdate/getUpdateState/saveWorkspace; NSIS oneClick=true perMachine=false allowToChangeInstallationDirectory=false deleteAppDataOnUninstall=false (AppData не трогается); flush перед установкой: window.__wvSaveAll + wv-flush-save (WorkspaceRestore пишет wv-workspace + userData/workspace-snapshot.json); lib/workspaceSnapshot.ts + tests/workspace-snapshot.test.ts (11); SprintPanel пишет wv-sprint-epoch/min/goal и восстанавливает спринт; WorkspaceAutoRestore (только wvBridge) открывает последнюю книгу/вкладку/главу; features updates + feat_updates; 1.7.4 опубликован — bump 1.7.5; бэклог: фаза 2 — горячая подмена versioned-сервера + reload renderer без рестарта main (опционально)',
+    ],
+  },
+  {
     version: '1.7.4',
     date: '15.12.2026',
     ru: [

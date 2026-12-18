@@ -1,5 +1,5 @@
 # Writer's Vault — операционное состояние
-Обновлено: 15.12.2026 (фиксация №59). Точка правды: релиз 1.7.4 готов — тег v1.7.4 = 00c5dbc (спринты письма: постоянная кнопка в шапке книги на всех вкладках + тулбары редактора/глав + профиль к последней рабочей книге по Book.updatedAt; сплит на месте + контекст-карточка персонажа; ручной выбор текста в персонажи/места; автоанализ текста временно отключён флагом ANALYSIS_ENABLED=false); 1.7.3 опубликован ранее (53e2f80).
+Обновлено: 16.12.2026 (фиксация №60). Точка правды: релиз 1.7.5 готов — тег v1.7.5 (обновления в фоне: скачивание в фоне, установка при выходе или по кнопке, тихая NSIS-установка без потери данных, восстановление рабочего места — та же книга, глава и панели после перезапуска); 1.7.4 опубликован ранее (00c5dbc).
 
 ## Выпущено
 - ≤ 1.6.11: ядро, словарь, линтер, экспорты, снимки книг, сканер меток, сноски F1+F2 с
@@ -21,6 +21,23 @@
   повторным показом + empty-state библиотеки + бейдж плана в сайдбаре; локальный анализ текста без
   ИИ (подсветка, кандидаты, счётчики; Pro-предложения по карточке); split view с регулируемой
   шириной и табами на узких окнах. Принято автором в бою.
+- **1.7.5 (16.12.2026):** обновления в фоне как VS Code (1.7.4 опубликован — bump 1.7.5).
+  electron-updater: autoDownload=true, autoInstallOnAppQuit=true; при `update-downloaded` НЕ показываем
+  модальный диалог и не перезапускаем — состояние (version/size/progress/status) прокидывается в renderer
+  через `update:status` (payload); IPC `update:install` (flush → NSIS silent → forceRunAfter), `update:state`,
+  `wv-workspace-save`; preload: `installUpdate`/`getUpdateState`/`saveWorkspace`; NSIS `oneClick=true`,
+  `perMachine=false`, `allowToChangeInstallationDirectory=false`, `deleteAppDataOnUninstall=false`
+  (AppData/userData не трогается, installer.nsh только закрывает процесс). `UpdateProvider` (контекст):
+  бейдж в футере сайдбара (`data-update-badge`), карточка в Настройках (`data-update-card`) с «Доступно
+  обновление X.Y.Z (размер)», кнопками «Перезапустить и установить» / «Установить при выходе» / «Позже»
+  (snooze 24ч `wv-update-snooze`), прогресс-бар, неблокирующий тост при downloaded; ручная проверка
+  (`CheckUpdatesButton` через провайдер) осталась. Flush перед установкой: `window.__wvSaveAll` +
+  событие `wv-flush-save`; `lib/workspaceSnapshot.ts` (ключ `wv-workspace`, serialize/restore/restoreSprint/
+  isWorkspaceFresh) + `tests/workspace-snapshot.test.ts` (11); `WorkspaceRestore` (снапшот при flush/дебаунсе
+  500 мс, userData/workspace-snapshot.json), `WorkspaceAutoRestore` (только wvBridge: на `/` открывает
+  последнюю книгу/вкладку/главу); SprintPanel пишет `wv-sprint-epoch/min/goal` и восстанавливает идущий/
+  истёкший спринт. Документы: changelog 1.7.5 ru/en, FAQ «Как работают обновления приложения?» (ru/en),
+  features `updates` + `feat_updates`; i18n `upd*` (ru/en). test:analysis 117/117; 4 состояния зелёные.
 - **1.7.4 (15.12.2026):** тег `v1.7.4` = `00c5dbc`, сервер на бою `6fd6eff`. Суперседит 1.7.3
   (опубликованный с артефактами 53e2f80): панель анализа текста сворачивается и запоминает
   состояние; предложения показывают персонажа/поле/значение и кнопки Принять/Отклонить; починка
@@ -249,7 +266,7 @@ source=admin_promo, не увеличивает usedCount, не пишется �
   в RecoverDialog, мёртвый экспорт `setTransportForTests`, дебаунс двойного refresh
   focus+visibility); инструмент чистки дублей-лицензий эпохи случайного порта; тикет хостеру
   на разблокировку SMTP (опционально, RuSender работает).
-- **1.9:** западные платежи.
+- **Обновления, фаза 2 (опционально):** горячая подмена versioned-сервера + reload renderer без рестарта main.
 - **2.0:** мобильные платежи (IAP сторов или веб-покупка + лицензионный файл).
 - **Техдолг:** 54 предсуществующие ошибки eslint `react-hooks`.
 - **Community-спринты (№116 отменена):** post-launch Pro-срез, только для Pro, после

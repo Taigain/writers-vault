@@ -356,8 +356,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       q: 'Почему анализ текста не работает?',
       a: 'Автоматический анализ текста (кандидаты в персонажи и места, предложения по карточке и подсветка сущностей) временно отключён: качество распознавания на реальных рукописях не соответствует ожиданиям. Вместо него работает ручной путь: выделите слово или имя в редакторе главы — в тулбаре появятся кнопки «В персонажи (из выделения)» и «В места (из выделения)», которые создают персонажа или место. К функции анализа мы вернёмся отдельным обновлением, когда переработаем её на реальных рукописях.',
     },
-
-
+    {
+      group: 'Интерфейс',
+      q: 'Как работают обновления приложения?',
+      a: 'Обновление скачивается в фоне, не мешая работе. Когда оно готово, в футере сайдбара появляется бейдж «Доступно обновление», а внизу — ненавязчивое уведомление с выбором: «Перезапустить и установить», «Установить при выходе» (включено по умолчанию) или «Позже» (напомним через сутки). Та же карточка есть в Настройках рядом с кнопкой «Проверить обновления». Установка тихая, ваши данные (книги, настройки) не затрагиваются. Перед установкой несохранённые главы сохраняются, а после перезапуска приложение открывает ту же книгу, главу и панели — рабочее место восстанавливается.',
+    },
 
   ],
   en: [
@@ -712,8 +715,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       q: 'Why is text analysis not working?',
       a: 'Automatic text analysis (character and place candidates, card suggestions and entity highlighting) is temporarily disabled: recognition quality on real manuscripts does not meet expectations. A manual path works instead: select a word or name in the chapter editor - the toolbar shows To characters (from selection) and To places (from selection) buttons that create a character or a place. We will return to the analysis feature in a separate update once it is redesigned on real manuscripts.',
     },
-
-
+    {
+      group: 'Interface',
+      q: 'How do app updates work?',
+      a: 'An update downloads in the background without interrupting your work. When it is ready, a badge "Update available" appears in the sidebar footer and a non-intrusive notice appears at the bottom with a choice: "Restart and install", "Install on exit" (on by default) or "Later" (remind in a day). The same card is in Settings next to the "Check for updates" button. Installation is silent and your data (books, settings) is untouched. Before installing, unsaved chapters are saved, and after restart the app opens the same book, chapter and panes — your workspace is restored.',
+    },
 
   ],
 }

@@ -76,12 +76,31 @@ export default function SprintPanel({ bookId, currentWords }: Props) {
   const wpm = paceWpm(sprintWords, elapsedMs)
 
   const begin = useCallback(() => {
-    setStartedAt(Date.now())
-    setNow(Date.now())
+    const t0 = Date.now()
+    setStartedAt(t0)
+    setNow(t0)
     setStartWords(currentWords)
     setSummary(null)
     setPhase('run')
-  }, [currentWords])
+    // Спринт-epoch для восстановления рабочего места после обновления/перезапуска.
+    try {
+      localStorage.setItem('wv-sprint-epoch', String(t0))
+      localStorage.setItem('wv-sprint-min', String(effectiveMinutes))
+      localStorage.setItem('wv-sprint-goal', String(effectiveGoal))
+    } catch {
+      /* ignore */
+    }
+  }, [currentWords, effectiveMinutes, effectiveGoal])
+
+  const clearSprintEpoch = useCallback(() => {
+    try {
+      localStorage.removeItem('wv-sprint-epoch')
+      localStorage.removeItem('wv-sprint-min')
+      localStorage.removeItem('wv-sprint-goal')
+    } catch {
+      /* ignore */
+    }
+  }, [])
 
   const finalize = useCallback(
     async (saveHistory: boolean) => {
@@ -90,6 +109,7 @@ export default function SprintPanel({ bookId, currentWords }: Props) {
       const ms = Math.max(0, endNow - startedAt)
       const met = goalMet(words, effectiveGoal)
       const wpmVal = paceWpm(words, ms)
+      clearSprintEpoch()
       if (saveHistory) {
         setBusy(true)
         try {
@@ -112,7 +132,7 @@ export default function SprintPanel({ bookId, currentWords }: Props) {
         setSummary(null)
       }
     },
-    [bookId, startedAt, startWords, currentWords, effectiveGoal, effectiveMinutes, router],
+    [bookId, startedAt, startWords, currentWords, effectiveGoal, effectiveMinutes, router, clearSprintEpoch],
   )
 
   // Автозавершение по нулю таймера: пишем историю (в микрозадаче, без setState в теле эффекта).
@@ -128,7 +148,41 @@ export default function SprintPanel({ bookId, currentWords }: Props) {
   useEffect(() => {
     const onOpen = () => setOpen(true)
     window.addEventListener('wv-sprint-open', onOpen)
+    // Восстановление идущего спринта (epoch в localStorage, пишет begin): после обновления/перезапуска
+    // панель открывается и отсчёт продолжается; истёкший спринт показываем как сводку.
+    queueMicrotask(() => {
+      try {
+        const epoch = Number(localStorage.getItem('wv-sprint-epoch') || '')
+        const mins = Number(localStorage.getItem('wv-sprint-min') || '')
+        const goalW = Number(localStorage.getItem('wv-sprint-goal') || '')
+        if (!Number.isFinite(epoch) || epoch <= 0 || !Number.isFinite(mins) || mins <= 0) return
+        const nowMs = Date.now()
+        const totalMs = mins * 60000
+        const elapsed = nowMs - epoch
+        if (elapsed < totalMs) {
+          setStartedAt(epoch)
+          setNow(nowMs)
+          setStartWords(currentWords)
+          setMinutes(mins)
+          setCustomMin('')
+          setGoal(goalW > 0 ? goalW : 500)
+          setCustomGoal('')
+          setPhase('run')
+          setOpen(true)
+        } else {
+          clearSprintEpoch()
+          setMinutes(mins)
+          setGoal(goalW > 0 ? goalW : 500)
+          setSummary({ words: 0, goal: goalW > 0 ? goalW : 0, wpm: 0, minutes: mins, met: false })
+          setPhase('summary')
+          setOpen(true)
+        }
+      } catch {
+        /* ignore */
+      }
+    })
     return () => window.removeEventListener('wv-sprint-open', onOpen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Esc закрывает панель (во время спринта — отмена без истории).

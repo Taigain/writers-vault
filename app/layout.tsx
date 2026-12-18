@@ -11,6 +11,8 @@ import BookBar from '@/components/BookBar'
 import LicenseProvider from '@/components/LicenseProvider'
 import OnboardingTour from '@/components/OnboardingTour'
 import OnboardSweep from '@/components/OnboardSweep'
+import { UpdateProvider } from '@/components/UpdateProvider'
+import WorkspaceRestore, { WorkspaceAutoRestore } from '@/components/WorkspaceRestore'
 
 export const metadata: Metadata = { title: "Writer's Vault" }
 
@@ -32,6 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen">
         <LicenseProvider>
+          <UpdateProvider>
           <NavGuard />
           <div className="flex h-screen overflow-hidden">
             <aside className="sb-aside shrink-0 bg-[#211d19] flex flex-col">
@@ -46,6 +49,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <WhatsNewModal current={APP_VERSION} />
           <OnboardingTour />
           <OnboardSweep />
+          <WorkspaceRestore />
+          <WorkspaceAutoRestore />
+          </UpdateProvider>
         </LicenseProvider>
       </body>
     </html>
