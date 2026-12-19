@@ -108,6 +108,8 @@ model Character {
   decisions   String              @default("")
   arc         String              @default("")
   aliases     String              @default("")
+  nameForms   String              @default("")
+  nicknames   String              @default("")
   portraitBase64 String?
   bookId      String
   book        Book                @relation(fields: [bookId], references: [id], onDelete: Cascade)

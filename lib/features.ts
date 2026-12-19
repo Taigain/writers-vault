@@ -29,7 +29,7 @@ export const FEATURES: Feature[] = [
   { id: 'world', tier: 'base' },
   { id: 'dict', tier: 'base' },
   { id: 'characters', tier: 'base' },
-  { id: 'analysis', tier: 'base', disabled: true },
+  { id: 'analysis', tier: 'base' },
   { id: 'sprint', tier: 'base' },
   { id: 'split', tier: 'base' },
   { id: 'updates', tier: 'base' },

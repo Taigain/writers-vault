@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { X, UserRound, ChevronDown, ChevronRight, Copy, Check, Link2, Quote, Clapperboard, FileText } from 'lucide-react'
+import { X, UserRound, ChevronDown, ChevronRight, Copy, Check, Link2, Quote, Clapperboard, FileText, Search } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { roleLabel } from '@/lib/roles'
 import { portraitSrc } from '@/lib/portrait'
@@ -40,6 +40,7 @@ export default function CharacterPane({
   const lift = useSplitLift()
   const { unlocked: customUnlocked } = usePremium('customFields')
   const [fullOpen, setFullOpen] = useState(false)
+  const [fullOpenMentions, setFullOpenMentions] = useState(false)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState({ relations: false, mentions: false, scenes: false, custom: false })
   const [relations, setRelations] = useState<PaneRelation[]>([])
@@ -221,6 +222,17 @@ export default function CharacterPane({
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setFullOpen(true)} data-char-pane-open="1">
           <UserRound size={13} /> {t('charPaneOpen')}
         </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => {
+            setFullOpenMentions(true)
+            setFullOpen(true)
+          }}
+          data-char-find-mentions="1"
+        >
+          <Search size={13} /> {t('charFindMentions')}
+        </button>
       </div>
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} className="text-xs">
@@ -356,7 +368,11 @@ export default function CharacterPane({
           bookId={bookId}
           character={character}
           allCharacters={allCharacters}
-          onClose={() => setFullOpen(false)}
+          onClose={() => {
+            setFullOpen(false)
+            setFullOpenMentions(false)
+          }}
+          initialTab={fullOpenMentions ? 'mentions' : undefined}
         />
       )}
     </div>

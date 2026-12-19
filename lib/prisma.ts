@@ -90,6 +90,8 @@ const MIGRATIONS: string[] = [
   "CREATE INDEX IF NOT EXISTS Sprint_bookId_idx ON Sprint (bookId)",
   "ALTER TABLE Book ADD COLUMN updatedAt DATETIME NOT NULL DEFAULT '1970-01-01 00:00:00'",
   "UPDATE Book SET updatedAt = createdAt WHERE updatedAt = '1970-01-01 00:00:00'",
+  "ALTER TABLE Character ADD COLUMN nameForms TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE Character ADD COLUMN nicknames TEXT NOT NULL DEFAULT ''",
 ]
 
 async function runMigrations() {

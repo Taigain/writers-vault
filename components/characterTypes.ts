@@ -9,6 +9,10 @@ export type CharRow = {
   decisions: string
   arc: string
   aliases: string
+  /** Склонения имени (comma-separated), генерируются в карточке и редактируются. */
+  nameForms?: string
+  /** Прозвища (comma-separated). */
+  nicknames?: string
   portraitBase64: string | null
   age: string
   gender: string

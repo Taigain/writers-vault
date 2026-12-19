@@ -74,8 +74,20 @@ export function forwardForms(name: string): string[] {
   const stem = fleetStem(lower)
   if (stem) bases.push(stem)
   const capitalized = n[0] === n[0].toUpperCase() && n[0] !== n[0].toLowerCase()
+  const SOFT_SIGN_OR_Y = /[ьй]$/.test(lower)
   for (const base of bases) {
     const b = capitalized ? base.charAt(0).toUpperCase() + base.slice(1) : base
+    if (SOFT_SIGN_OR_Y && base === lower) {
+      // Мягкий знак / й: Василий → Василия/Василию/Василием/Василии; Костыль → Костыля/Костылю/Костылём/Костыле.
+      const root = base.slice(0, -1)
+      const br = capitalized ? root.charAt(0).toUpperCase() + root.slice(1) : root
+      out.add(br + 'я')
+      out.add(br + 'ю')
+      out.add(br + 'ем')
+      out.add(br + 'е')
+      out.add(br + 'и')
+      continue
+    }
     out.add(b + 'а')
     out.add(b + 'у')
     out.add(b + 'ом')

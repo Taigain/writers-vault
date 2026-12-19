@@ -38,6 +38,7 @@ export default function CharacterTabs({
   withScenes,
   relationsCount,
   ego,
+  initialTab,
 }: {
   bookId: string
   name: string
@@ -52,12 +53,14 @@ export default function CharacterTabs({
   withScenes: number
   relationsCount: number
   ego: EgoData
+  /** Начальная вкладка (например 'mentions' при «Найти упоминания»; компонент ремонтируется по key). */
+  initialTab?: 'profile' | 'relations' | 'mentions' | 'scenes' | 'cloud'
 }) {
   const { t } = useLang()
   const router = useRouter()
-  const [tab, setTab] = useState<'profile' | 'relations' | 'mentions' | 'scenes' | 'cloud'>('profile')
+  const [tab, setTab] = useState<'profile' | 'relations' | 'mentions' | 'scenes' | 'cloud'>(initialTab ?? 'profile')
   const [openNote, setOpenNote] = useState<string | null>(null)
-  const [showAll, setShowAll] = useState(false)
+  const [showAll, setShowAll] = useState(Boolean(initialTab === 'mentions'))
   const pctCh = chaptersTotal > 0 ? Math.round((chaptersWithMentions / chaptersTotal) * 100) : 0
   const pctSc = totalScenes > 0 ? Math.round((withScenes / totalScenes) * 100) : 0
   const visible = showAll ? mentions : mentions.slice(0, 15)

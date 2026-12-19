@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { X, Save, Plus, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react'
+import { X, Save, Plus, ChevronRight, ArrowUp, ArrowDown, Search } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import {
   saveCharacter,
@@ -23,6 +23,7 @@ import type { CharRow } from './characterTypes'
 import type { StrKey } from '@/lib/i18n'
 import { createPortal } from 'react-dom'
 import { usePremium } from './LicenseProvider'
+import { generateDeclensions, mergeForms, parseFormsList } from '@/lib/characterForms'
 import CustomFieldsSection from './CustomFieldsSection'
 import { CHAR_SECTION_KEYS } from '@/lib/charSections'
 import SoulBlock from './SoulBlock'
@@ -53,6 +54,113 @@ const LOOK: { key: string; label: StrKey }[] = [
   { key: 'voice', label: 'cdVoice' },
 ]
 
+/**
+ * Секция «Формы имени и прозвища»: три группы чипов (Варианты / Склонения / Прозвища)
+ * с добавлением/удалением, кнопка «Сгенерировать склонения» (generateDeclensions).
+ * Значения уходят в форму скрытыми input'ами (aliases / nameForms / nicknames) — сохранение штатное.
+ */
+function NameFormsEditor({
+  aliases,
+  nameForms,
+  nicknames,
+  name,
+}: {
+  aliases: string
+  nameForms: string
+  nicknames: string
+  name: string
+}) {
+  const { t } = useLang()
+  const [aliasList, setAliasList] = useState<string[]>(() => parseFormsList(aliases))
+  const [declList, setDeclList] = useState<string[]>(() => parseFormsList(nameForms))
+  const [nickList, setNickList] = useState<string[]>(() => parseFormsList(nicknames))
+  const [draft, setDraft] = useState<{ group: 'alias' | 'decl' | 'nick'; value: string } | null>(null)
+
+  const groups: { key: 'alias' | 'decl' | 'nick'; label: StrKey; list: string[]; set: (v: string[]) => void; inputName: string }[] = [
+    { key: 'alias', label: 'charFormsAliases', list: aliasList, set: setAliasList, inputName: 'aliases' },
+    { key: 'decl', label: 'charFormsDecl', list: declList, set: setDeclList, inputName: 'nameForms' },
+    { key: 'nick', label: 'charNicknames', list: nickList, set: setNickList, inputName: 'nicknames' },
+  ]
+
+  const addChip = (key: 'alias' | 'decl' | 'nick') => {
+    const raw = (draft && draft.group === key ? draft.value : '').trim()
+    if (!raw) return
+    const g = groups.find((x) => x.key === key)
+    if (!g) return
+    const low = raw.toLowerCase()
+    if (!g.list.some((x) => x.toLowerCase() === low)) g.set([...g.list, raw])
+    setDraft(null)
+  }
+
+  const removeChip = (key: 'alias' | 'decl' | 'nick', value: string) => {
+    const g = groups.find((x) => x.key === key)
+    if (!g) return
+    g.set(g.list.filter((x) => x !== value))
+  }
+
+  const gen = () => {
+    const merged = mergeForms(
+      declList.join(', '),
+      generateDeclensions({ name, aliases: aliasList.join(', '), nameForms: declList.join(', '), nicknames: nickList.join(', ') }),
+    )
+    setDeclList(merged)
+  }
+
+  return (
+    <div className="charpage-field mb-4" data-char-forms="1">
+      <label>{t('charFormsTitle')}</label>
+      <div className="text-xs mb-2" style={{ color: 'var(--soft)' }}>{t('charFormsHint')}</div>
+      {groups.map((g) => (
+        <div key={g.key} className="mb-3" data-char-forms-group={g.key}>
+          <input type="hidden" name={g.inputName} value={g.list.join(', ')} />
+          <div className="text-xs font-bold mb-1">{t(g.label)}</div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {g.list.map((v) => (
+              <span key={v} className="chip flex items-center gap-1" data-char-forms-chip={g.key}>
+                {v}
+                <button
+                  type="button"
+                  className="mini-btn"
+                  style={{ padding: 0, width: 16, height: 16 }}
+                  aria-label={t('cmCancel')}
+                  onClick={() => removeChip(g.key, v)}
+                >
+                  <X size={10} />
+                </button>
+              </span>
+            ))}
+            <input
+              className="input text-xs"
+              style={{ width: 140 }}
+              placeholder={t('charFormsAddPh')}
+              value={draft && draft.group === g.key ? draft.value : ''}
+              onChange={(e) => setDraft({ group: g.key, value: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  addChip(g.key)
+                }
+              }}
+              data-char-forms-input={g.key}
+            />
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => addChip(g.key)}
+              data-char-forms-add={g.key}
+            >
+              <Plus size={12} /> {t('charFormsAdd')}
+            </button>
+          </div>
+        </div>
+      ))}
+      <button type="button" className="btn btn-ghost btn-sm" onClick={gen} data-char-gen-forms="1">
+        {t('charGenForms')}
+      </button>
+    </div>
+  )
+}
+
 export default function CharacterModal({
   bookId,
   character,
@@ -60,6 +168,7 @@ export default function CharacterModal({
   onClose,
   onCreate,
   embedded,
+  initialTab,
 }: {
   bookId: string
   character: CharRow | null
@@ -68,6 +177,8 @@ export default function CharacterModal({
   onCreate?: (id: string) => void
   /** Встроенный режим (в split-панели): без портала и кнопки закрытия. */
   embedded?: boolean
+  /** Начальная вкладка (например 'mentions' из «Найти упоминания» в контекст-карточке). */
+  initialTab?: 'profile' | 'relations' | 'mentions' | 'scenes' | 'cloud'
 }) {
   const { t, lang } = useLang()
   const { unlocked: soulUnlocked } = usePremium('seriesRelations')
@@ -86,6 +197,8 @@ export default function CharacterModal({
   const [withScenes, setWithScenes] = useState(0)
   const [secOrder, setSecOrder] = useState<string[]>([...CHAR_SECTION_KEYS])
   const [secOpen, setSecOpen] = useState<Record<string, boolean>>({})
+  const [mentionsOpen, setMentionsOpen] = useState(false)
+  const [mentionsTab, setMentionsTab] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -202,6 +315,8 @@ export default function CharacterModal({
           name: (fd.get('name') as string) || local.name,
           role: (fd.get('role') as string) || local.role,
           aliases: (fd.get('aliases') as string) ?? '',
+          nameForms: (fd.get('nameForms') as string) ?? '',
+          nicknames: (fd.get('nicknames') as string) ?? '',
           bio: (fd.get('bio') as string) ?? '',
           appearance: (fd.get('appearance') as string) ?? '',
           personality: (fd.get('personality') as string) ?? '',
@@ -250,15 +365,13 @@ export default function CharacterModal({
             ))}
           </select>
         </div>
-        <div className="charpage-field mb-4">
-          <label>{t('charAliases')}</label>
-          <input
-            name="aliases"
-            defaultValue={local.aliases}
-            className="input"
-            placeholder={t('charAliasesPh')}
-          />
-        </div>
+        <NameFormsEditor
+          key={local.id}
+          aliases={local.aliases}
+          nameForms={local.nameForms ?? ''}
+          nicknames={local.nicknames ?? ''}
+          name={local.name}
+        />
         <div className="charpage-field">
           <label>{t('ccBio')}</label>
           <textarea
@@ -418,6 +531,19 @@ export default function CharacterModal({
         {local && <span className="chip">{roleLabel(local.role, lang)}</span>}
         <span className="flex-1" />
         {local && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setMentionsOpen(true)
+              setMentionsTab((n) => n + 1)
+            }}
+            data-char-find-mentions="1"
+          >
+            <Search size={13} /> {t('charFindMentions')}
+          </button>
+        )}
+        {local && (
           <button type="submit" form="charpage-form" className="btn btn-primary btn-sm">
             <Save size={13} /> {t('cmSave')}
           </button>
@@ -460,6 +586,8 @@ export default function CharacterModal({
         <div className="charpage-body">
           <main className="min-w-0">
             <CharacterTabs
+              key={(mentionsTab > 0 ? 'm' + mentionsTab : initialTab ?? 'profile')}
+              initialTab={mentionsTab > 0 ? 'mentions' : initialTab}
               bookId={bookId}
               name={local.name}
               profile={profile}
@@ -526,6 +654,65 @@ export default function CharacterModal({
               <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('cdPortraitAuto')}</div>
             )}
           </aside>
+        </div>
+      )}
+      {mentionsOpen && local && (
+        <div
+          className="fixed inset-0 flex items-center justify-center p-6"
+          style={{ background: 'rgba(20,17,14,.45)', zIndex: 400 }}
+          onClick={() => setMentionsOpen(false)}
+          data-char-mentions-modal="1"
+        >
+          <div
+            className="card p-5 w-full max-w-lg flex flex-col gap-3"
+            style={{ maxHeight: '80vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-bold">{t('charMentionsTitle', { name: local.name })}</div>
+              <button type="button" className="mini-btn" onClick={() => setMentionsOpen(false)} aria-label={t('cmClose')}>
+                <X size={14} />
+              </button>
+            </div>
+            <div className="text-xs" style={{ color: 'var(--soft)' }}>
+              {t('charMentionsCount', { n: mentions.length, ch: chaptersWithMentions })}
+            </div>
+            {mentions.length === 0 ? (
+              <div className="text-xs" style={{ color: 'var(--soft)' }} data-char-mentions-empty="1">
+                {t('charMentionsEmpty')}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {Array.from(
+                  mentions.reduce((acc, m) => {
+                    const arr = acc.get(m.chapterId) ?? { title: m.chapterTitle, items: [] as MentionRow[] }
+                    arr.items.push(m)
+                    acc.set(m.chapterId, arr)
+                    return acc
+                  }, new Map<string, { title: string; items: MentionRow[] }>()),
+                ).map(([chapterId, grp]) => (
+                  <div key={chapterId} className="card p-2 flex flex-col gap-1" data-char-mentions-chapter={chapterId}>
+                    <button
+                      type="button"
+                      className="chip chip-mention self-start"
+                      onClick={() => {
+                        setMentionsOpen(false)
+                        router.push(`/book/${bookId}?tab=chapters&ch=${chapterId}&q=${encodeURIComponent(local.name)}&pos=${grp.items[0]?.pos ?? 0}`)
+                      }}
+                      data-char-mentions-open={chapterId}
+                    >
+                      {grp.title || t('scUntitled')} · {grp.items.length}
+                    </button>
+                    {grp.items.slice(0, 3).map((m) => (
+                      <div key={m.id} className="text-xs" style={{ color: 'var(--soft)' }}>
+                        …{m.snippet}…
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

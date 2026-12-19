@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ScanSearch, Plus, Ban, Sparkles, Check, X, ChevronDown, ChevronRight } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { usePremium } from '@/components/LicenseProvider'
-import { ANALYSIS_ENABLED } from '@/lib/flags'
+import { ANALYSIS_CANDIDATES_ENABLED, ANALYSIS_MENTIONS_ENABLED } from '@/lib/flags'
 import {
   buildGazetteer,
   buildGazetteerLemmas,
@@ -237,7 +237,7 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
     return run(() => dismissSuggestion(bookId, entityId, h.kind, h.value))
   }
 
-  if (!ANALYSIS_ENABLED) {
+  if (!ANALYSIS_MENTIONS_ENABLED && !ANALYSIS_CANDIDATES_ENABLED) {
     return (
       <div className="card p-4 flex flex-col gap-2" data-analysis-disabled="1">
         <div className="text-sm font-bold flex items-center gap-2">
@@ -254,21 +254,24 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
   }
 
   return (
-    <div className="card p-4 flex flex-col gap-3" data-analysis-panel="1">
+    <div className="card p-4 flex flex-col gap-3" data-analysis-panel="1" data-analysis-mentions={ANALYSIS_MENTIONS_ENABLED ? '1' : '0'} data-analysis-candidates={ANALYSIS_CANDIDATES_ENABLED ? '1' : '0'}>
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="font-bold text-sm flex items-center gap-2">
           <ScanSearch size={15} /> {t('taTitle')}
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className={`mini-btn ${highlight ? 'chip-btn-active' : ''}`}
-            title={t('taToggle')}
-            onClick={() => setHighlight((v) => !v)}
-            data-entities-toggle="1"
-          >
-            <Sparkles size={14} />
-          </button>
+          {ANALYSIS_MENTIONS_ENABLED && (
+            <button
+              type="button"
+              className={`mini-btn ${highlight ? 'chip-btn-active' : ''}`}
+              title={t('taToggle')}
+              aria-pressed={highlight}
+              onClick={() => setHighlight((v) => !v)}
+              data-entities-toggle="1"
+            >
+              <Sparkles size={14} />
+            </button>
+          )}
           <button
             type="button"
             className="mini-btn"
@@ -284,18 +287,30 @@ export default function TextAnalysisPanel({ bookId, content, entities, ignored, 
       </div>
 
       <div className="text-xs" style={{ color: 'var(--soft)' }} data-analysis-counts="1">
-        {t('analysisCounts', {
-          m: byType.c + byType.l,
-          c: candidates.length,
-          s: suggestions.length,
-        })}
+        {ANALYSIS_MENTIONS_ENABLED ? (
+          <span data-analysis-mentions-summary="1">
+            {t('analysisMentionsSummary', { m: byType.c + byType.l, c: byType.c, l: byType.l })}
+          </span>
+        ) : (
+          t('analysisCounts', {
+            m: byType.c + byType.l,
+            c: candidates.length,
+            s: suggestions.length,
+          })
+        )}
       </div>
 
       {!open && (
         <div className="text-xs" style={{ color: 'var(--soft)' }} data-analysis-collapsed="1" />
       )}
 
-      {open && (
+      {open && !ANALYSIS_CANDIDATES_ENABLED && (
+        <div className="text-xs" style={{ color: 'var(--soft)' }} data-analysis-candidates-off="1">
+          {t('analysisCandidatesOff')}
+        </div>
+      )}
+
+      {open && ANALYSIS_CANDIDATES_ENABLED && (
         <>
       <div>
         <div className="text-xs font-bold mb-2" data-analysis-person-title="1">{t('taCandidatesPerson')}</div>

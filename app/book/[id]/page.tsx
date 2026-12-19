@@ -114,13 +114,18 @@ export default async function BookPage({
   const scenes = await getScenes(id)
   const analysisIgnored = await getAnalysisIgnored(id)
   const analysisDismissed = await getDismissedSuggestions(id)
+  const splitForms = (raw: unknown): string[] =>
+    raw ? String(raw).split(',').map((a) => a.trim()).filter(Boolean) : []
   const analysisEntities = [
-    ...characters.map((c) => ({
-      id: c.id,
-      type: 'character' as const,
-      name: c.name,
-      aliases: (c as { aliases?: string }).aliases ? String((c as { aliases?: string }).aliases).split(',').map((a) => a.trim()).filter(Boolean) : [],
-    })),
+    ...characters.map((c) => {
+      const cf = c as { aliases?: string; nameForms?: string; nicknames?: string }
+      return {
+        id: c.id,
+        type: 'character' as const,
+        name: c.name,
+        aliases: [...splitForms(cf.aliases), ...splitForms(cf.nameForms), ...splitForms(cf.nicknames)],
+      }
+    }),
     ...locations.map((l) => ({ id: l.id, type: 'location' as const, name: l.name, aliases: [] as string[] })),
   ]
   const dictMap = buildDictMap(dictRows)

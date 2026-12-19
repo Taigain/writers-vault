@@ -1,5 +1,5 @@
 # Writer's Vault — операционное состояние
-Обновлено: 16.12.2026 (фиксация №60). Точка правды: релиз 1.7.5 готов — тег v1.7.5 = 9dcbf6f (обновления в фоне: скачивание в фоне, установка при выходе или по кнопке, тихая NSIS-установка без потери данных, восстановление рабочего места — та же книга, глава и панели после перезапуска); 1.7.4 опубликован ранее (00c5dbc).
+Обновлено: 16.12.2026 (фиксация №61). Точка правды: релиз 1.7.5 готов — тег v1.7.5 = 9dcbf6f (обновления в фоне: скачивание в фоне, установка при выходе или по кнопке, тихая NSIS-установка без потери данных, восстановление рабочего места — та же книга, глава и панели после перезапуска; №127 инверсия анализа: формы имени/склонения/прозвища в карточке, поиск и подсветка упоминаний по ним, автокаднидаты off флагом); 1.7.4 опубликован ранее (00c5dbc).
 
 ## Выпущено
 - ≤ 1.6.11: ядро, словарь, линтер, экспорты, снимки книг, сканер меток, сноски F1+F2 с
@@ -112,6 +112,21 @@
   остаётся; код `textAnalysis`/`nameEvidence`/`morph` и тесты сохранены для возврата;
   features: `analysis` с бейджем «временно отключено» (`featDisabled`); changelog/FAQ переписаны
   честно; бэклог: «Анализ текста v2 (post-1.7.4)». Флаг-тесты: tests/analysis-flag.test.ts (5).
+  №127 (инверсия анализа): флаги разделены — `ANALYSIS_MENTIONS_ENABLED=true` (упоминания по формам
+  имени из карточек: подсветка в редакторе, сводка в панели, поиск из карточки) и
+  `ANALYSIS_CANDIDATES_ENABLED=false` (bottom-up кандидаты и предложения off с честной заметкой);
+  `ANALYSIS_ENABLED` = OR (совместимый алиас). Character += `nameForms`/`nicknames` (schema +
+  MIGRATIONS `ALTER TABLE Character ADD COLUMN ...`), `lib/characterForms.ts` (buildFormSet /
+  generateDeclensions / mergeForms / findFormMentions / snippetAround) + `tests/character-forms.test.ts`;
+  `forwardForms` для мягкого знака/й (Василий→Василия, Костыль→Костыля); CharacterModal секция
+  «Формы имени и прозвища» (чипы Варианты/Склонения/Прозвища + «Сгенерировать склонения») и кнопка
+  «Найти упоминания» (модалка по главам, клик → глава `?tab=chapters&ch=...&q=...&pos=...`), CharacterPane
+  кнопка; `getCharacterAnalytics` считает mentions/heat по buildFormSet (findFormMentions по главам,
+  notes сохраняются из ChapterMention); газеттир `analysisEntities` в page.tsx = aliases+nameForms+nicknames;
+  TextAnalysisPanel: сводка упоминаний + тумблер подсветки, кандидаты/предложения за флагом с заметкой
+  `analysisCandidatesOff`; EntityHighlightLayer под `ANALYSIS_MENTIONS_ENABLED`; features `analysis` без
+  бейджа disabled, `feat_analysis` переписан; i18n `charForms*/charNicknames*/charGenForms/charFindMentions/
+  charMentions*/analysisMentionsSummary/analysisCandidatesOff`; test:analysis 132/132.
   №124: спринт — панель `SprintPanel` смонтирована ОДИН раз в острове книги (page.tsx, вне
   условных вкладок) и открывается по событию `wv-sprint-open`; видимые кнопки-триггеры
   `SprintTriggerButton` в тулбаре `ChapterEditor` (data-sprint-trigger-attr="chapter-editor") и
@@ -261,7 +276,9 @@ source=admin_promo, не увеличивает usedCount, не пишется �
 - **Анализ текста v2 (post-1.7.4):** редизайн на корпусе реальных рукописей с precision-порогом
   на них; корни текущих проблем: газеттир пуст для книг с персонажами → mentions 0 и все имена
   кандидаты; person-имена попадают в place-bucket; качество предложений (цель/self-связи/дубли
-  мест); леммы. Включить флаг `ANALYSIS_ENABLED` (lib/flags.ts) только после достижения порога.
+  мест); леммы. Упоминания по формам карточки уже включены (№127, `ANALYSIS_MENTIONS_ENABLED=true`),
+  автокаднидаты выключены (`ANALYSIS_CANDIDATES_ENABLED=false`); включать кандидаты только после
+  достижения порога на корпусе.
 - **1.8:** mac-сборка + подпись + нотаризация (по прибытии карты); админ-косметика (дубль `licRecoverGeneric`
   в RecoverDialog, мёртвый экспорт `setTransportForTests`, дебаунс двойного refresh
   focus+visibility); инструмент чистки дублей-лицензий эпохи случайного порта; тикет хостеру

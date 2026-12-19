@@ -17,6 +17,7 @@ import { getPlotTemplate } from './plottemplates'
 import { CHAR_SECTION_KEYS } from './charSections'
 import { appendSceneBlock, joinInteriors, mergeSceneBlocks, parseSceneBlocks, splitSceneBlock } from './scenetools'
 import { parseWorldMap, validateWorldMap, type WorldMapData } from './worldmap'
+import { buildFormSet, findFormMentions, snippetAround } from './characterForms'
 
 const validRole = (role: string): string =>
   ROLES.some((r) => r.key === role) ? role : 'secondary'
@@ -336,6 +337,8 @@ export type CharacterInput = {
   decisions: string
   arc: string
   aliases?: string
+  nameForms?: string
+  nicknames?: string
   portraitBase64?: string | null
   age?: string
   gender?: string
@@ -436,6 +439,8 @@ export async function saveCharacter(id: string, data: CharacterInput) {
       ...data,
       role: validRole(data.role),
       ...(data.aliases !== undefined ? { aliases: data.aliases } : {}),
+      ...(data.nameForms !== undefined ? { nameForms: data.nameForms } : {}),
+      ...(data.nicknames !== undefined ? { nicknames: data.nicknames } : {}),
     },
   })
   revalidatePath(await characterBookPath(id))
@@ -2640,7 +2645,7 @@ export async function getCharacterAnalytics(characterId: string) {
   await schemaReady
   const char = await prisma.character.findUnique({
     where: { id: characterId },
-    select: { bookId: true },
+    select: { id: true, name: true, aliases: true, nameForms: true, nicknames: true, bookId: true },
   })
   if (!char)
     return {
@@ -2652,20 +2657,50 @@ export async function getCharacterAnalytics(characterId: string) {
       chaptersTotal: 0,
       chaptersWithMentions: 0,
     }
-  const mentionRows = await prisma.chapterMention.findMany({
-    where: { characterId, pos: { not: null } },
-    include: { chapter: { select: { id: true, title: true, order: true } } },
+  const forms = buildFormSet(char)
+  // Упоминания: поиск по формам карточки (имя + варианты + склонения + прозвища) по тексту глав книги.
+  const chapterRows = await prisma.chapter.findMany({
+    where: { bookId: char.bookId },
+    orderBy: { order: 'asc' },
+    select: { id: true, title: true, content: true },
   })
-  const mentions = mentionRows
-    .sort((a, b) => a.chapter.order - b.chapter.order || (a.pos ?? 0) - (b.pos ?? 0))
-    .map((m) => ({
-      id: m.id,
-      chapterId: m.chapter.id,
-      chapterTitle: m.chapter.title,
-      pos: m.pos,
-      snippet: m.snippet,
-      note: m.note,
-    }))
+  const noteRows = await prisma.chapterMention.findMany({
+    where: { characterId, pos: { not: null } },
+    orderBy: { pos: 'asc' },
+    select: { chapterId: true, pos: true, note: true, snippet: true },
+  })
+  const notePool = new Map<string, string[]>()
+  for (const nr of noteRows) {
+    if (!nr.note) continue
+    const arr = notePool.get(nr.chapterId) ?? []
+    arr.push(nr.note)
+    notePool.set(nr.chapterId, arr)
+  }
+  const mentions: {
+    id: string
+    chapterId: string
+    chapterTitle: string
+    pos: number | null
+    snippet: string
+    note: string | null
+  }[] = []
+  const mentionCounts = new Map<string, number>()
+  for (const ch of chapterRows) {
+    const hits = findFormMentions(ch.content ?? '', forms)
+    if (hits.length === 0) continue
+    mentionCounts.set(ch.id, hits.length)
+    const notes = notePool.get(ch.id) ?? []
+    hits.forEach((h, idx) => {
+      mentions.push({
+        id: ch.id + ':' + h.start,
+        chapterId: ch.id,
+        chapterTitle: ch.title,
+        pos: h.start,
+        snippet: snippetAround(ch.content ?? '', h.start, h.end - h.start),
+        note: notes[idx] ?? null,
+      })
+    })
+  }
   const sceneRows = await prisma.scene.findMany({
     where: { chapter: { bookId: char.bookId } },
     orderBy: [{ chapter: { order: 'asc' } }, { order: 'asc' }],
@@ -2677,15 +2712,6 @@ export async function getCharacterAnalytics(characterId: string) {
   const scenes = sceneRows
     .filter((s) => s.characters.some((c) => c.characterId === characterId))
     .map((s) => ({ id: s.id, title: s.title.trim(), chapterId: s.chapter.id, chapterTitle: s.chapter.title }))
-  const chapterRows = await prisma.chapter.findMany({
-    where: { bookId: char.bookId },
-    orderBy: { order: 'asc' },
-    select: { id: true, title: true },
-  })
-  const mentionCounts = new Map<string, number>()
-  for (const m of mentionRows) {
-    mentionCounts.set(m.chapterId, (mentionCounts.get(m.chapterId) ?? 0) + 1)
-  }
   const sceneStat = new Map<string, { total: number; withChar: number }>()
   for (const s of sceneRows) {
     const cur = sceneStat.get(s.chapter.id) ?? { total: 0, withChar: 0 }

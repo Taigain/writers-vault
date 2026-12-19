@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import EntityHighlightLayer from './EntityHighlightLayer'
-import { ANALYSIS_ENABLED } from '@/lib/flags'
+import { ANALYSIS_MENTIONS_ENABLED } from '@/lib/flags'
 import {
   Save,
   PanelRight,
@@ -1319,7 +1319,7 @@ export default function ChapterEditor({
           </div>
         )}
                 <div style={{ position: 'relative' }} data-editor-stage="1">
-                  {ANALYSIS_ENABLED && (
+                  {ANALYSIS_MENTIONS_ENABLED && (
                     <EntityHighlightLayer
                       text={c}
                       entities={analysisEntities ?? []}

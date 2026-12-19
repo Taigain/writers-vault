@@ -358,6 +358,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     },
     {
       group: 'Интерфейс',
+      q: 'Как искать упоминания персонажа в тексте по формам имени?',
+      a: 'В карточке персонажа есть секция «Формы имени и прозвища»: варианты имени, склонения и прозвища. Нажмите «Сгенерировать склонения» — приложение само добавит падежные формы (Васю, Васи, Васе и т. п.), их можно править и добавлять вручную. По этим формам считаются упоминания персонажа в тексте: кнопка «Найти упоминания» в карточке показывает список глав со счётчиками и сниппетами, клик открывает главу. Тумблер подсветки сущностей в панели анализа подсвечивает упоминания прямо в редакторе. Автоматические кандидаты в персонажи/места (разбор текста «снизу вверх») пока временно отключены — ручной путь остаётся: выделите слово в редакторе и нажмите «В персонажи»/«В места».',
+    },
+    {
+      group: 'Интерфейс',
       q: 'Как работают обновления приложения?',
       a: 'Обновление скачивается в фоне, не мешая работе. Когда оно готово, в футере сайдбара появляется бейдж «Доступно обновление», а внизу — ненавязчивое уведомление с выбором: «Перезапустить и установить», «Установить при выходе» (включено по умолчанию) или «Позже» (напомним через сутки). Та же карточка есть в Настройках рядом с кнопкой «Проверить обновления». Установка тихая, ваши данные (книги, настройки) не затрагиваются. Перед установкой несохранённые главы сохраняются, а после перезапуска приложение открывает ту же книгу, главу и панели — рабочее место восстанавливается.',
     },
@@ -714,6 +719,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       group: 'Interface',
       q: 'Why is text analysis not working?',
       a: 'Automatic text analysis (character and place candidates, card suggestions and entity highlighting) is temporarily disabled: recognition quality on real manuscripts does not meet expectations. A manual path works instead: select a word or name in the chapter editor - the toolbar shows To characters (from selection) and To places (from selection) buttons that create a character or a place. We will return to the analysis feature in a separate update once it is redesigned on real manuscripts.',
+    },
+    {
+      group: 'Interface',
+      q: 'How do I find mentions of a character by name forms?',
+      a: 'The character card has a "Name forms & nicknames" section: name variants, declensions and nicknames. Press "Generate declensions" — the app adds case forms automatically (e.g. Вася → Васю, Васи, Васе); you can edit or add them manually. Mentions are counted by these forms: the "Find mentions" button in the card lists chapters with counts and snippets, a click opens the chapter. The entity highlighting toggle in the analysis panel highlights mentions right in the editor. Automatic character/place candidates (bottom-up text analysis) are temporarily disabled — the manual path remains: select a word in the editor and press "To characters"/"To places".',
     },
     {
       group: 'Interface',
