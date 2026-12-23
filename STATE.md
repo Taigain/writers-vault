@@ -279,6 +279,25 @@ source=admin_promo, не увеличивает usedCount, не пишется �
   мест); леммы. Упоминания по формам карточки уже включены (№127, `ANALYSIS_MENTIONS_ENABLED=true`),
   автокаднидаты выключены (`ANALYSIS_CANDIDATES_ENABLED=false`); включать кандидаты только после
   достижения порога на корпусе.
+- **Карта v2 (фазы A/B/C/D; флаг `MAP_V2_ENABLED`, lib/flags.ts, по умолчанию off; гейт Pro `worldMap` сохранён):**
+  - **Фаза A (сделана, №128, за флагом `MAP_V2_ENABLED=false`):** процедурный движок `lib/mapgen.ts`
+    (simplex+domain warping → heightmap, thermal-эрозия, биомы Whittaker-lite, flowAccumulation D8 →
+    реки/озёра, marching squares → замкнутый coast, ridge-детекция; детерминизм по seed; bench
+    512×512 < 300 мс — фактически ~100–240 мс); слоистый рендер `lib/mapRender.ts` (8 слоёв) на
+    canvas 2D (`components/WorldMapV2.tsx`: dpr, pan/zoom, seed+слайдеры seaLevel/mountains/forests/
+    rivers/erosion, пресеты континент/архипелаг/пангея, экспорт PNG toBlob, params+seed в
+    localStorage `wv-mapv2:<bookId>`); worker `lib/mapWorker.ts` (+ sync fallback); i18n `mapV2*`;
+    tests/mapgen.test.ts (14, test:analysis 146/146).
+  - **Фаза B (следующая):** ассеты — векторные/растровые штампы (горы, деревья, текстуры пергамента/
+    акварели) и сезонные палитры; шумовые спрайты вместо процедурных фигур; приёмочный порог —
+    визуальное сравнение с эталоном (скриншоты 3 пресетов × 2 seed), отсутствие «швов» тайлов,
+    время первого кадра < 500 мс.
+  - **Фаза C:** сохранение seed+params в книгу (поле Book/worldMapV2 или таблица + MIGRATIONS),
+    привязка меток/регионов/дорог/мест (Location) к координатам v2, миграция данных старой карты
+    (hex). Порог — миграция без потери меток.
+  - **Фаза D:** включение `MAP_V2_ENABLED=true` по умолчанию после приёмки A/B/C (скриншот-эталоны,
+    бенч < 300 мс в проде, регресс-прогоны 4 состояний), документация (FAQ/features/changelog),
+    отдельный релиз (bump версии).
 - **1.8:** mac-сборка + подпись + нотаризация (по прибытии карты); админ-косметика (дубль `licRecoverGeneric`
   в RecoverDialog, мёртвый экспорт `setTransportForTests`, дебаунс двойного refresh
   focus+visibility); инструмент чистки дублей-лицензий эпохи случайного порта; тикет хостеру

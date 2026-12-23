@@ -18,3 +18,10 @@
 export const ANALYSIS_MENTIONS_ENABLED = true
 export const ANALYSIS_CANDIDATES_ENABLED = false
 export const ANALYSIS_ENABLED = ANALYSIS_MENTIONS_ENABLED || ANALYSIS_CANDIDATES_ENABLED
+
+/**
+ * Карта мира v2 (фаза A — процедурный движок + слоистый рендер, lib/mapgen.ts + components/WorldMapV2.tsx).
+ * По умолчанию ВЫКЛЮЧЕНА: раздел «Мир» показывает прежний WorldMap как есть.
+ * При включении — WorldMapV2 (гейт Pro worldMap сохраняется). Включение после приёмки фаз A–D.
+ */
+export const MAP_V2_ENABLED = false

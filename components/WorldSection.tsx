@@ -6,6 +6,8 @@ import { usePremium } from './LicenseProvider'
 import { useLang } from '@/lib/useLang'
 import LoreSection from './LoreSection'
 import WorldMap from './WorldMap'
+import WorldMapV2 from './WorldMapV2'
+import { MAP_V2_ENABLED } from '@/lib/flags'
 import type { WorldMapData, LocationOpt } from '@/lib/worldmap'
 
 export default function WorldSection({
@@ -91,7 +93,11 @@ export default function WorldSection({
         </div>
       )}
       {unlocked && mode === 'map' ? (
-        <WorldMap bookId={bookId} bookName={bookName} initial={mapData} locations={locations} onOpenLocation={openLocation} />
+        MAP_V2_ENABLED ? (
+          <WorldMapV2 bookId={bookId} bookName={bookName} />
+        ) : (
+          <WorldMap bookId={bookId} bookName={bookName} initial={mapData} locations={locations} onOpenLocation={openLocation} />
+        )
       ) : (
         <LoreSection bookId={bookId} entries={entries} />
       )}
