@@ -1,13 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <defs>
-    <pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse">
-      <rect width="32" height="32" fill="#e8d9b0"/>
-      <circle cx="4" cy="6" r="0.6" fill="#c4b48a" opacity="0.35"/>
-      <circle cx="18" cy="14" r="0.5" fill="#b7a67c" opacity="0.3"/>
-      <circle cx="28" cy="26" r="0.55" fill="#c4b48a" opacity="0.28"/>
-      <circle cx="10" cy="24" r="0.4" fill="#d8c89a" opacity="0.4"/>
-    </pattern>
-  </defs>
-  <rect width="256" height="256" fill="url(#g)"/>
-</svg>
+<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><filter id="p"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values=".2 0 0 0 .72 .15 0 0 0 .6 0 0 .1 0 .4 0 0 0 .16 0"/></filter><rect width="256" height="256" fill="#eadfca"/><rect width="256" height="256" filter="url(#p)" opacity=".55"/></svg>

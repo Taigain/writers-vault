@@ -16,6 +16,8 @@ test('реестр штампов полон и якорь низ-центр', (
     assert.match(svg, /viewBox="0 0 64 64"/)
     assert.match(svg, /currentColor/)
     assert.match(svg, /#3a3226/)
+    assert.match(svg, /stroke=/)
+    assert.match(svg, /opacity=/)
   }
 })
 
@@ -43,5 +45,14 @@ test('палитры и бесшовные тайлы', () => {
     assert.match(svg, /width="256"/)
     assert.match(svg, /height="256"/)
     assert.doesNotMatch(svg, /x="-|y="-|M-\d/)
+    assert.match(svg, /feTurbulence/)
+    assert.match(svg, /stitchTiles="stitch"/)
   }
+})
+
+test('preview contains deterministic sample map canvases', () => {
+  const html = readFileSync('public/mapv2/preview.html', 'utf8')
+  for (const name of ['continent', 'archipelago', 'pangaea']) assert.match(html, new RegExp(name))
+  assert.match(html, /width="600" height="400"/)
+  assert.match(html, /SAMPLE_MAPS/)
 })

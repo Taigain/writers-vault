@@ -52,6 +52,8 @@ function drawStamp(
   }
   const size = 28 * scale
   ctx.save()
+  // Wash remains translucent while the SVG ink stays at full contrast.
+  ctx.globalAlpha = Math.max(0.45, Math.min(0.92, 0.58 + scale * 0.18))
   ctx.translate(x, y)
   ctx.drawImage(stamp.image, -size * 0.5, -size * 0.94, size, size)
   ctx.restore()
@@ -207,7 +209,7 @@ export function drawRidges(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: 
     const x = rg.x * sx
     const y = rg.y * sy
     const j = stampJitter(assets.seed, rg.x, rg.y, 11)
-    const s = Math.max(2, (2.2 + rg.strength * 4.5) * (sx / 6))
+    const s = Math.max(2, (2.8 + rg.strength * 5.2) * (sx / 6))
     const id = pickStamp(j > 0.92 ? 'ridge' : 'ridge', j)
     drawStamp(ctx, assets, id === 'hill_1' && j > 0.85 ? 'volcano_1' : id, x, y, 0.7 + j * 0.6, () => proceduralPeak(ctx, x, y, s))
   }
@@ -236,7 +238,7 @@ export function drawTrees(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
       const desert = b === BIOME_DESERT + 1
       if (!forest && !grass && !desert) continue
       const j = stampJitter(assets.seed, x, y, forest ? 3 : grass ? 5 : 7)
-      if (forest && j > 0.42) continue
+       if (forest && j > 0.62) continue
       if (grass && j > 0.12) continue
       if (desert && j > 0.08) continue
       const cx = (x + 0.5) * cellW
@@ -244,7 +246,7 @@ export function drawTrees(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
       const r = Math.max(1.2, cellW * 0.42)
       const affinity = desert ? 'desert' : grass ? 'grass' : 'forest'
       const id = pickStamp(affinity, j)
-      drawStamp(ctx, assets, id, cx, cy, 0.45 + j * 0.4, () => proceduralTree(ctx, cx, cy, r))
+       drawStamp(ctx, assets, id, cx, cy, (forest ? 0.52 : 0.45) + j * 0.42, () => proceduralTree(ctx, cx, cy, r))
     }
   }
   ctx.restore()

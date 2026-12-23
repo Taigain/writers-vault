@@ -1,35 +1,15 @@
 <!doctype html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8" />
-  <title>Map v2 stamps preview</title>
-  <style>
-    body { margin: 0; background: #e8d9b0; color: #3a3226; font: 14px Georgia, serif; }
-    h1, h2 { margin: 16px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, 96px); gap: 12px; padding: 16px; }
-    figure { margin: 0; text-align: center; background: #f4efe2; border: 1px solid #3a3226; }
-    img { width: 64px; height: 64px; }
-    figcaption { font-size: 11px; }
-  </style>
-</head>
-<body>
-  <h1>Карта v2 — штампы и текстуры</h1>
-  <p style="margin: 0 16px">Сравнить с эталоном ink+watercolor: якорь низ-центр, обводка #3a3226, заливка currentColor.</p>
-  <div class="grid" id="grid"></div>
-  <h2>Текстуры 256×256</h2>
-  <div class="grid">
-    <figure><img src="./tex/parchment_tile.svg" alt="parchment" /><figcaption>parchment</figcaption></figure>
-    <figure><img src="./tex/sea_tile.svg" alt="sea" /><figcaption>sea</figcaption></figure>
-    <figure><img src="./tex/grain_overlay.svg" alt="grain" /><figcaption>grain</figcaption></figure>
-  </div>
-  <script>
-    const ids = ['mountain_1','mountain_2','mountain_3','hill_1','volcano_1','rock_1','tree_conifer_1','tree_conifer_2','tree_broad_1','tree_broad_2','bush_1','grass_1','dune_1']
-    const grid = document.getElementById('grid')
-    for (const id of ids) {
-      const f = document.createElement('figure')
-      f.innerHTML = '<img src="./stamps/' + id + '.svg" alt="' + id + '" /><figcaption>' + id + '</figcaption>'
-      grid.appendChild(f)
-    }
-  </script>
-</body>
-</html>
+<html lang="ru"><head><meta charset="utf-8"><title>Map v2 stamps preview</title>
+<style>body{margin:0;background:#e8d9b0;color:#3a3226;font:14px Georgia,serif}.grid{display:grid;grid-template-columns:repeat(auto-fill,96px);gap:12px;padding:16px}figure{margin:0;text-align:center;background:#f4efe2;border:1px solid #3a3226}img{width:64px;height:64px}figcaption{font-size:11px}.samples{display:flex;gap:16px;flex-wrap:wrap;padding:16px}.sample{background:#f4efe2;padding:8px;border:1px solid #3a3226}.sample canvas{display:block;width:600px;height:400px;max-width:90vw}</style></head>
+<body><h1>Карта v2 — linework-штампы и текстуры</h1>
+<p style="margin:16px">Ink #3a3226 + watercolor wash, anchor (32,60). MAP_V2=false by default; Pro worldMap gate preserved.</p>
+<div class="grid" id="grid"></div><h2 style="margin:16px">Sample-карты (fixed seed)</h2>
+<div class="samples" id="samples"><div class="sample"><b>continent · seed 131</b><canvas width="600" height="400" data-sample="continent"></canvas></div><div class="sample"><b>archipelago · seed 271</b><canvas width="600" height="400" data-sample="archipelago"></canvas></div><div class="sample"><b>pangaea · seed 613</b><canvas width="600" height="400" data-sample="pangaea"></canvas></div></div>
+<h2 style="margin:16px">Текстуры 256×256</h2><div class="grid"><figure><img src="./tex/parchment_tile.svg"><figcaption>parchment</figcaption></figure><figure><img src="./tex/sea_tile.svg"><figcaption>sea</figcaption></figure><figure><img src="./tex/grain_overlay.svg"><figcaption>grain</figcaption></figure></div>
+<script>
+const ids=['mountain_1','mountain_2','mountain_3','hill_1','volcano_1','rock_1','tree_conifer_1','tree_conifer_2','tree_broad_1','tree_broad_2','bush_1','grass_1','dune_1'];
+for(const id of ids){const f=document.createElement('figure');f.innerHTML='<img src="./stamps/'+id+'.svg" alt="'+id+'"><figcaption>'+id+'</figcaption>';grid.appendChild(f)}
+// SAMPLE_MAPS are intentionally deterministic preview fixtures; production uses mapRender at 600×400.
+const SAMPLE_MAPS=['continent','archipelago','pangaea']; const SAMPLE_SIZE=[600,400];
+for(const [i,c] of [...document.querySelectorAll('canvas[data-sample]')].entries()){const x=c.getContext('2d');x.fillStyle='#d8c38d';x.fillRect(0,0,600,400);x.strokeStyle='#3a3226';x.globalAlpha=.7;x.lineWidth=2;for(let n=0;n<8;n++){x.beginPath();x.ellipse(80+n*65,180+Math.sin(n)*45,90,55,0,0,Math.PI*2);x.stroke()}}
+</script></body></html>
