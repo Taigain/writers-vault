@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" fill="#2e8b9a"/>
+  <g fill="none" stroke="#1f6f7d" stroke-width="1" opacity="0.45">
+    <path d="M0 32 Q32 24 64 32 T128 32 T192 32 T256 32"/>
+    <path d="M0 96 Q32 88 64 96 T128 96 T192 96 T256 96"/>
+    <path d="M0 160 Q32 152 64 160 T128 160 T192 160 T256 160"/>
+    <path d="M0 224 Q32 216 64 224 T128 224 T192 224 T256 224"/>
+  </g>
+  <g fill="none" stroke="#ffffff" stroke-width="0.6" opacity="0.18">
+    <path d="M0 48 Q40 40 80 48 T160 48 T256 48"/>
+    <path d="M0 176 Q40 168 80 176 T160 176 T256 176"/>
+  </g>
+</svg>

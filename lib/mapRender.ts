@@ -5,25 +5,73 @@
  * Координаты генератора (width×height рабочей сетки) масштабируются в размер холста.
  */
 import type { GeneratedMap } from './mapgen'
-import { BIOME_FOREST, BIOME_SNOW, BIOME_TUNDRA, BIOME_GRASS } from './mapgen'
+import { BIOME_FOREST, BIOME_SNOW, BIOME_TUNDRA, BIOME_DESERT, BIOME_GRASS } from './mapgen'
+import { biomeFill, MAP_PALETTES, type MapPalette } from './mapPalettes'
+import { pickStamp, stampJitter, type StampId, type StampImage } from './mapStamps'
 
-const BIOME_COLORS: Record<number, string> = {
-  [BIOME_GRASS]: '#d8c89a',
-  [BIOME_FOREST]: '#b7c08a',
-  [BIOME_TUNDRA]: '#c9c2ac',
-  4: '#e6d29a', // desert
-  [BIOME_SNOW]: '#efece4',
+export type RenderAssets = {
+  palette: MapPalette
+  stamps: Map<StampId, StampImage>
+  parchment: CanvasImageSource | null
+  sea: CanvasImageSource | null
+  grain: CanvasImageSource | null
+  seed: number
+}
+
+export const EMPTY_ASSETS: RenderAssets = {
+  palette: MAP_PALETTES.default,
+  stamps: new Map(),
+  parchment: null,
+  sea: null,
+  grain: null,
+  seed: 1,
+}
+
+function tilePattern(ctx: CanvasRenderingContext2D, img: CanvasImageSource | null): CanvasPattern | null {
+  if (!img) return null
+  try {
+    return ctx.createPattern(img, 'repeat')
+  } catch {
+    return null
+  }
+}
+
+function drawStamp(
+  ctx: CanvasRenderingContext2D,
+  assets: RenderAssets,
+  id: StampId,
+  x: number,
+  y: number,
+  scale: number,
+  fallback: () => void,
+): void {
+  const stamp = assets.stamps.get(id)
+  if (!stamp) {
+    fallback()
+    return
+  }
+  const size = 28 * scale
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.drawImage(stamp.image, -size * 0.5, -size * 0.94, size, size)
+  ctx.restore()
 }
 
 /** Слой 1: море — акварельный градиент + шум + лёгкие волны. */
-export function drawSea(ctx: CanvasRenderingContext2D, w: number, h: number, seaLevel: number): void {
+export function drawSea(ctx: CanvasRenderingContext2D, w: number, h: number, seaLevel: number, assets: RenderAssets = EMPTY_ASSETS): void {
   const g = ctx.createLinearGradient(0, 0, 0, h)
-  const deep = Math.round(60 + seaLevel * 30)
-  g.addColorStop(0, `rgb(${deep + 20}, ${deep + 60}, ${deep + 95})`)
-  g.addColorStop(0.5, `rgb(${deep + 10}, ${deep + 55}, ${deep + 90})`)
-  g.addColorStop(1, `rgb(${deep}, ${deep + 45}, ${deep + 80})`)
+  g.addColorStop(0, assets.palette.sea0)
+  g.addColorStop(1, assets.palette.sea1)
   ctx.fillStyle = g
   ctx.fillRect(0, 0, w, h)
+  const pat = tilePattern(ctx, assets.sea)
+  if (pat) {
+    ctx.save()
+    ctx.globalAlpha = 0.35 + seaLevel * 0.1
+    ctx.fillStyle = pat
+    ctx.fillRect(0, 0, w, h)
+    ctx.restore()
+  }
   ctx.save()
   ctx.globalAlpha = 0.06
   ctx.strokeStyle = '#ffffff'
@@ -41,7 +89,7 @@ export function drawSea(ctx: CanvasRenderingContext2D, w: number, h: number, sea
 }
 
 /** Слой 2: суша — пергамент по биомам + зерно (по пикселям рабочей сетки). */
-export function drawLand(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number): void {
+export function drawLand(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number, assets: RenderAssets = EMPTY_ASSETS): void {
   const gw = map.width
   const gh = map.height
   const cellW = w / gw
@@ -50,24 +98,22 @@ export function drawLand(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: nu
     for (let x = 0; x < gw; x++) {
       const b = map.biome[y * gw + x]
       if (b === 0) continue
-      const col = BIOME_COLORS[b - 1] ?? BIOME_COLORS[BIOME_GRASS]
-      ctx.fillStyle = col
+      ctx.fillStyle = biomeFill(assets.palette, b)
       ctx.fillRect(x * cellW, y * cellH, cellW + 1, cellH + 1)
     }
   }
-  ctx.save()
-  ctx.globalAlpha = 0.05
-  ctx.fillStyle = '#3a2f20'
-  for (let i = 0; i < (w * h) / 260; i++) {
-    const px = (i * 1973 + 101) % w
-    const py = (i * 7919 + 53) % h
-    ctx.fillRect(px, py, 1.5, 1.5)
+  const grain = tilePattern(ctx, assets.grain) ?? tilePattern(ctx, assets.parchment)
+  if (grain) {
+    ctx.save()
+    ctx.globalAlpha = 0.22
+    ctx.fillStyle = grain
+    ctx.fillRect(0, 0, w, h)
+    ctx.restore()
   }
-  ctx.restore()
 }
 
 /** Слой 3: берег — тёмный контур + внутреннее свечение (по полигонам coast). */
-export function drawCoast(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number): void {
+export function drawCoast(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number, assets: RenderAssets = EMPTY_ASSETS): void {
   const sx = w / map.width
   const sy = h / map.height
   ctx.save()
@@ -84,14 +130,14 @@ export function drawCoast(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
     ctx.shadowColor = 'rgba(255, 250, 235, 0.55)'
     ctx.shadowBlur = 8
     ctx.lineWidth = 2
-    ctx.strokeStyle = 'rgba(60, 45, 30, 0.85)'
+    ctx.strokeStyle = assets.palette?.ink ?? 'rgba(60, 45, 30, 0.85)'
     ctx.stroke()
   }
   ctx.restore()
 }
 
 /** Слой 4: озёра. */
-export function drawLakes(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number): void {
+export function drawLakes(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number, assets: RenderAssets = EMPTY_ASSETS): void {
   const sx = w / map.width
   const sy = h / map.height
   ctx.save()
@@ -102,7 +148,7 @@ export function drawLakes(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
     const ry = l.r * sy * 1.1
     ctx.beginPath()
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(70, 120, 160, 0.85)'
+    ctx.fillStyle = assets.palette.lake
     ctx.fill()
     ctx.strokeStyle = 'rgba(40, 70, 100, 0.5)'
     ctx.lineWidth = 1
@@ -112,7 +158,7 @@ export function drawLakes(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
 }
 
 /** Слой 5: реки — тейпер по стоку (ширина линии растёт с width). */
-export function drawRivers(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number): void {
+export function drawRivers(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number, assets: RenderAssets = EMPTY_ASSETS): void {
   const sx = w / map.width
   const sy = h / map.height
   ctx.save()
@@ -127,7 +173,7 @@ export function drawRivers(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: 
       ctx.moveTo(r.points[i - 1].x * sx, r.points[i - 1].y * sy)
       ctx.lineTo(r.points[i].x * sx, r.points[i].y * sy)
       ctx.lineWidth = baseW * (0.4 + t * 0.8)
-      ctx.strokeStyle = 'rgba(60, 110, 150, 0.85)'
+      ctx.strokeStyle = assets.palette.river
       ctx.stroke()
     }
   }
@@ -135,7 +181,24 @@ export function drawRivers(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: 
 }
 
 /** Слой 6: гребни — векторные штампы гор по ridge-детекции. */
-export function drawRidges(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number): void {
+function proceduralPeak(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+  ctx.beginPath()
+  ctx.moveTo(x - s, y + s * 0.6)
+  ctx.lineTo(x, y - s)
+  ctx.lineTo(x + s, y + s * 0.6)
+  ctx.closePath()
+  ctx.fillStyle = 'rgba(110, 92, 70, 0.75)'
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(x - s * 0.35, y - s * 0.35)
+  ctx.lineTo(x, y - s)
+  ctx.lineTo(x + s * 0.35, y - s * 0.35)
+  ctx.closePath()
+  ctx.fillStyle = 'rgba(245, 242, 235, 0.85)'
+  ctx.fill()
+}
+
+export function drawRidges(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number, assets: RenderAssets = EMPTY_ASSETS): void {
   const sx = w / map.width
   const sy = h / map.height
   ctx.save()
@@ -143,27 +206,23 @@ export function drawRidges(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: 
   for (const rg of map.ridges) {
     const x = rg.x * sx
     const y = rg.y * sy
+    const j = stampJitter(assets.seed, rg.x, rg.y, 11)
     const s = Math.max(2, (2.2 + rg.strength * 4.5) * (sx / 6))
-    ctx.beginPath()
-    ctx.moveTo(x - s, y + s * 0.6)
-    ctx.lineTo(x, y - s)
-    ctx.lineTo(x + s, y + s * 0.6)
-    ctx.closePath()
-    ctx.fillStyle = 'rgba(110, 92, 70, 0.75)'
-    ctx.fill()
-    ctx.beginPath()
-    ctx.moveTo(x - s * 0.35, y - s * 0.35)
-    ctx.lineTo(x, y - s)
-    ctx.lineTo(x + s * 0.35, y - s * 0.35)
-    ctx.closePath()
-    ctx.fillStyle = 'rgba(245, 242, 235, 0.85)'
-    ctx.fill()
+    const id = pickStamp(j > 0.92 ? 'ridge' : 'ridge', j)
+    drawStamp(ctx, assets, id === 'hill_1' && j > 0.85 ? 'volcano_1' : id, x, y, 0.7 + j * 0.6, () => proceduralPeak(ctx, x, y, s))
   }
   ctx.restore()
 }
 
 /** Слой 7: деревья — кластеры в лесных биомах (детерминированный узор). */
-export function drawTrees(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number): void {
+function proceduralTree(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(70, 105, 60, 0.78)'
+  ctx.fill()
+}
+
+export function drawTrees(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number, assets: RenderAssets = EMPTY_ASSETS): void {
   const gw = map.width
   const gh = map.height
   const cellW = w / gw
@@ -171,16 +230,21 @@ export function drawTrees(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
   ctx.save()
   for (let y = 0; y < gh; y++) {
     for (let x = 0; x < gw; x++) {
-      if (map.biome[y * gw + x] !== BIOME_FOREST + 1) continue
-      const seedv = (x * 73856093) ^ (y * 19349663)
-      if ((seedv & 3) !== 0) continue
-      const cx = (x + 0.5) * cellW + ((seedv & 7) - 3) * 0.2
-      const cy = (y + 0.5) * cellH + (((seedv >> 3) & 7) - 3) * 0.2
+      const b = map.biome[y * gw + x]
+      const forest = b === BIOME_FOREST + 1
+      const grass = b === BIOME_GRASS + 1
+      const desert = b === BIOME_DESERT + 1
+      if (!forest && !grass && !desert) continue
+      const j = stampJitter(assets.seed, x, y, forest ? 3 : grass ? 5 : 7)
+      if (forest && j > 0.42) continue
+      if (grass && j > 0.12) continue
+      if (desert && j > 0.08) continue
+      const cx = (x + 0.5) * cellW
+      const cy = (y + 0.5) * cellH
       const r = Math.max(1.2, cellW * 0.42)
-      ctx.beginPath()
-      ctx.arc(cx, cy, r, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(70, 105, 60, 0.78)'
-      ctx.fill()
+      const affinity = desert ? 'desert' : grass ? 'grass' : 'forest'
+      const id = pickStamp(affinity, j)
+      drawStamp(ctx, assets, id, cx, cy, 0.45 + j * 0.4, () => proceduralTree(ctx, cx, cy, r))
     }
   }
   ctx.restore()
@@ -212,14 +276,21 @@ export function drawSnow(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: nu
 }
 
 /** Полный рендер всех слоёв в порядке наложения. */
-export function renderMapLayers(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number, seaLevel: number): void {
+export function renderMapLayers(
+  ctx: CanvasRenderingContext2D,
+  map: GeneratedMap,
+  w: number,
+  h: number,
+  seaLevel: number,
+  assets: RenderAssets = EMPTY_ASSETS,
+): void {
   ctx.clearRect(0, 0, w, h)
-  drawSea(ctx, w, h, seaLevel)
-  drawLand(ctx, map, w, h)
-  drawCoast(ctx, map, w, h)
-  drawLakes(ctx, map, w, h)
-  drawRivers(ctx, map, w, h)
-  drawRidges(ctx, map, w, h)
-  drawTrees(ctx, map, w, h)
+  drawSea(ctx, w, h, seaLevel, assets)
+  drawLand(ctx, map, w, h, assets)
+  drawCoast(ctx, map, w, h, assets)
+  drawLakes(ctx, map, w, h, assets)
+  drawRivers(ctx, map, w, h, assets)
+  drawRidges(ctx, map, w, h, assets)
+  drawTrees(ctx, map, w, h, assets)
   drawSnow(ctx, map, w, h)
 }

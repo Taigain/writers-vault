@@ -11,7 +11,10 @@ import {
   type MapPreset,
 } from '@/lib/mapgen'
 import { generateMapSync, type MapWorkerRequest, type MapWorkerResponse } from '@/lib/mapWorker'
-import { renderMapLayers } from '@/lib/mapRender'
+import { EMPTY_ASSETS, renderMapLayers, type RenderAssets } from '@/lib/mapRender'
+import { loadStampSet } from '@/lib/mapStamps'
+import { MAP_PALETTE_IDS, paletteById, type MapPaletteId } from '@/lib/mapPalettes'
+import type { StrKey } from '@/lib/i18n'
 
 /**
  * Карта мира v2, фаза A: слоистый рендер процедурной карты на canvas 2D.
@@ -71,6 +74,8 @@ export default function WorldMapV2({ bookId, bookName }: { bookId: string; bookN
   const [map, setMap] = useState<GeneratedMap | null>(null)
   const [generating, setGenerating] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [paletteId, setPaletteId] = useState<MapPaletteId>('default')
+  const [assets, setAssets] = useState<RenderAssets>(EMPTY_ASSETS)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -175,6 +180,30 @@ export default function WorldMapV2({ bookId, bookName }: { bookId: string; bookN
     runGenerate(seed, params)
   }, [seed, params, runGenerate])
 
+  useEffect(() => {
+    let cancelled = false
+    const loadImg = (src: string) =>
+      new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image()
+        img.onload = () => resolve(img)
+        img.onerror = () => resolve(null)
+        img.src = src
+      })
+    void (async () => {
+      const [stamps, parchment, sea, grain] = await Promise.all([
+        loadStampSet(),
+        loadImg('/mapv2/tex/parchment_tile.svg'),
+        loadImg('/mapv2/tex/sea_tile.svg'),
+        loadImg('/mapv2/tex/grain_overlay.svg'),
+      ])
+      if (cancelled) return
+      setAssets({ palette: paletteById(paletteId), stamps, parchment, sea, grain, seed })
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [bookId, paletteId, seed])
+
   // Отрисовка слоёв в canvas (devicePixelRatio) — пересчёт только при смене карты/seaLevel.
   useEffect(() => {
     const canvas = canvasRef.current
@@ -185,8 +214,8 @@ export default function WorldMapV2({ bookId, bookName }: { bookId: string; bookN
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    renderMapLayers(ctx, map, MAP_W, MAP_H, params.seaLevel)
-  }, [map, params.seaLevel])
+    renderMapLayers(ctx, map, MAP_W, MAP_H, params.seaLevel, { ...assets, seed, palette: paletteById(paletteId) })
+  }, [map, params.seaLevel, assets, seed, paletteId])
 
   const exportPng = useCallback(() => {
     const canvas = canvasRef.current
@@ -294,6 +323,19 @@ export default function WorldMapV2({ bookId, bookName }: { bookId: string; bookN
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-1.5 text-xs" data-mapv2-palettes="1">
+        {MAP_PALETTE_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={`chip ${paletteId === id ? 'chip-btn-active' : ''}`}
+            onClick={() => setPaletteId(id)}
+            data-mapv2-palette={id}
+          >
+            {t(('mapV2Palette' + id.charAt(0).toUpperCase() + id.slice(1)) as StrKey)}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-2 text-xs" data-mapv2-presets="1">
         <span style={{ color: 'var(--soft)' }}>{t('mapV2Preset')}:</span>
         {MAP_PRESETS.map((pr) => (

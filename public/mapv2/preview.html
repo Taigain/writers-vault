@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>Map v2 stamps preview</title>
+  <style>
+    body { margin: 0; background: #e8d9b0; color: #3a3226; font: 14px Georgia, serif; }
+    h1, h2 { margin: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, 96px); gap: 12px; padding: 16px; }
+    figure { margin: 0; text-align: center; background: #f4efe2; border: 1px solid #3a3226; }
+    img { width: 64px; height: 64px; }
+    figcaption { font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h1>Карта v2 — штампы и текстуры</h1>
+  <p style="margin: 0 16px">Сравнить с эталоном ink+watercolor: якорь низ-центр, обводка #3a3226, заливка currentColor.</p>
+  <div class="grid" id="grid"></div>
+  <h2>Текстуры 256×256</h2>
+  <div class="grid">
+    <figure><img src="./tex/parchment_tile.svg" alt="parchment" /><figcaption>parchment</figcaption></figure>
+    <figure><img src="./tex/sea_tile.svg" alt="sea" /><figcaption>sea</figcaption></figure>
+    <figure><img src="./tex/grain_overlay.svg" alt="grain" /><figcaption>grain</figcaption></figure>
+  </div>
+  <script>
+    const ids = ['mountain_1','mountain_2','mountain_3','hill_1','volcano_1','rock_1','tree_conifer_1','tree_conifer_2','tree_broad_1','tree_broad_2','bush_1','grass_1','dune_1']
+    const grid = document.getElementById('grid')
+    for (const id of ids) {
+      const f = document.createElement('figure')
+      f.innerHTML = '<img src="./stamps/' + id + '.svg" alt="' + id + '" /><figcaption>' + id + '</figcaption>'
+      grid.appendChild(f)
+    }
+  </script>
+</body>
+</html>

@@ -288,10 +288,14 @@ source=admin_promo, не увеличивает usedCount, не пишется �
     rivers/erosion, пресеты континент/архипелаг/пангея, экспорт PNG toBlob, params+seed в
     localStorage `wv-mapv2:<bookId>`); worker `lib/mapWorker.ts` (+ sync fallback); i18n `mapV2*`;
     tests/mapgen.test.ts (14, test:analysis 146/146).
-  - **Фаза B (следующая):** ассеты — векторные/растровые штампы (горы, деревья, текстуры пергамента/
-    акварели) и сезонные палитры; шумовые спрайты вместо процедурных фигур; приёмочный порог —
-    визуальное сравнение с эталоном (скриншоты 3 пресетов × 2 seed), отсутствие «швов» тайлов,
-    время первого кадра < 500 мс.
+  - **Фаза B (сделана, №129, за флагом `MAP_V2_ENABLED=false`; визуальная приёмка — автором):**
+    `public/mapv2/stamps/*.svg` (13 штампов, viewBox 64, якорь 32,60, currentColor, ink #3a3226) +
+    `tex/parchment_tile.svg`, `sea_tile.svg`, `grain_overlay.svg` (бесшовные 256); `lib/mapStamps.ts`
+    (реестр, jitter, fallback) + `lib/mapPalettes.ts` (default/winter/autumn/desert/night);
+    `lib/mapRender.ts` рисует штампы/pattern/зерно, процедурный fallback сохранён; переключатель
+    палитры в WorldMapV2; `public/mapv2/preview.html` — сетка штампов и текстур для сравнения с
+    эталоном ink+watercolor; tests/map-stamps.test.ts. Порог первого кадра <500 мс — кэш Image +
+    offscreen не вводился (рендер синхронный по смене карты).
   - **Фаза C:** сохранение seed+params в книгу (поле Book/worldMapV2 или таблица + MIGRATIONS),
     привязка меток/регионов/дорог/мест (Location) к координатам v2, миграция данных старой карты
     (hex). Порог — миграция без потери меток.
