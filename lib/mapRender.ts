@@ -14,7 +14,13 @@ export type RenderStats = {
   treeStamps: number
   riverMaxWidth: number
   coastInk: string | null
+  settlementIcons?: number
+  roadStrokePresent?: boolean
+  groundPattern?: 'png' | 'procedural'
 }
+
+export type RoadType = 'track' | 'paved'
+export type Road = { from: { x: number; y: number }; to: { x: number; y: number }; type: RoadType }
 
 export type RenderAssets = {
   palette: MapPalette
@@ -22,6 +28,8 @@ export type RenderAssets = {
   parchment: CanvasImageSource | null
   sea: CanvasImageSource | null
   grain: CanvasImageSource | null
+  roadTrack?: CanvasImageSource | null
+  roadPaved?: CanvasImageSource | null
   seed: number
   stats?: RenderStats
 }
@@ -32,6 +40,8 @@ export const EMPTY_ASSETS: RenderAssets = {
   parchment: null,
   sea: null,
   grain: null,
+  roadTrack: null,
+  roadPaved: null,
   seed: 1,
 }
 
@@ -39,6 +49,53 @@ function tilePattern(ctx: CanvasRenderingContext2D, img: CanvasImageSource | nul
   if (!img) return null
   try {
     return ctx.createPattern(img, 'repeat')
+  } catch {
+    return null
+  }
+}
+
+/** Размеры растрового ассета (для seam-check); null, если недоступны. */
+function imageSize(img: CanvasImageSource | null): { w: number; h: number } | null {
+  if (!img) return null
+  const src = img as unknown as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number }
+  const w = src.naturalWidth ?? src.width ?? 0
+  const h = src.naturalHeight ?? src.height ?? 0
+  return w > 0 && h > 0 ? { w, h } : null
+}
+
+/**
+ * Проверка бесшовности текстуры (диагностика): визуально PNG 1024×1024 рассчитаны на repeat;
+ * при отсутствии DOM-канваса возвращаем null (нет данных), в браузере можно прогнать
+ * getImageData-сравнение краёв. Возвращает 'seamless' | 'seamed' | null.
+ */
+export function checkTextureSeam(img: CanvasImageSource | null): 'seamless' | 'seamed' | null {
+  if (!img || typeof document === 'undefined') return null
+  const size = imageSize(img)
+  if (!size) return null
+  try {
+    const c = document.createElement('canvas')
+    c.width = size.w
+    c.height = size.h
+    const x = c.getContext('2d')
+    if (!x) return null
+    x.drawImage(img, 0, 0)
+    const data = x.getImageData(0, 0, size.w, size.h).data
+    let diff = 0
+    let n = 0
+    for (let y = 0; y < size.h; y += Math.max(1, Math.floor(size.h / 32))) {
+      const a = (y * size.w) * 4
+      const b = (y * size.w + (size.w - 1)) * 4
+      diff += Math.abs(data[a] - data[b]) + Math.abs(data[a + 1] - data[b + 1]) + Math.abs(data[a + 2] - data[b + 2])
+      n++
+    }
+    for (let xr = 0; xr < size.w; xr += Math.max(1, Math.floor(size.w / 32))) {
+      const a = xr * 4
+      const b = ((size.h - 1) * size.w + xr) * 4
+      diff += Math.abs(data[a] - data[b]) + Math.abs(data[a + 1] - data[b + 1]) + Math.abs(data[a + 2] - data[b + 2])
+      n++
+    }
+    const avg = n > 0 ? diff / (n * 3) : 0
+    return avg < 40 ? 'seamless' : 'seamed'
   } catch {
     return null
   }
@@ -52,7 +109,7 @@ function drawStamp(
   y: number,
   scale: number,
   rotation: number,
-  group: 'ridge' | 'tree',
+  group: 'ridge' | 'tree' | 'settlement',
   fallback: () => void,
 ): void {
   const stamp = assets.stamps.get(id)
@@ -63,9 +120,10 @@ function drawStamp(
   const size = 28 * scale
   if (group === 'ridge' && assets.stats) assets.stats.ridgeStamps += 1
   if (group === 'tree' && assets.stats) assets.stats.treeStamps += 1
+  if (group === 'settlement' && assets.stats) assets.stats.settlementIcons = (assets.stats.settlementIcons ?? 0) + 1
   ctx.save()
-  // Wash remains translucent while the SVG ink stays at full contrast.
-  ctx.globalAlpha = Math.max(0.45, Math.min(0.92, 0.58 + scale * 0.18))
+  // PNG-ассеты с запечёнными цветами не тонируем; SVG-wash — с палитровым alpha.
+  ctx.globalAlpha = stamp.format === 'png' ? 1 : Math.max(0.45, Math.min(0.92, 0.58 + scale * 0.18))
   ctx.translate(x, y)
   ctx.rotate(rotation)
   ctx.drawImage(stamp.image, -size * 0.5, -size * 0.94, size, size)
@@ -86,6 +144,21 @@ export function drawSea(ctx: CanvasRenderingContext2D, w: number, h: number, sea
     ctx.fillStyle = pat
     ctx.fillRect(0, 0, w, h)
     ctx.restore()
+  } else {
+    // Fallback: процедурный mottle без текстуры.
+    ctx.save()
+    ctx.globalAlpha = 0.12
+    for (let i = 0; i < 40; i++) {
+      const x = (stampJitter(assets.seed, i, 1, 3) * w)
+      const y = (stampJitter(assets.seed, i, 2, 5) * h)
+      const r = 14 + stampJitter(assets.seed, i, 3, 7) * 28
+      ctx.fillStyle = assets.palette.sea0
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
+    if (assets.stats) assets.stats.groundPattern = 'procedural'
   }
   ctx.save()
   ctx.globalAlpha = 0.06
@@ -120,10 +193,23 @@ export function drawLand(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: nu
   const grain = tilePattern(ctx, assets.grain) ?? tilePattern(ctx, assets.parchment)
   if (grain) {
     ctx.save()
-    ctx.globalAlpha = 0.18
+    ctx.globalAlpha = 0.15
     ctx.fillStyle = grain
     ctx.fillRect(0, 0, w, h)
     ctx.restore()
+    if (assets.stats) assets.stats.groundPattern = 'png'
+  } else {
+    // Fallback: процедурное зерно точками.
+    ctx.save()
+    ctx.globalAlpha = 0.08
+    ctx.fillStyle = assets.palette.ink
+    for (let i = 0; i < 240; i++) {
+      const x = stampJitter(assets.seed, i, 11, 13) * w
+      const y = stampJitter(assets.seed, i, 12, 17) * h
+      ctx.fillRect(x, y, 1, 1)
+    }
+    ctx.restore()
+    if (assets.stats) assets.stats.groundPattern = 'procedural'
   }
 }
 
@@ -323,6 +409,27 @@ export function drawTrees(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
   ctx.restore()
 }
 
+/** Слой 8: поселения — PNG-иконки city/town/village/... на суше (anchor низ-центр). */
+export function drawSettlements(
+  ctx: CanvasRenderingContext2D,
+  placements: readonly SettlementPlacement[],
+  assets: RenderAssets = EMPTY_ASSETS,
+): void {
+  if (!placements.length) return
+  ctx.save()
+  for (const p of placements) {
+    const scale = p.scale ?? 0.85
+    drawStamp(ctx, assets, p.id, p.x, p.y, scale, 0, 'settlement', () => {
+      // fallback: маленький ink-значок без PNG/SVG.
+      ctx.beginPath()
+      ctx.fillStyle = assets.palette.ink
+      ctx.arc(p.x, p.y - 4, 2.6, 0, Math.PI * 2)
+      ctx.fill()
+    })
+  }
+  ctx.restore()
+}
+
 /** Слой 8: снег на кромках (высокие зоны/тундра-снег) — лёгкая вуаль. */
 export function drawSnow(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number): void {
   const gw = map.width
@@ -349,11 +456,59 @@ export function drawSnow(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: nu
 }
 
 /**
+ * Слой 9: дороги — track (pattern-stroke по безье) и paved (pattern-fill полосы + ink-края).
+ * Экспортируется для фазы C (WorldMapV2): roads в координатах холста.
+ */
+export function drawRoads(
+  ctx: CanvasRenderingContext2D,
+  roads: readonly Road[],
+  palette: MapPalette | string | undefined,
+  assets: Partial<RenderAssets> = {},
+): void {
+  const pal = resolvePalette(palette)
+  const pat = (img: CanvasImageSource | null): CanvasPattern | null => tilePattern(ctx, img)
+  const trackPat = pat(assets.roadTrack ?? null)
+  const pavedPat = pat(assets.roadPaved ?? null)
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  for (const road of roads) {
+    const { from, to, type } = road
+    const mx = (from.x + to.x) / 2
+    const my = (from.y + to.y) / 2
+    const bend = ((type === 'paved' ? 0.12 : 0.2) * (stampJitter(assets.seed ?? 1, Math.round(from.x), Math.round(to.y), 53) - 0.5)) * 2
+    const nx = -(to.y - from.y) * bend
+    const ny = (to.x - from.x) * bend
+    const cx = mx + nx
+    const cy = my + ny
+    // 1) ink-контур края дороги (обе стороны дороги)
+    ctx.beginPath()
+    ctx.moveTo(from.x, from.y)
+    ctx.quadraticCurveTo(cx, cy, to.x, to.y)
+    ctx.lineWidth = type === 'paved' ? 7 : 4
+    ctx.strokeStyle = pal.ink
+    ctx.globalAlpha = 0.75
+    ctx.stroke()
+    // 2) сама дорога: paved — широкая полоса pattern-fill; track — pattern-stroke
+    ctx.globalAlpha = 1
+    const strokeStyle = type === 'paved' ? (pavedPat ?? '#d8cdb8') : (trackPat ?? '#b7a27a')
+    ctx.strokeStyle = strokeStyle
+    ctx.lineWidth = type === 'paved' ? 4.6 : 1.9
+    ctx.beginPath()
+    ctx.moveTo(from.x, from.y)
+    ctx.quadraticCurveTo(cx, cy, to.x, to.y)
+    ctx.stroke()
+    if (assets.stats) assets.stats.roadStrokePresent = true
+  }
+  ctx.restore()
+}
+
+/**
  * Порядок слоёв наложения (единый для WorldMapV2 и /dev/map-preview):
  * море (градиент+mottle+волны) → суша (пергамент+биомы+зерно) → берег (контур+свечение) →
- * озёра (fill) → реки (тейпер) → гребни/деревья (штампы) → снег (вуаль).
+ * озёра (fill) → реки (тейпер) → гребни/деревья/поселения (штампы) → снег (вуаль) → дороги.
  */
-export const WORLD_MAP_LAYERS = ['sea', 'land', 'coast', 'lakes', 'rivers', 'ridges', 'trees', 'snow'] as const
+export const WORLD_MAP_LAYERS = ['sea', 'land', 'coast', 'lakes', 'rivers', 'ridges', 'trees', 'settlements', 'snow', 'roads'] as const
 
 export type WorldMapLayer = (typeof WORLD_MAP_LAYERS)[number]
 
@@ -363,9 +518,15 @@ export type RenderWorldOptions = {
   seaLevel?: number
   assets?: Partial<RenderAssets>
   layers?: readonly WorldMapLayer[]
+  /** Поселения (детерминированные точки на суше) — слой `settlements`. */
+  settlements?: readonly SettlementPlacement[]
+  /** Дороги между поселениями — слой `roads`. */
+  roads?: readonly Road[]
   /** Палитровый цвет wash для штампов (по умолчанию palette.stamp). */
   stampTint?: string
 }
+
+export type SettlementPlacement = { id: StampId; x: number; y: number; scale?: number }
 
 /** Палитра-аргумент может быть объектом MapPalette или id-строкой — нормализуем. */
 export function resolvePalette(p: MapPalette | string | undefined): MapPalette {
@@ -389,6 +550,8 @@ function buildWorldAssets(
     parchment: a.parchment ?? null,
     sea: a.sea ?? null,
     grain: a.grain ?? null,
+    roadTrack: a.roadTrack ?? null,
+    roadPaved: a.roadPaved ?? null,
     seed,
     stats: a.stats,
   }
@@ -434,8 +597,14 @@ export function renderWorldMap(
       case 'trees':
         drawTrees(ctx, map, w, h, assets)
         break
+      case 'settlements':
+        drawSettlements(ctx, opts.settlements ?? [], assets)
+        break
       case 'snow':
         drawSnow(ctx, map, w, h)
+        break
+      case 'roads':
+        drawRoads(ctx, opts.roads ?? [], assets.palette, assets)
         break
     }
   }

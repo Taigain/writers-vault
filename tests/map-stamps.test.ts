@@ -1,23 +1,64 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { pickStamp, stampJitter, stampRegistry, STAMP_ANCHOR, STAMP_IDS } from '../lib/mapStamps.ts'
+import {
+  pickStamp,
+  stampJitter,
+  stampRegistry,
+  stampPngUrl,
+  stampSvgUrl,
+  isSettlement,
+  SETTLEMENT_IDS,
+  STAMP_ANCHOR,
+  STAMP_IDS,
+} from '../lib/mapStamps.ts'
 import { MAP_PALETTE_IDS, paletteById } from '../lib/mapPalettes.ts'
 
-test('реестр штампов полон и якорь низ-центр', () => {
+test('реестр штампов: PNG предпочтителен, якорь низ-центр, settlement-группа', () => {
   const reg = stampRegistry()
-  assert.equal(reg.length, 13)
-  assert.equal(STAMP_IDS.length, 13)
+  assert.equal(reg.length, 24, '13 природных + 11 поселений')
+  assert.equal(STAMP_IDS.length, 24)
+  assert.equal(SETTLEMENT_IDS.length, 11)
   for (const s of reg) {
     assert.equal(s.anchor.x, STAMP_ANCHOR.x)
     assert.equal(s.anchor.y, 60)
-    assert.match(s.url, /\/mapv2\/stamps\/.+\.svg$/)
-    const svg = readFileSync('public' + s.url, 'utf8')
+    assert.equal(s.isPng, true)
+    assert.match(s.url, /\/mapv2\/stamps\/.+\.png$/)
+    assert.match(s.fallbackUrl, /\/mapv2\/stamps\/.+\.svg$/)
+    assert.equal(existsSync('public' + s.url), true, 'PNG существует: ' + s.url)
+  }
+  // settlement-группа: city/town/village/castle/fortress/tower/port/camp/ruins/temple/mine
+  for (const id of SETTLEMENT_IDS) {
+    assert.equal(isSettlement(id), true, id + ' — settlement')
+    const def = reg.find((s) => s.id === id)
+    assert.ok(def, 'есть в реестре: ' + id)
+    assert.ok(def.scaleRange[0] < def.scaleRange[1])
+  }
+  // tower_1: PNG с штатным именем (файл tower_1.png на диске)
+  assert.equal(stampPngUrl('tower_1'), '/mapv2/stamps/tower_1.png')
+  assert.equal(existsSync('public' + stampPngUrl('tower_1')), true)
+  assert.equal(stampSvgUrl('tower_1'), '/mapv2/stamps/tower_1.svg')
+})
+
+test('SVG-fallback: 13 природных штампов сохраняют viewBox/currentColor/ink', () => {
+  const core = STAMP_IDS.filter((id) => !isSettlement(id))
+  assert.equal(core.length, 13)
+  for (const id of core) {
+    const svg = readFileSync('public' + stampSvgUrl(id), 'utf8')
     assert.match(svg, /viewBox="0 0 64 64"/)
     assert.match(svg, /currentColor/)
     assert.match(svg, /#3a3226/)
     assert.match(svg, /stroke=/)
     assert.match(svg, /opacity=/)
+  }
+})
+
+test('PNG-текстуры присутствуют (parchment/sea/grain/road_track/road_paved)', () => {
+  for (const name of ['parchment.png', 'sea.png', 'grain.png', 'road_track.png', 'road_paved.png']) {
+    const p = 'public/mapv2/tex/' + name
+    assert.equal(existsSync(p), true, 'текстура есть: ' + name)
+    const st = readFileSync(p)
+    assert.equal(st.length > 1000, true, 'нетривиальный размер: ' + name)
   }
 })
 

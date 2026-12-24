@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { generateMap, MAP_PRESETS, presetParams, type GeneratedMap, type MapPreset } from '@/lib/mapgen'
 import { EMPTY_ASSETS, renderWorldMap, WORLD_MAP_LAYERS, type RenderAssets, type RenderStats } from '@/lib/mapRender'
-import { loadStampSet, type StampId, type StampImage } from '@/lib/mapStamps'
+import { loadStampSet, SETTLEMENT_IDS, stampPngUrl, type StampId, type StampImage } from '@/lib/mapStamps'
 import { MAP_PALETTE_IDS, paletteById, type MapPalette } from '@/lib/mapPalettes'
 
 /**
@@ -44,6 +44,8 @@ type Audit = PixelAudit & {
   treeStamps: number
   riverWidth: number
   coastInk: string | null
+  settlementIcons: number
+  roadStrokePresent: boolean
   pass: boolean
 }
 
@@ -102,6 +104,35 @@ async function loadImg(src: string): Promise<HTMLImageElement | null> {
   })
 }
 
+/** Детерминированные sample-поселения: 5–8 иконок разных типов на суше. */
+function sampleSettlements(map: GeneratedMap, w: number, h: number, seed: number): { id: StampId; x: number; y: number; scale?: number }[] {
+  const land: { x: number; y: number }[] = []
+  for (let y = 2; y < map.height - 2; y += 3) {
+    for (let x = 2; x < map.width - 2; x += 3) {
+      if (map.biome[y * map.width + x] === 0) continue
+      // Только внутренняя суша (не край карты).
+      land.push({ x: (x / map.width) * w, y: (y / map.height) * h })
+    }
+  }
+  if (land.length === 0) return []
+  const kinds: StampId[] = ['city_1', 'town_1', 'village_1', 'castle_1', 'tower_1', 'port_1', 'temple_1', 'mine_1']
+  const count = Math.min(kinds.length, Math.max(5, Math.min(8, Math.floor(land.length / 40) + 5)))
+  const out: { id: StampId; x: number; y: number; scale?: number }[] = []
+  const used: { x: number; y: number }[] = []
+  for (let i = 0; i < count; i++) {
+    const idx = Math.floor(((seed * (i + 7) * 2654435761) >>> 0) % land.length)
+    let p = land[idx]
+    // Разносим точки, чтобы иконки не слипались.
+    let tries = 0
+    while (used.some((u) => Math.hypot(u.x - p.x, u.y - p.y) < 26) && tries++ < 50) {
+      p = land[(idx + tries * 37) % land.length]
+    }
+    used.push(p)
+    out.push({ id: kinds[i % kinds.length], x: p.x, y: p.y, scale: 0.8 + ((i % 3) * 0.08) })
+  }
+  return out
+}
+
 export default function MapPreviewPage() {
   const enabled = isDevLabel()
   const [paletteId, setPaletteId] = useState<string>('default')
@@ -117,17 +148,19 @@ export default function MapPreviewPage() {
     let cancelled = false
     void (async () => {
       const pal: MapPalette = paletteById(paletteId)
-      const [stamps, parchment, sea, grain] = await Promise.all([
+      const [stamps, parchment, sea, grain, roadTrack, roadPaved] = await Promise.all([
         loadStampSet(pal.stamp),
-        loadImg('/mapv2/tex/parchment_tile.svg'),
-        loadImg('/mapv2/tex/sea_tile.svg'),
-        loadImg('/mapv2/tex/grain_overlay.svg'),
+        loadImg('/mapv2/tex/parchment.png'),
+        loadImg('/mapv2/tex/sea.png'),
+        loadImg('/mapv2/tex/grain.png'),
+        loadImg('/mapv2/tex/road_track.png'),
+        loadImg('/mapv2/tex/road_paved.png'),
       ])
       if (cancelled) return
       stampsRef.current = stamps
       setStampCount(stamps.size)
       setAssetsReady(true)
-      const assets: RenderAssets = { ...EMPTY_ASSETS, palette: pal, stamps, parchment, sea, grain, seed: 1 }
+      const assets: RenderAssets = { ...EMPTY_ASSETS, palette: pal, stamps, parchment, sea, grain, roadTrack, roadPaved, seed: 1 }
 
       const next: SampleResult[] = []
       for (const s of SAMPLES) {
@@ -138,13 +171,26 @@ export default function MapPreviewPage() {
           if (!ctx) throw new Error('no 2d context: ' + s.preset)
           const params = presetParams(s.preset)
           const map: GeneratedMap = generateMap(s.seed, params, PREVIEW_W, PREVIEW_H)
-          const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null }
+          const stats: RenderStats = {
+            ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null, settlementIcons: 0, roadStrokePresent: false,
+          }
+          const settlements = sampleSettlements(map, PREVIEW_W, PREVIEW_H, s.seed)
+          const roads: { from: { x: number; y: number }; to: { x: number; y: number }; type: 'track' | 'paved' }[] = []
+          for (let i = 1; i < Math.min(settlements.length, 4); i++) {
+            roads.push({
+              from: { x: settlements[i - 1].x, y: settlements[i - 1].y },
+              to: { x: settlements[i].x, y: settlements[i].y },
+              type: i % 2 === 0 ? 'paved' : 'track',
+            })
+          }
           renderWorldMap(ctx, map, pal, {
             w: PREVIEW_W,
             h: PREVIEW_H,
             seaLevel: params.seaLevel,
             assets: { ...assets, seed: s.seed, stats },
             layers: WORLD_MAP_LAYERS,
+            settlements,
+            roads,
           })
           const pixels = auditCanvas(ctx, PREVIEW_W, PREVIEW_H)
           const audit: Audit = {
@@ -153,7 +199,16 @@ export default function MapPreviewPage() {
             treeStamps: stats.treeStamps,
             riverWidth: stats.riverMaxWidth,
             coastInk: stats.coastInk,
-            pass: pixels.pass && stats.ridgeStamps >= 40 && stats.treeStamps >= 150 && stats.riverMaxWidth >= 2.5 && stats.coastInk === '#3a3226',
+            settlementIcons: stats.settlementIcons ?? 0,
+            roadStrokePresent: Boolean(stats.roadStrokePresent),
+            pass:
+              pixels.pass &&
+              stats.ridgeStamps >= 40 &&
+              stats.treeStamps >= 150 &&
+              stats.riverMaxWidth >= 2.5 &&
+              stats.coastInk === '#3a3226' &&
+              (stats.settlementIcons ?? 0) > 0 &&
+              Boolean(stats.roadStrokePresent),
           }
           next.push({ preset: s.preset, seed: s.seed, audit, error: null })
           console.log('[map-preview] audit', s.preset, s.seed, audit)
@@ -226,7 +281,7 @@ export default function MapPreviewPage() {
           <div key={r.preset} data-map-audit-row={r.preset}>
             {r.error
               ? `${r.preset}: error ${r.error}`
-              : `${r.preset} seed ${r.seed}: non-bg ${r.audit ? ((r.audit.nonBg / r.audit.total) * 100).toFixed(1) : 0}% · sea ${r.audit?.sea ?? 0} · land ${r.audit?.land ?? 0} · ink ${r.audit?.ink ?? 0} · ridge ${r.audit?.ridgeStamps ?? 0} · trees ${r.audit?.treeStamps ?? 0} · river ${r.audit?.riverWidth.toFixed(2) ?? '0.00'} · coast ${r.audit?.coastInk ?? 'none'} · ${r.audit?.pass ? 'PASS' : 'FAIL'}`}
+              : `${r.preset} seed ${r.seed}: non-bg ${r.audit ? ((r.audit.nonBg / r.audit.total) * 100).toFixed(1) : 0}% · sea ${r.audit?.sea ?? 0} · land ${r.audit?.land ?? 0} · ink ${r.audit?.ink ?? 0} · ridge ${r.audit?.ridgeStamps ?? 0} · trees ${r.audit?.treeStamps ?? 0} · river ${r.audit?.riverWidth.toFixed(2) ?? '0.00'} · coast ${r.audit?.coastInk ?? 'none'} · settlements ${r.audit?.settlementIcons ?? 0} · roads ${r.audit?.roadStrokePresent ? 'yes' : 'no'} · ${r.audit?.pass ? 'PASS' : 'FAIL'}`}
           </div>
         ))}
       </div>
@@ -235,7 +290,16 @@ export default function MapPreviewPage() {
         {stampCount > 0 && STAMP_GRID.map((id) => (
           <figure key={id} className="card p-1 text-center" data-map-preview-stamp={id}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={'/mapv2/stamps/' + id + '.svg'} alt={id} width={64} height={64} style={{ width: 64, height: 64 }} />
+            <img src={stampPngUrl(id)} alt={id} width={64} height={64} style={{ width: 64, height: 64 }} />
+            <figcaption className="text-[10px]">{id}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, 80px)', gap: 8 }} data-map-preview-settlements="1">
+        {stampCount > 0 && SETTLEMENT_IDS.map((id) => (
+          <figure key={id} className="card p-1 text-center" data-map-preview-settlement={id}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={stampPngUrl(id)} alt={id} width={64} height={64} style={{ width: 64, height: 64 }} />
             <figcaption className="text-[10px]">{id}</figcaption>
           </figure>
         ))}

@@ -1,6 +1,7 @@
 /**
- * Реестр SVG-штампов карты v2 (фаза B).
- * Якорь низ-центр (32,60) во viewBox 0 0 64 64. Заливка currentColor тонируется палитрой.
+ * Реестр штампов карты v2 (фаза B + №137 PNG-интеграция).
+ * Якорь низ-центр (32,60) во viewBox 0 0 64 64. SVG-заливка currentColor тонируется палитрой.
+ * PNG-ассеты (цвета запечены) tint не применяют — используются как есть; SVG — fallback.
  * Если ассет не загрузился — процедурный fallback в mapRender.
  */
 
@@ -21,15 +22,44 @@ export type StampId =
   | 'bush_1'
   | 'grass_1'
   | 'dune_1'
+  | 'city_1'
+  | 'town_1'
+  | 'village_1'
+  | 'castle_1'
+  | 'fortress_1'
+  | 'tower_1'
+  | 'port_1'
+  | 'camp_1'
+  | 'ruins_1'
+  | 'temple_1'
+  | 'mine_1'
+
+export type StampAffinity = 'ridge' | 'forest' | 'grass' | 'desert' | 'rock' | 'settlement'
 
 export type StampDef = {
   id: StampId
   url: string
+  fallbackUrl: string
+  isPng: boolean
   anchor: { x: number; y: number }
   scaleRange: [number, number]
-  biomeAffinity: 'ridge' | 'forest' | 'grass' | 'desert' | 'rock'
+  biomeAffinity: StampAffinity
   jitter: number
 }
+
+export const SETTLEMENT_IDS: StampId[] = [
+  'city_1',
+  'town_1',
+  'village_1',
+  'castle_1',
+  'fortress_1',
+  'tower_1',
+  'port_1',
+  'camp_1',
+  'ruins_1',
+  'temple_1',
+  'mine_1',
+]
 
 export const STAMP_IDS: StampId[] = [
   'mountain_1',
@@ -45,9 +75,10 @@ export const STAMP_IDS: StampId[] = [
   'bush_1',
   'grass_1',
   'dune_1',
+  ...SETTLEMENT_IDS,
 ]
 
-const AFFINITY: Record<StampId, StampDef['biomeAffinity']> = {
+const AFFINITY: Record<StampId, StampAffinity> = {
   mountain_1: 'ridge',
   mountain_2: 'ridge',
   mountain_3: 'ridge',
@@ -61,18 +92,54 @@ const AFFINITY: Record<StampId, StampDef['biomeAffinity']> = {
   bush_1: 'grass',
   grass_1: 'grass',
   dune_1: 'desert',
+  city_1: 'settlement',
+  town_1: 'settlement',
+  village_1: 'settlement',
+  castle_1: 'settlement',
+  fortress_1: 'settlement',
+  tower_1: 'settlement',
+  port_1: 'settlement',
+  camp_1: 'settlement',
+  ruins_1: 'settlement',
+  temple_1: 'settlement',
+  mine_1: 'settlement',
 }
 
-export function stampUrl(id: StampId): string {
+/** PNG-ассеты: фактическое имя файла совпадает с id (алиасы не требуются). */
+const PNG_FILE: Partial<Record<StampId, string>> = {}
+
+export function isSettlement(id: StampId): boolean {
+  return AFFINITY[id] === 'settlement'
+}
+
+/** URL PNG-версии штампа (если файл существует; иначе загрузчик пробует SVG). */
+export function stampPngUrl(id: StampId): string {
+  return '/mapv2/stamps/' + (PNG_FILE[id] ?? id) + '.png'
+}
+
+/** URL SVG-версии штампа (fallback). */
+export function stampSvgUrl(id: StampId): string {
   return '/mapv2/stamps/' + id + '.svg'
+}
+
+/** Совместимый URL: PNG предпочтительно, SVG — fallback. */
+export function stampUrl(id: StampId): string {
+  return stampPngUrl(id)
 }
 
 export function stampRegistry(): StampDef[] {
   return STAMP_IDS.map((id) => ({
     id,
-    url: stampUrl(id),
+    url: stampPngUrl(id),
+    fallbackUrl: stampSvgUrl(id),
+    isPng: true,
     anchor: { ...STAMP_ANCHOR },
-    scaleRange: id.startsWith('mountain') || id === 'volcano_1' ? [0.7, 1.4] : [0.45, 1.05],
+    scaleRange:
+      id.startsWith('mountain') || id === 'volcano_1'
+        ? [0.7, 1.4]
+        : isSettlement(id)
+          ? [0.55, 1.1]
+          : [0.45, 1.05],
     biomeAffinity: AFFINITY[id],
     jitter: 0.18,
   }))
@@ -90,46 +157,60 @@ export function pickStamp(affinity: StampDef['biomeAffinity'], jitter: number): 
   return pool[Math.floor(jitter * pool.length) % pool.length]
 }
 
-export type StampImage = { id: StampId; image: CanvasImageSource; ok: boolean }
+export type StampImage = { id: StampId; image: CanvasImageSource; ok: boolean; format: 'png' | 'svg' }
 
 const cache = new Map<string, Promise<StampImage | null>>()
 
+function loadImageUrl(url: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    let done = false
+    const finish = (v: HTMLImageElement | null) => {
+      if (done) return
+      done = true
+      resolve(v)
+    }
+    img.onload = () => finish(img)
+    img.onerror = () => finish(null)
+    img.src = url
+  })
+}
+
+/** SVG-версия с палитровой тонировкой wash: currentColor → tint, ink #3a3226 не трогается. */
+async function loadTintedSvg(id: StampId, tint?: string): Promise<HTMLImageElement | null> {
+  try {
+    if (tint && typeof fetch === 'function') {
+      const r = await fetch(stampSvgUrl(id))
+      if (r.ok) {
+        const svg = await r.text()
+        const tinted = svg.replace(/currentColor/g, tint)
+        return await loadImageUrl('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(tinted))
+      }
+    }
+  } catch {
+    /* fallback ниже */
+  }
+  return loadImageUrl(stampSvgUrl(id))
+}
+
 /**
  * Загрузка штампа как Image. В node/SSR — null (процедурный fallback).
- * tint — палитровый цвет wash: подставляется вместо `currentColor` в SVG-тексте
- * (ink `#3a3226` не тонируется). Кэш — по ключу id|tint.
+ * Приоритет PNG (цвета запечены → tint игнорируется), затем SVG-fallback с палитровой
+ * тонировкой wash (`currentColor` → tint; ink `#3a3226` не тонируется).
+ * Кэш — по ключу id|tint.
  */
 export function loadStamp(id: StampId, tint?: string): Promise<StampImage | null> {
   if (typeof Image === 'undefined') return Promise.resolve(null)
   const key = id + '|' + (tint ?? '')
   const hit = cache.get(key)
   if (hit) return hit
-  const p = new Promise<StampImage | null>((resolve) => {
-    const img = new Image()
-    let done = false
-    const finish = (v: StampImage | null) => {
-      if (done) return
-      done = true
-      resolve(v)
-    }
-    img.onload = () => finish({ id, image: img, ok: true })
-    img.onerror = () => finish(null)
-    if (tint && typeof fetch === 'function') {
-      // Тонировка wash: fetch SVG-текста → замена currentColor → data-URL Image.
-      const url = stampUrl(id)
-      fetch(url)
-        .then((r) => (r.ok ? r.text() : Promise.reject(new Error('stamp ' + r.status))))
-        .then((svg) => {
-          const tinted = svg.replace(/currentColor/g, tint)
-          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(tinted)
-        })
-        .catch(() => {
-          img.src = url
-        })
-    } else {
-      img.src = stampUrl(id)
-    }
-  })
+  const p = (async (): Promise<StampImage | null> => {
+    const png = await loadImageUrl(stampPngUrl(id))
+    if (png) return { id, image: png, ok: true, format: 'png' }
+    const svg = await loadTintedSvg(id, tint)
+    if (svg) return { id, image: svg, ok: true, format: 'svg' }
+    return null
+  })()
   cache.set(key, p)
   return p
 }

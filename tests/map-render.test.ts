@@ -5,6 +5,8 @@ import {
   renderWorldMap,
   renderMapLayers,
   resolvePalette,
+  drawRoads,
+  drawSettlements,
   WORLD_MAP_LAYERS,
   EMPTY_ASSETS,
   type RenderAssets,
@@ -15,10 +17,10 @@ import { MAP_PALETTES } from '../lib/mapPalettes.ts'
 import type { StampId, StampImage } from '../lib/mapStamps.ts'
 
 /** Canvas-stub: фиксирует вызовы fill/fillRect/drawImage и параметры — ловит скип слоёв. */
-type Call = { free: number; rect: number; draw: number; stroke: number; text: string; fillStyles: string[] }
+type Call = { free: number; rect: number; draw: number; stroke: number; text: string; fillStyles: string[]; strokeStyles: unknown[] }
 
 function makeCtx(): { ctx: CanvasRenderingContext2D; log: Call } {
-  const log: Call = { free: 0, rect: 0, draw: 0, stroke: 0, text: '', fillStyles: [] }
+  const log: Call = { free: 0, rect: 0, draw: 0, stroke: 0, text: '', fillStyles: [], strokeStyles: [] }
   const grad = { addColorStop: () => {} }
   const noop = () => {}
   const ctx = {
@@ -59,6 +61,7 @@ function makeCtx(): { ctx: CanvasRenderingContext2D; log: Call } {
     },
     stroke: () => {
       log.stroke++
+      log.strokeStyles.push(ctx.strokeStyle)
     },
     clip: noop,
     drawImage: () => {
@@ -77,12 +80,13 @@ function makeCtx(): { ctx: CanvasRenderingContext2D; log: Call } {
 }
 
 const fakeStamp = (id: StampId): StampImage =>
-  ({ id, image: {} as CanvasImageSource, ok: true })
+  ({ id, image: {} as CanvasImageSource, ok: true, format: 'png' })
 
 const allStamps = (): Map<StampId, StampImage> => {
   const ids: StampId[] = [
     'mountain_1', 'mountain_2', 'mountain_3', 'hill_1', 'volcano_1', 'rock_1',
     'tree_conifer_1', 'tree_conifer_2', 'tree_broad_1', 'tree_broad_2', 'bush_1', 'grass_1', 'dune_1',
+    'city_1', 'town_1', 'village_1', 'castle_1', 'fortress_1', 'tower_1', 'port_1', 'camp_1', 'ruins_1', 'temple_1', 'mine_1',
   ]
   return new Map(ids.map((id) => [id, fakeStamp(id)]))
 }
@@ -90,7 +94,7 @@ const allStamps = (): Map<StampId, StampImage> => {
 function runDefault(seed: number, opts: { withStamps?: boolean; layers?: readonly WorldMapLayer[] } = {}) {
   const map = generateMap(seed, presetParams('continent'), 600, 400)
   const { ctx, log } = makeCtx()
-  const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null }
+  const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null, settlementIcons: 0, roadStrokePresent: false }
   const assets: RenderAssets = {
     ...EMPTY_ASSETS,
     stamps: opts.withStamps ? allStamps() : new Map(),
@@ -132,9 +136,61 @@ test('map-render: drawImage для штампов вызывается при ж
 })
 
 test('map-render: состав всех слоёв и stroke (WORLD_MAP_LAYERS)', () => {
-  assert.deepEqual([...WORLD_MAP_LAYERS], ['sea', 'land', 'coast', 'lakes', 'rivers', 'ridges', 'trees', 'snow'])
+  assert.deepEqual(
+    [...WORLD_MAP_LAYERS],
+    ['sea', 'land', 'coast', 'lakes', 'rivers', 'ridges', 'trees', 'settlements', 'snow', 'roads'],
+  )
   const { log } = runDefault(131, { withStamps: true })
   assert.ok(log.stroke > 0, 'берег/реки/контур градиента — stroke вызывается')
+})
+
+test('map-render: drawRoads рисует track/paved с pattern и ink-контуром', () => {
+  const { ctx, log } = makeCtx()
+  const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null, settlementIcons: 0, roadStrokePresent: false }
+  const assets: Partial<RenderAssets> = {
+    roadTrack: {} as CanvasImageSource,
+    roadPaved: {} as CanvasImageSource,
+    seed: 7,
+    stats,
+  }
+  const fakePattern = { __pat: true }
+  const ctxPat = ctx as unknown as { createPattern: () => unknown }
+  ctxPat.createPattern = () => fakePattern
+  drawRoads(
+    ctx,
+    [
+      { from: { x: 40, y: 60 }, to: { x: 300, y: 120 }, type: 'track' },
+      { from: { x: 300, y: 120 }, to: { x: 520, y: 330 }, type: 'paved' },
+    ],
+    MAP_PALETTES.default,
+    assets,
+  )
+  assert.ok(log.stroke >= 4, '2 дороги × (ink-контур + полотно) = минимум 4 stroke')
+  assert.equal(stats.roadStrokePresent, true, 'roadStrokePresent выставлен')
+  assert.ok(log.strokeStyles.includes(fakePattern), 'pattern-стиль применён для дорог')
+})
+
+test('map-render: settlements рисуются штампами и считаются в settlementIcons', () => {
+  const { ctx, log } = makeCtx()
+  const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null, settlementIcons: 0, roadStrokePresent: false }
+  const assets: RenderAssets = { ...EMPTY_ASSETS, stamps: allStamps(), seed: 131, stats }
+  drawSettlements(
+    ctx,
+    [
+      { id: 'city_1', x: 100, y: 100 },
+      { id: 'tower_1', x: 200, y: 150 },
+      { id: 'port_1', x: 300, y: 200 },
+    ],
+    assets,
+  )
+  assert.equal(log.draw, 3, '3 иконки поселений через drawImage')
+  assert.equal(stats.settlementIcons, 3, 'settlementIcons посчитан')
+})
+
+test('map-render: drawRoads без штампа/текстур использует цветовой fallback', () => {
+  const { ctx, log } = makeCtx()
+  drawRoads(ctx, [{ from: { x: 0, y: 0 }, to: { x: 200, y: 100 }, type: 'track' }], MAP_PALETTES.default, {})
+  assert.ok(log.stroke >= 2, 'fallback-дорога: ink-контур + полотно')
 })
 
 test('map-render: слои фильтруются (sea+land только → без drawImage штампов)', () => {

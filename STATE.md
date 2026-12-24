@@ -316,6 +316,11 @@ source=admin_promo, не увеличивает usedCount, не пишется �
     с ink-контуром, видимые taper rivers до 3px, ink coast `#3a3226` + glow, teal sea
     mottle/ripple, parchment grain; audit/stats в preview и `tests/map-render.test.ts`.
     MAP_V2=false, Pro `worldMap` цел; визуальная приёмка — автором; без релиза/тега/bump.
+    №137: интеграция PNG-ассетов — `parchment/sea/grain` (.png, opacity .15, seam-check +
+    procedural fallback), 24 PNG-штампа (13 природных + 11 поселений settlement) с PNG-preferred
+    и SVG-fallback (tint к PNG не применяется, цвета запечены), `drawRoads` (track pattern-stroke,
+    paved pattern-fill, ink-края, экспорт для фазы C); preview с поселениями и дорогами, audit
+    `settlementIcons`/`roadStrokePresent`. Приёмка — автором на `/dev/map-preview`.
   - **Фаза C:** сохранение seed+params в книгу (поле Book/worldMapV2 или таблица + MIGRATIONS),
     привязка меток/регионов/дорог/мест (Location) к координатам v2, миграция данных старой карты
     (hex). Порог — миграция без потери меток.
