@@ -8,6 +8,7 @@ import {
   WORLD_MAP_LAYERS,
   EMPTY_ASSETS,
   type RenderAssets,
+  type RenderStats,
   type WorldMapLayer,
 } from '../lib/mapRender.ts'
 import { MAP_PALETTES } from '../lib/mapPalettes.ts'
@@ -87,12 +88,14 @@ const allStamps = (): Map<StampId, StampImage> => {
 }
 
 function runDefault(seed: number, opts: { withStamps?: boolean; layers?: readonly WorldMapLayer[] } = {}) {
-  const map = generateMap(seed, presetParams('continent'), 48, 48)
+  const map = generateMap(seed, presetParams('continent'), 600, 400)
   const { ctx, log } = makeCtx()
+  const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null }
   const assets: RenderAssets = {
     ...EMPTY_ASSETS,
     stamps: opts.withStamps ? allStamps() : new Map(),
     seed,
+    stats,
   }
   renderWorldMap(ctx, map, MAP_PALETTES.default, {
     w: 600,
@@ -101,7 +104,7 @@ function runDefault(seed: number, opts: { withStamps?: boolean; layers?: readonl
     assets,
     layers: opts.layers ?? WORLD_MAP_LAYERS,
   })
-  return { map, log }
+  return { map, log, stats }
 }
 
 test('map-render: fill для моря и суши НЕ скипается (ловит пропуск fill-слоёв)', () => {
@@ -116,6 +119,12 @@ test('map-render: fill для моря и суши НЕ скипается (ло
 test('map-render: drawImage для штампов вызывается при живых ассетах и fallback без них', () => {
   const withStamps = runDefault(131, { withStamps: true })
   assert.ok(withStamps.log.draw > 0, 'drawImage штампов вызывается (гребни/деревья/кусты/трава/дюны)')
+  console.log('[map-render] art audit', withStamps.stats)
+
+  assert.ok(withStamps.stats.ridgeStamps >= 40, `плотность хребтов >=40, получено ${withStamps.stats.ridgeStamps}`)
+  assert.ok(withStamps.stats.treeStamps >= 150, `плотность деревьев >=150, получено ${withStamps.stats.treeStamps}`)
+  assert.ok(withStamps.stats.riverMaxWidth >= 2.5, `реки видимы до >=2.5px, получено ${withStamps.stats.riverMaxWidth}`)
+  assert.equal(withStamps.stats.coastInk, '#3a3226', 'берег использует ink #3a3226')
 
   const noStamps = runDefault(131, { withStamps: false })
   assert.equal(noStamps.log.draw, 0, 'без штампов — процедурный fallback, drawImage не зовётся')

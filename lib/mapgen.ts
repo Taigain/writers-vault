@@ -433,7 +433,7 @@ export function extractRivers(
   rivers.sort((a, b) => b.flow - a.flow)
 
   const lakes: MapLake[] = []
-  const lakeMinFlow = Math.max(4, 24 - Math.round(riverParam * 16))
+  const lakeMinFlow = Math.max(7, 30 - Math.round(riverParam * 14))
   const lakeSeen = new Uint8Array(w * h)
   for (let y = 2; y < h - 2; y++) {
     for (let x = 2; x < w - 2; x++) {
@@ -451,7 +451,7 @@ export function extractRivers(
       }
       if (!isPit) continue
       if (flow[i] < lakeMinFlow) continue
-      const r = 1.2 + Math.min(2.4, flow[i] / 40)
+      const r = 0.78 + Math.min(1.65, flow[i] / 55)
       lakes.push({ x, y, r, level: hm[i] })
       for (let dy = -2; dy <= 2; dy++) {
         for (let dx = -2; dx <= 2; dx++) {

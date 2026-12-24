@@ -20,6 +20,7 @@ export const CHANGELOG: ChangeEntry[] = [
       'Character card: name variants, declensions and nicknames; find and highlight mentions by them right from the card',
     ],
     internal: [
+      '136 арт-проход карты v2 к ink+watercolor reference: плотные ориентированные mountain-хребты со snow caps (ridge>=40), forest-кластеры tree stamps вместо пятен (tree>=150), irregular lakes с ink-контуром, видимые taper rivers до 3px, ink coast #3a3226+glow, teal sea mottle/ripple, parchment grain; audit/stats в preview и tests/map-render.test.ts; MAP_V2=false, Pro worldMap цел; без релиза/тега/bump',
       '135 dev-превью карты: гейт NODE_ENV=development (npm run dev рендерит превью без env) || NEXT_PUBLIC_DEV_LABEL=1; в prod — безопасный notice; guard свипа: sweepBook (deleteMany) для онбординг-демо вместо delete (P2025 → no-op), пользовательский deleteBook не тронут; без релиза/тега/bump',
       '134 карта v2 preview: реальный пайплайн через Next-роут /dev/map-preview (renderWorldMap = WorldMapV2; все слои+штампы+seed, pixel-audit; гейт NEXT_PUBLIC_DEV_LABEL=1); lib/mapRender renderWorldMap/resolvePalette/WORLD_MAP_LAYERS; mapStamps tint wash (currentColor→palette.stamp) + await/cache; preview.html → редирект на /dev/map-preview; tests/map-render.test.ts (7); MAP_V2=false, Pro-гейт worldMap цел; без релиза/тега/bump',
       '133 карта v2 фаза B: фикс ink #3a3226 (linework stroke, wash currentColor), lint eslint; atlas-дивергенция parked в ветке atlas-v2-divergence; фаза B готова к визуальной приёмке автором (preview.html)',

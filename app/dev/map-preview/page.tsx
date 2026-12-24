@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { generateMap, MAP_PRESETS, presetParams, type GeneratedMap, type MapPreset } from '@/lib/mapgen'
-import { EMPTY_ASSETS, renderWorldMap, WORLD_MAP_LAYERS, type RenderAssets } from '@/lib/mapRender'
+import { EMPTY_ASSETS, renderWorldMap, WORLD_MAP_LAYERS, type RenderAssets, type RenderStats } from '@/lib/mapRender'
 import { loadStampSet, type StampId, type StampImage } from '@/lib/mapStamps'
 import { MAP_PALETTE_IDS, paletteById, type MapPalette } from '@/lib/mapPalettes'
 
@@ -30,12 +30,20 @@ const STAMP_GRID: StampId[] = [
   'tree_conifer_1', 'tree_conifer_2', 'tree_broad_1', 'tree_broad_2', 'bush_1', 'grass_1', 'dune_1',
 ]
 
-type Audit = {
+type PixelAudit = {
   nonBg: number
   total: number
   sea: number
   land: number
   ink: number
+  pass: boolean
+}
+
+type Audit = PixelAudit & {
+  ridgeStamps: number
+  treeStamps: number
+  riverWidth: number
+  coastInk: string | null
   pass: boolean
 }
 
@@ -59,7 +67,7 @@ function dist(r: number, g: number, b: number, c: [number, number, number]): num
 }
 
 /** Pixel-audit: гистограмма non-background и три кластера (sea-teal / land-parchment / ink-dark). */
-function auditCanvas(ctx: CanvasRenderingContext2D, w: number, h: number): Audit {
+function auditCanvas(ctx: CanvasRenderingContext2D, w: number, h: number): PixelAudit {
   const data = ctx.getImageData(0, 0, w, h).data
   const total = w * h
   const sea = hexToRgb('1f6f7d')
@@ -130,14 +138,23 @@ export default function MapPreviewPage() {
           if (!ctx) throw new Error('no 2d context: ' + s.preset)
           const params = presetParams(s.preset)
           const map: GeneratedMap = generateMap(s.seed, params, PREVIEW_W, PREVIEW_H)
+          const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null }
           renderWorldMap(ctx, map, pal, {
             w: PREVIEW_W,
             h: PREVIEW_H,
             seaLevel: params.seaLevel,
-            assets: { ...assets, seed: s.seed },
+            assets: { ...assets, seed: s.seed, stats },
             layers: WORLD_MAP_LAYERS,
           })
-          const audit = auditCanvas(ctx, PREVIEW_W, PREVIEW_H)
+          const pixels = auditCanvas(ctx, PREVIEW_W, PREVIEW_H)
+          const audit: Audit = {
+            ...pixels,
+            ridgeStamps: stats.ridgeStamps,
+            treeStamps: stats.treeStamps,
+            riverWidth: stats.riverMaxWidth,
+            coastInk: stats.coastInk,
+            pass: pixels.pass && stats.ridgeStamps >= 40 && stats.treeStamps >= 150 && stats.riverMaxWidth >= 2.5 && stats.coastInk === '#3a3226',
+          }
           next.push({ preset: s.preset, seed: s.seed, audit, error: null })
           console.log('[map-preview] audit', s.preset, s.seed, audit)
         } catch (err) {
@@ -209,7 +226,7 @@ export default function MapPreviewPage() {
           <div key={r.preset} data-map-audit-row={r.preset}>
             {r.error
               ? `${r.preset}: error ${r.error}`
-              : `${r.preset} seed ${r.seed}: non-bg ${r.audit ? ((r.audit.nonBg / r.audit.total) * 100).toFixed(1) : 0}% · sea ${r.audit?.sea ?? 0} · land ${r.audit?.land ?? 0} · ink ${r.audit?.ink ?? 0} · ${r.audit?.pass ? 'PASS' : 'FAIL'}`}
+              : `${r.preset} seed ${r.seed}: non-bg ${r.audit ? ((r.audit.nonBg / r.audit.total) * 100).toFixed(1) : 0}% · sea ${r.audit?.sea ?? 0} · land ${r.audit?.land ?? 0} · ink ${r.audit?.ink ?? 0} · ridge ${r.audit?.ridgeStamps ?? 0} · trees ${r.audit?.treeStamps ?? 0} · river ${r.audit?.riverWidth.toFixed(2) ?? '0.00'} · coast ${r.audit?.coastInk ?? 'none'} · ${r.audit?.pass ? 'PASS' : 'FAIL'}`}
           </div>
         ))}
       </div>

@@ -311,6 +311,11 @@ source=admin_promo, не увеличивает usedCount, не пишется �
     `sweepBook` в `lib/actions.ts` (`prisma.book.deleteMany({where:{id}})` → нет P2025), используется
     в `OnboardSweep`/`OnboardingTour` вместо `deleteBook`; пользовательский `deleteBook` (delete,
     сообщает об ошибке) не тронут.
+    №136: арт-проход к ink+watercolor reference — плотные ориентированные mountain-хребты со
+    snow caps (ridge>=40), forest-кластеры tree stamps вместо пятен (tree>=150), irregular lakes
+    с ink-контуром, видимые taper rivers до 3px, ink coast `#3a3226` + glow, teal sea
+    mottle/ripple, parchment grain; audit/stats в preview и `tests/map-render.test.ts`.
+    MAP_V2=false, Pro `worldMap` цел; визуальная приёмка — автором; без релиза/тега/bump.
   - **Фаза C:** сохранение seed+params в книгу (поле Book/worldMapV2 или таблица + MIGRATIONS),
     привязка меток/регионов/дорог/мест (Location) к координатам v2, миграция данных старой карты
     (hex). Порог — миграция без потери меток.
