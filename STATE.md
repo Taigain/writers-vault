@@ -298,7 +298,14 @@ source=admin_promo, не увеличивает usedCount, не пишется �
     offscreen не вводился (рендер синхронный по смене карты). №133: фикс ink `#3a3226` в linework
     (stroke 1.2–1.6, round join/cap; wash `currentColor` opacity .22–.28), `scripts.lint = "eslint ."`;
     atlas-дивергенция parked в ветке `atlas-v2-divergence` (не принята); фаза B готова к визуальной
-    приёмке автором (`public/mapv2/preview.html`).
+    приёмке автором (`public/mapv2/preview.html`). №134: реальное превью через Next-роут
+    `/dev/map-preview` (`app/dev/map-preview/page.tsx`, гейт `NEXT_PUBLIC_DEV_LABEL=1`): рендер
+    через тот же `renderWorldMap` (mapRender `renderWorldMap`/`resolvePalette`/`WORLD_MAP_LAYERS`),
+    что и WorldMapV2 — все слои + штампы (wash тонируется палитрой: `currentColor` → `palette.stamp`
+    в `mapStamps` с кэшем по id|tint; ink `#3a3226` не тонируется) + seed/пресеты (continent 131 /
+    archipelago 271 / pangaea 613) + pixel-audit (getImageData: non-bg >25%, кластеры sea/land/ink);
+    `public/mapv2/preview.html` → редирект на `/dev/map-preview`; tests/map-render.test.ts (7,
+    canvas-stub ловит скип fill/drawImage). Визуальная приёмка — автором на `/dev/map-preview`.
   - **Фаза C:** сохранение seed+params в книгу (поле Book/worldMapV2 или таблица + MIGRATIONS),
     привязка меток/регионов/дорог/мест (Location) к координатам v2, миграция данных старой карты
     (hex). Порог — миграция без потери меток.

@@ -11,7 +11,7 @@ import {
   type MapPreset,
 } from '@/lib/mapgen'
 import { generateMapSync, type MapWorkerRequest, type MapWorkerResponse } from '@/lib/mapWorker'
-import { EMPTY_ASSETS, renderMapLayers, type RenderAssets } from '@/lib/mapRender'
+import { EMPTY_ASSETS, renderWorldMap, WORLD_MAP_LAYERS, type RenderAssets } from '@/lib/mapRender'
 import { loadStampSet } from '@/lib/mapStamps'
 import { MAP_PALETTE_IDS, paletteById, type MapPaletteId } from '@/lib/mapPalettes'
 import type { StrKey } from '@/lib/i18n'
@@ -190,14 +190,15 @@ export default function WorldMapV2({ bookId, bookName }: { bookId: string; bookN
         img.src = src
       })
     void (async () => {
+      const pal = paletteById(paletteId)
       const [stamps, parchment, sea, grain] = await Promise.all([
-        loadStampSet(),
+        loadStampSet(pal.stamp),
         loadImg('/mapv2/tex/parchment_tile.svg'),
         loadImg('/mapv2/tex/sea_tile.svg'),
         loadImg('/mapv2/tex/grain_overlay.svg'),
       ])
       if (cancelled) return
-      setAssets({ palette: paletteById(paletteId), stamps, parchment, sea, grain, seed })
+      setAssets({ palette: pal, stamps, parchment, sea, grain, seed })
     })()
     return () => {
       cancelled = true
@@ -214,7 +215,13 @@ export default function WorldMapV2({ bookId, bookName }: { bookId: string; bookN
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    renderMapLayers(ctx, map, MAP_W, MAP_H, params.seaLevel, { ...assets, seed, palette: paletteById(paletteId) })
+    renderWorldMap(ctx, map, paletteById(paletteId), {
+      w: MAP_W,
+      h: MAP_H,
+      seaLevel: params.seaLevel,
+      assets: { ...assets, seed },
+      layers: WORLD_MAP_LAYERS,
+    })
   }, [map, params.seaLevel, assets, seed, paletteId])
 
   const exportPng = useCallback(() => {

@@ -4,10 +4,10 @@
  * озёра, реки (тейпер), гребни (штампы), деревья (кластеры в лесных биомах), снег на кромках.
  * Координаты генератора (width×height рабочей сетки) масштабируются в размер холста.
  */
-import type { GeneratedMap } from './mapgen'
-import { BIOME_FOREST, BIOME_SNOW, BIOME_TUNDRA, BIOME_DESERT, BIOME_GRASS } from './mapgen'
-import { biomeFill, MAP_PALETTES, type MapPalette } from './mapPalettes'
-import { pickStamp, stampJitter, type StampId, type StampImage } from './mapStamps'
+import type { GeneratedMap } from './mapgen.ts'
+import { BIOME_FOREST, BIOME_SNOW, BIOME_TUNDRA, BIOME_DESERT, BIOME_GRASS } from './mapgen.ts'
+import { biomeFill, MAP_PALETTES, type MapPalette } from './mapPalettes.ts'
+import { pickStamp, stampJitter, type StampId, type StampImage } from './mapStamps.ts'
 
 export type RenderAssets = {
   palette: MapPalette
@@ -277,7 +277,99 @@ export function drawSnow(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: nu
   ctx.restore()
 }
 
-/** Полный рендер всех слоёв в порядке наложения. */
+/**
+ * Порядок слоёв наложения (единый для WorldMapV2 и /dev/map-preview):
+ * море (градиент+mottle+волны) → суша (пергамент+биомы+зерно) → берег (контур+свечение) →
+ * озёра (fill) → реки (тейпер) → гребни/деревья (штампы) → снег (вуаль).
+ */
+export const WORLD_MAP_LAYERS = ['sea', 'land', 'coast', 'lakes', 'rivers', 'ridges', 'trees', 'snow'] as const
+
+export type WorldMapLayer = (typeof WORLD_MAP_LAYERS)[number]
+
+export type RenderWorldOptions = {
+  w: number
+  h: number
+  seaLevel?: number
+  assets?: Partial<RenderAssets>
+  layers?: readonly WorldMapLayer[]
+  /** Палитровый цвет wash для штампов (по умолчанию palette.stamp). */
+  stampTint?: string
+}
+
+/** Палитра-аргумент может быть объектом MapPalette или id-строкой — нормализуем. */
+export function resolvePalette(p: MapPalette | string | undefined): MapPalette {
+  if (p && typeof p === 'object' && 'sea0' in p) return p
+  if (typeof p === 'string') {
+    if (p in MAP_PALETTES) return MAP_PALETTES[p as keyof typeof MAP_PALETTES]
+  }
+  return MAP_PALETTES.default
+}
+
+function buildWorldAssets(
+  palette: MapPalette | string | undefined,
+  opts: RenderWorldOptions,
+): RenderAssets {
+  const a = opts.assets ?? {}
+  const pal = resolvePalette(palette)
+  const seed = typeof a.seed === 'number' ? a.seed : 1
+  return {
+    palette: pal,
+    stamps: a.stamps ?? EMPTY_ASSETS.stamps,
+    parchment: a.parchment ?? null,
+    sea: a.sea ?? null,
+    grain: a.grain ?? null,
+    seed,
+  }
+}
+
+/**
+ * Единая точка рендера карты v2: все слои (или подмножество `layers`) по порядку,
+ * с палитрой и собственными ассетами (штампы/текстуры). Используется и приложением
+ * (WorldMapV2), и dev-превью (/dev/map-preview) — карта в приложении == карта в превью.
+ */
+export function renderWorldMap(
+  ctx: CanvasRenderingContext2D,
+  map: GeneratedMap,
+  palette?: MapPalette | string,
+  opts: RenderWorldOptions = { w: 600, h: 400 },
+): void {
+  const w = opts.w
+  const h = opts.h
+  const seaLevel = opts.seaLevel ?? 0.42
+  const assets = buildWorldAssets(palette, opts)
+  const layers = opts.layers ?? WORLD_MAP_LAYERS
+  ctx.clearRect(0, 0, w, h)
+  for (const layer of layers) {
+    switch (layer) {
+      case 'sea':
+        drawSea(ctx, w, h, seaLevel, assets)
+        break
+      case 'land':
+        drawLand(ctx, map, w, h, assets)
+        break
+      case 'coast':
+        drawCoast(ctx, map, w, h, assets)
+        break
+      case 'lakes':
+        drawLakes(ctx, map, w, h, assets)
+        break
+      case 'rivers':
+        drawRivers(ctx, map, w, h, assets)
+        break
+      case 'ridges':
+        drawRidges(ctx, map, w, h, assets)
+        break
+      case 'trees':
+        drawTrees(ctx, map, w, h, assets)
+        break
+      case 'snow':
+        drawSnow(ctx, map, w, h)
+        break
+    }
+  }
+}
+
+/** Совместимая обёртка: полный рендер с явным размером и ассетами (WorldMapV2 использует renderWorldMap). */
 export function renderMapLayers(
   ctx: CanvasRenderingContext2D,
   map: GeneratedMap,
@@ -286,13 +378,5 @@ export function renderMapLayers(
   seaLevel: number,
   assets: RenderAssets = EMPTY_ASSETS,
 ): void {
-  ctx.clearRect(0, 0, w, h)
-  drawSea(ctx, w, h, seaLevel, assets)
-  drawLand(ctx, map, w, h, assets)
-  drawCoast(ctx, map, w, h, assets)
-  drawLakes(ctx, map, w, h, assets)
-  drawRivers(ctx, map, w, h, assets)
-  drawRidges(ctx, map, w, h, assets)
-  drawTrees(ctx, map, w, h, assets)
-  drawSnow(ctx, map, w, h)
+  renderWorldMap(ctx, map, assets.palette, { w, h, seaLevel, assets })
 }

@@ -1,0 +1,229 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { generateMap, MAP_PRESETS, presetParams, type GeneratedMap, type MapPreset } from '@/lib/mapgen'
+import { EMPTY_ASSETS, renderWorldMap, WORLD_MAP_LAYERS, type RenderAssets } from '@/lib/mapRender'
+import { loadStampSet, type StampId, type StampImage } from '@/lib/mapStamps'
+import { MAP_PALETTE_IDS, paletteById, type MapPalette } from '@/lib/mapPalettes'
+
+/**
+ * Dev-превью карты v2 (№134): реальный пайплайн mapgen → mapRender через тот же
+ * renderWorldMap, что и WorldMapV2 (апп-карта == превью-карта). Не заглушка:
+ * все слои + штампы (SVG, с палитровой тонировкой wash) + seed/пресеты.
+ * Гейт: только при NEXT_PUBLIC_DEV_LABEL=1 (иначе — сообщение). За флагом/PRO не влияет.
+ */
+
+const PREVIEW_W = 600
+const PREVIEW_H = 400
+
+type SampleDef = { preset: MapPreset; seed: number }
+
+const SAMPLES: SampleDef[] = [
+  { preset: 'continent', seed: 131 },
+  { preset: 'archipelago', seed: 271 },
+  { preset: 'pangaea', seed: 613 },
+]
+
+const STAMP_GRID: StampId[] = [
+  'mountain_1', 'mountain_2', 'mountain_3', 'hill_1', 'volcano_1', 'rock_1',
+  'tree_conifer_1', 'tree_conifer_2', 'tree_broad_1', 'tree_broad_2', 'bush_1', 'grass_1', 'dune_1',
+]
+
+type Audit = {
+  nonBg: number
+  total: number
+  sea: number
+  land: number
+  ink: number
+  pass: boolean
+}
+
+type SampleResult = { preset: MapPreset; seed: number; audit: Audit | null; error: string | null }
+
+const isDevLabel = (): boolean => process.env.NEXT_PUBLIC_DEV_LABEL === '1'
+
+function hexToRgb(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return [0, 0, 0]
+  const n = parseInt(m[1], 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+function dist(r: number, g: number, b: number, c: [number, number, number]): number {
+  const dr = r - c[0]
+  const dg = g - c[1]
+  const db = b - c[2]
+  return Math.sqrt(dr * dr + dg * dg + db * db)
+}
+
+/** Pixel-audit: гистограмма non-background и три кластера (sea-teal / land-parchment / ink-dark). */
+function auditCanvas(ctx: CanvasRenderingContext2D, w: number, h: number): Audit {
+  const data = ctx.getImageData(0, 0, w, h).data
+  const total = w * h
+  const sea = hexToRgb('1f6f7d')
+  const land = hexToRgb('e8d9b0')
+  const ink = hexToRgb('3a3226')
+  let nonBg = 0
+  let seaN = 0
+  let landN = 0
+  let inkN = 0
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i]
+    const g = data[i + 1]
+    const b = data[i + 2]
+    const a = data[i + 3]
+    if (a === 0) continue
+    // Фон — прозрачный/белый; всё остальное считаем закрашенным.
+    if (!(r > 250 && g > 250 && b > 250)) nonBg++
+    if (dist(r, g, b, sea) < 70) seaN++
+    else if (dist(r, g, b, land) < 70) landN++
+    if (dist(r, g, b, ink) < 60) inkN++
+  }
+  const pass = nonBg / total > 0.25 && seaN > 0 && landN > 0 && inkN > 0
+  return { nonBg, total, sea: seaN, land: landN, ink: inkN, pass }
+}
+
+async function loadImg(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => resolve(null)
+    img.src = src
+  })
+}
+
+export default function MapPreviewPage() {
+  const enabled = isDevLabel()
+  const [paletteId, setPaletteId] = useState<string>('default')
+  const [results, setResults] = useState<SampleResult[]>([])
+  const [assetsReady, setAssetsReady] = useState(false)
+  const [stampCount, setStampCount] = useState(0)
+  const canvases = useRef<Record<string, HTMLCanvasElement | null>>({})
+  const stampsRef = useRef<Map<StampId, StampImage>>(new Map())
+
+  // Загрузка ассетов (штампы с палитровой тонировкой wash + текстуры) и рендер sample-карт.
+  useEffect(() => {
+    if (!enabled) return
+    let cancelled = false
+    void (async () => {
+      const pal: MapPalette = paletteById(paletteId)
+      const [stamps, parchment, sea, grain] = await Promise.all([
+        loadStampSet(pal.stamp),
+        loadImg('/mapv2/tex/parchment_tile.svg'),
+        loadImg('/mapv2/tex/sea_tile.svg'),
+        loadImg('/mapv2/tex/grain_overlay.svg'),
+      ])
+      if (cancelled) return
+      stampsRef.current = stamps
+      setStampCount(stamps.size)
+      setAssetsReady(true)
+      const assets: RenderAssets = { ...EMPTY_ASSETS, palette: pal, stamps, parchment, sea, grain, seed: 1 }
+
+      const next: SampleResult[] = []
+      for (const s of SAMPLES) {
+        const canvas = canvases.current[s.preset]
+        try {
+          if (!canvas) throw new Error('canvas missing: ' + s.preset)
+          const ctx = canvas.getContext('2d')
+          if (!ctx) throw new Error('no 2d context: ' + s.preset)
+          const params = presetParams(s.preset)
+          const map: GeneratedMap = generateMap(s.seed, params, PREVIEW_W, PREVIEW_H)
+          renderWorldMap(ctx, map, pal, {
+            w: PREVIEW_W,
+            h: PREVIEW_H,
+            seaLevel: params.seaLevel,
+            assets: { ...assets, seed: s.seed },
+            layers: WORLD_MAP_LAYERS,
+          })
+          const audit = auditCanvas(ctx, PREVIEW_W, PREVIEW_H)
+          next.push({ preset: s.preset, seed: s.seed, audit, error: null })
+          console.log('[map-preview] audit', s.preset, s.seed, audit)
+        } catch (err) {
+          const msg: string = err instanceof Error ? err.message : String(err)
+          next.push({ preset: s.preset, seed: s.seed, audit: null, error: msg })
+          console.warn('[map-preview] error', s.preset, msg)
+        }
+      }
+      if (!cancelled) setResults(next)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, paletteId])
+
+  if (!enabled) {
+    return (
+      <div className="p-6 max-w-3xl mx-auto space-y-2" data-map-preview-page="1" data-map-preview-disabled="1">
+        <h1 className="text-xl font-bold">Карта v2 — dev-превью</h1>
+        <p className="text-sm" style={{ color: 'var(--soft)' }}>
+          Доступно только в dev: соберите с <code>NEXT_PUBLIC_DEV_LABEL=1</code> (или запустите <code>npm run dev</code>).
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="p-4 space-y-4" data-map-preview-page="1" data-map-preview-enabled="1">
+      <h1 className="text-xl font-bold">Карта v2 — реальный пайплайн (dev-превью, №134)</h1>
+      <p className="text-xs" style={{ color: 'var(--soft)' }}>
+        renderWorldMap (тот же, что WorldMapV2): море → суша → берег → озёра → реки → штампы → снег.
+        MAP_V2_ENABLED=false; Pro-гейт worldMap сохранён. Штампов загружено: {stampCount}
+        {assetsReady ? '' : ' (загрузка…)'}
+      </p>
+      <div className="flex flex-wrap gap-1.5 text-xs" data-map-preview-palettes="1">
+        {MAP_PALETTE_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={`chip ${paletteId === id ? 'chip-btn-active' : ''}`}
+            onClick={() => setPaletteId(id)}
+            data-map-preview-palette={id}
+          >
+            {id}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap gap-4" data-map-preview-samples="1">
+        {SAMPLES.map((s) => (
+          <div key={s.preset} className="card p-2" data-map-preview-sample={s.preset}>
+            <b className="text-sm">{s.preset} · seed {s.seed}</b>
+            <canvas
+              ref={(el) => {
+                canvases.current[s.preset] = el
+              }}
+              width={PREVIEW_W}
+              height={PREVIEW_H}
+              style={{ display: 'block', width: PREVIEW_W, height: PREVIEW_H, maxWidth: '90vw' }}
+              data-map-preview-canvas={s.preset}
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="text-xs" data-map-audit="1">
+        {results.length === 0 && <span>аудит…</span>}
+        {results.map((r) => (
+          <div key={r.preset} data-map-audit-row={r.preset}>
+            {r.error
+              ? `${r.preset}: error ${r.error}`
+              : `${r.preset} seed ${r.seed}: non-bg ${r.audit ? ((r.audit.nonBg / r.audit.total) * 100).toFixed(1) : 0}% · sea ${r.audit?.sea ?? 0} · land ${r.audit?.land ?? 0} · ink ${r.audit?.ink ?? 0} · ${r.audit?.pass ? 'PASS' : 'FAIL'}`}
+          </div>
+        ))}
+      </div>
+
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, 80px)', gap: 8 }} data-map-preview-stamps="1">
+        {stampCount > 0 && STAMP_GRID.map((id) => (
+          <figure key={id} className="card p-1 text-center" data-map-preview-stamp={id}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={'/mapv2/stamps/' + id + '.svg'} alt={id} width={64} height={64} style={{ width: 64, height: 64 }} />
+            <figcaption className="text-[10px]">{id}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <p className="text-[11px]" style={{ color: 'var(--soft)' }}>
+        Пресеты: {MAP_PRESETS.join(' · ')}.
+      </p>
+    </div>
+  )
+}

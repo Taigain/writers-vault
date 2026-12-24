@@ -92,26 +92,51 @@ export function pickStamp(affinity: StampDef['biomeAffinity'], jitter: number): 
 
 export type StampImage = { id: StampId; image: CanvasImageSource; ok: boolean }
 
-const cache = new Map<StampId, Promise<StampImage | null>>()
+const cache = new Map<string, Promise<StampImage | null>>()
 
-/** Загрузка штампа как Image. В node/SSR — null (процедурный fallback). */
-export function loadStamp(id: StampId): Promise<StampImage | null> {
+/**
+ * Загрузка штампа как Image. В node/SSR — null (процедурный fallback).
+ * tint — палитровый цвет wash: подставляется вместо `currentColor` в SVG-тексте
+ * (ink `#3a3226` не тонируется). Кэш — по ключу id|tint.
+ */
+export function loadStamp(id: StampId, tint?: string): Promise<StampImage | null> {
   if (typeof Image === 'undefined') return Promise.resolve(null)
-  const hit = cache.get(id)
+  const key = id + '|' + (tint ?? '')
+  const hit = cache.get(key)
   if (hit) return hit
   const p = new Promise<StampImage | null>((resolve) => {
     const img = new Image()
-    img.onload = () => resolve({ id, image: img, ok: true })
-    img.onerror = () => resolve(null)
-    img.src = stampUrl(id)
+    let done = false
+    const finish = (v: StampImage | null) => {
+      if (done) return
+      done = true
+      resolve(v)
+    }
+    img.onload = () => finish({ id, image: img, ok: true })
+    img.onerror = () => finish(null)
+    if (tint && typeof fetch === 'function') {
+      // Тонировка wash: fetch SVG-текста → замена currentColor → data-URL Image.
+      const url = stampUrl(id)
+      fetch(url)
+        .then((r) => (r.ok ? r.text() : Promise.reject(new Error('stamp ' + r.status))))
+        .then((svg) => {
+          const tinted = svg.replace(/currentColor/g, tint)
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(tinted)
+        })
+        .catch(() => {
+          img.src = url
+        })
+    } else {
+      img.src = stampUrl(id)
+    }
   })
-  cache.set(id, p)
+  cache.set(key, p)
   return p
 }
 
-export async function loadStampSet(): Promise<Map<StampId, StampImage>> {
+export async function loadStampSet(tint?: string): Promise<Map<StampId, StampImage>> {
   const out = new Map<StampId, StampImage>()
-  const all = await Promise.all(STAMP_IDS.map((id) => loadStamp(id)))
+  const all = await Promise.all(STAMP_IDS.map((id) => loadStamp(id, tint)))
   for (const s of all) {
     if (s && s.ok) out.set(s.id, s)
   }
