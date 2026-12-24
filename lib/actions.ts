@@ -758,6 +758,21 @@ export async function deleteBook(id: string) {
   revalidatePath('/')
 }
 
+/**
+ * No-op удаление книги для путей свипа/очистки (онбординг-демо, №135):
+ * deleteMany не бросает P2025 при отсутствии записи (в отличие от delete).
+ * Пользовательский deleteBook не трогаем — он должен сообщать об ошибке.
+ */
+export async function sweepBook(id: string): Promise<void> {
+  if (!id) return
+  try {
+    await prisma.book.deleteMany({ where: { id } })
+  } catch {
+    /* таблица/схема ещё не готова — свипу важно лишь не падать */
+  }
+  revalidatePath('/')
+}
+
 export async function checkChapterExists(id: string): Promise<boolean> {
   const chapter = await prisma.chapter.findUnique({ where: { id }, select: { id: true } })
   return chapter !== null

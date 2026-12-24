@@ -10,7 +10,8 @@ import { MAP_PALETTE_IDS, paletteById, type MapPalette } from '@/lib/mapPalettes
  * Dev-превью карты v2 (№134): реальный пайплайн mapgen → mapRender через тот же
  * renderWorldMap, что и WorldMapV2 (апп-карта == превью-карта). Не заглушка:
  * все слои + штампы (SVG, с палитровой тонировкой wash) + seed/пресеты.
- * Гейт: только при NEXT_PUBLIC_DEV_LABEL=1 (иначе — сообщение). За флагом/PRO не влияет.
+ * Гейт (№135): доступно в dev без env — NODE_ENV === 'development' (npm run dev);
+ * опционально NEXT_PUBLIC_DEV_LABEL === '1'. В prod — безопасный notice. За флагом/PRO не влияет.
  */
 
 const PREVIEW_W = 600
@@ -40,7 +41,8 @@ type Audit = {
 
 type SampleResult = { preset: MapPreset; seed: number; audit: Audit | null; error: string | null }
 
-const isDevLabel = (): boolean => process.env.NEXT_PUBLIC_DEV_LABEL === '1'
+const isDevLabel = (): boolean =>
+  process.env.NODE_ENV === 'development' || process.env.NEXT_PUBLIC_DEV_LABEL === '1'
 
 function hexToRgb(hex: string): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
@@ -156,7 +158,7 @@ export default function MapPreviewPage() {
       <div className="p-6 max-w-3xl mx-auto space-y-2" data-map-preview-page="1" data-map-preview-disabled="1">
         <h1 className="text-xl font-bold">Карта v2 — dev-превью</h1>
         <p className="text-sm" style={{ color: 'var(--soft)' }}>
-          Доступно только в dev: соберите с <code>NEXT_PUBLIC_DEV_LABEL=1</code> (или запустите <code>npm run dev</code>).
+          Доступно только в dev: запустите <code>npm run dev</code> (или соберите с <code>NEXT_PUBLIC_DEV_LABEL=1</code>).
         </p>
       </div>
     )

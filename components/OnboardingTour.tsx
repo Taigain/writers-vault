@@ -7,7 +7,7 @@ import { X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { usePlanStatus } from '@/lib/planStatus'
 import type { StrKey } from '@/lib/i18n'
-import { createBook, createChapter, deleteBook, getBookExists } from '@/lib/actions'
+import { createBook, createChapter, getBookExists, sweepBook } from '@/lib/actions'
 import {
   DEMO_KEY,
   START_EVENT,
@@ -121,7 +121,7 @@ export default function OnboardingTour() {
     }
     if (bid) {
       try {
-        await deleteBook(bid)
+        await sweepBook(bid)
       } catch {
         /* книга уже удалена */
       }
@@ -215,7 +215,7 @@ export default function OnboardingTour() {
         const stale = sweepDemo(raw)
         if (stale && (!demo || stale !== demo.bookId)) {
           try {
-            await deleteBook(stale)
+            await sweepBook(stale)
           } catch {
             /* уже удалена */
           }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { deleteBook } from '@/lib/actions'
+import { sweepBook } from '@/lib/actions'
 import { DEMO_KEY, isOnboardActive, shouldSweepDemo, sweepDemo } from '@/lib/onboarding'
 
 /**
@@ -22,7 +22,7 @@ export function sweepOnce(): Promise<void> {
         return
       }
       try {
-        await deleteBook(bookId)
+        await sweepBook(bookId)
       } catch {
         /* книга уже удалена */
       }
