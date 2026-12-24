@@ -15,7 +15,7 @@
     "build:state2": "cross-env NEXT_PUBLIC_PAYMENTS_ENABLED=0 next build",
     "build:release": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "seed": "prisma db push --skip-generate",
     "make-seed": "node scripts/make-seed.mjs",
     "test:analysis": "node --experimental-strip-types --test tests/text-analysis.test.ts tests/split-view.test.ts tests/onboarding.test.ts tests/onboarding-geometry.test.ts tests/sprints.test.ts tests/character-pane.test.ts tests/morph.test.ts tests/candidates-fixture.test.ts tests/analysis-flag.test.ts tests/sprint-trigger.test.ts tests/sprint-polish.test.ts tests/workspace-snapshot.test.ts tests/character-forms.test.ts tests/mapgen.test.ts tests/map-stamps.test.ts",

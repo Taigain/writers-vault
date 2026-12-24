@@ -295,7 +295,10 @@ source=admin_promo, не увеличивает usedCount, не пишется �
     `lib/mapRender.ts` рисует штампы/pattern/зерно, процедурный fallback сохранён; переключатель
     палитры в WorldMapV2; `public/mapv2/preview.html` — сетка штампов и текстур для сравнения с
     эталоном ink+watercolor; tests/map-stamps.test.ts. Порог первого кадра <500 мс — кэш Image +
-    offscreen не вводился (рендер синхронный по смене карты).
+    offscreen не вводился (рендер синхронный по смене карты). №133: фикс ink `#3a3226` в linework
+    (stroke 1.2–1.6, round join/cap; wash `currentColor` opacity .22–.28), `scripts.lint = "eslint ."`;
+    atlas-дивергенция parked в ветке `atlas-v2-divergence` (не принята); фаза B готова к визуальной
+    приёмке автором (`public/mapv2/preview.html`).
   - **Фаза C:** сохранение seed+params в книгу (поле Book/worldMapV2 или таблица + MIGRATIONS),
     привязка меток/регионов/дорог/мест (Location) к координатам v2, миграция данных старой карты
     (hex). Порог — миграция без потери меток.
