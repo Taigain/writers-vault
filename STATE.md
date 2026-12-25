@@ -38,6 +38,15 @@
   последнюю книгу/вкладку/главу); SprintPanel пишет `wv-sprint-epoch/min/goal` и восстанавливает идущий/
   истёкший спринт. Документы: changelog 1.7.5 ru/en, FAQ «Как работают обновления приложения?» (ru/en),
   features `updates` + `feat_updates`; i18n `upd*` (ru/en). test:analysis 117/117; 4 состояния зелёные.
+  **Ре-тег `v1.7.5` = `394a6c8` (№141, 25.12.2026; прежний `244f193`):** справочник `/features`
+  показывает Pro-секцию при `premiumShown('cloudSync')` и в бесплатной версии: free — locked-карточки
+  (замок + бейдж `featLocked` = «Pro») + CTA «Оформить Pro» (`data-features-cta`, штатный диалог
+  лицензии); state2 (payments off, license on) — CTA «Ввести ключ / восстановить лицензию»; unlocked
+  (Pro) — enabled-карточки + `featIncluded`, CTA скрыт; state1 (`premiumShown=false`) — секция
+  скрыта целиком; OPEN — `pro-section=1`, `cta=1`. Матрица — `featuresProMode` в `lib/features.ts`,
+  маркер-тест `tests/features-pro.test.ts` (3/3); i18n `featProSection/featProTeaser/featLocked/
+  featCtaBuy/featCtaKey` RU/EN; FAQ «Что даёт Pro и где посмотреть список?» (ru/en); changelog 1.7.5
+  ru/en + internal. `dist:win` exit 0, `dist/latest.yml` `version: 1.7.5`.
 - **1.7.4 (15.12.2026):** тег `v1.7.4` = `00c5dbc`, сервер на бою `6fd6eff`. Суперседит 1.7.3
   (опубликованный с артефактами 53e2f80): панель анализа текста сворачивается и запоминает
   состояние; предложения показывают персонажа/поле/значение и кнопки Принять/Отклонить; починка
