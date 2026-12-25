@@ -129,15 +129,29 @@ test('map-render: drawImage для штампов вызывается при ж
   assert.ok(withStamps.stats.ridgeStamps >= 40, `плотность хребтов >=40, получено ${withStamps.stats.ridgeStamps}`)
   const treeAvgSize = (withStamps.stats.treeSizeSum ?? 0) / Math.max(1, withStamps.stats.treeStamps)
   const ridgeAvgSize = (withStamps.stats.ridgeSizeSum ?? 0) / Math.max(1, withStamps.stats.ridgeStamps)
-  console.log('[map-render] sizes', { treeAvgSize, treeMaxSize: withStamps.stats.treeMaxSize, ridgeAvgSize, ridgeMaxSize: withStamps.stats.ridgeMaxSize })
+
   // Деревья мельче/реже: 500–1100 на continent, максимум <=14px.
   assert.ok(
     withStamps.stats.treeStamps >= 500 && withStamps.stats.treeStamps <= 1100,
     `плотность деревьев 500–1100, получено ${withStamps.stats.treeStamps}`,
   )
   assert.ok((withStamps.stats.treeMaxSize ?? 0) <= 14, `максимальный размер дерева <=14px, получено ${withStamps.stats.treeMaxSize}`)
-  // Хребты-доминанта: средний размер >= базового×1.3 (база ~22px → >=28.5).
-  assert.ok(ridgeAvgSize >= 28.5, `хребты ×1.3+, ridgeAvgSize >=28.5, получено ${ridgeAvgSize}`)
+  // Горы цепочками: 80–140 штампов, размер ≤26px, вертикально (rotationMax ≤10°).
+  assert.ok(
+    withStamps.stats.ridgeStamps >= 80 && withStamps.stats.ridgeStamps <= 140,
+    `плотность гор 80–140, получено ${withStamps.stats.ridgeStamps}`,
+  )
+  assert.ok((withStamps.stats.ridgeMaxSize ?? 0) <= 26, `макс размер горы <=26px, получено ${withStamps.stats.ridgeMaxSize}`)
+  assert.ok((withStamps.stats.ridgeRotationMax ?? 0) <= 10, `поворот гор <=10°, получено ${withStamps.stats.ridgeRotationMax}`)
+  console.log('[map-render] №139 audit', JSON.stringify({
+    ridgeStamps: withStamps.stats.ridgeStamps,
+    ridgeRotationMax: withStamps.stats.ridgeRotationMax,
+    ridgeMaxSize: withStamps.stats.ridgeMaxSize,
+    treeStamps: withStamps.stats.treeStamps,
+    treeMaxSize: withStamps.stats.treeMaxSize,
+    treeAvgSize,
+    ridgeAvgSize,
+  }))
   assert.ok(withStamps.stats.riverMaxWidth >= 2.5, `реки видимы до >=2.5px, получено ${withStamps.stats.riverMaxWidth}`)
   assert.equal(withStamps.stats.coastInk, '#3a3226', 'берег использует ink #3a3226')
 
@@ -196,8 +210,9 @@ test('map-render: settlements рисуются штампами и считаю�
   )
   assert.equal(log.draw, 3, '3 иконки поселений через drawImage')
   assert.equal(stats.settlementIcons, 3, 'settlementIcons посчитан')
-  // Размер иконки поселения 16–22px (28*0.68 ≈ 19).
-  assert.ok((stats.settlementSize ?? 0) >= 16 && (stats.settlementSize ?? 0) <= 22, `settlementSize 16–22, получено ${stats.settlementSize}`)
+  // Размер иконки поселения 20–24px (28*0.75 = 21).
+  assert.ok((stats.settlementSize ?? 0) >= 20 && (stats.settlementSize ?? 0) <= 24, `settlementSize 20–24, получено ${stats.settlementSize}`)
+  assert.ok(log.stroke > 0, 'halo/контур поселения нарисован')
 })
 
 test('map-render: деревья не ставятся рядом с гребнями (горы-доминанта)', () => {

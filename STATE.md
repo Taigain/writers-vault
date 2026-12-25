@@ -326,6 +326,11 @@ source=admin_promo, не увеличивает usedCount, не пишется �
     порядок слоёв sea→land→coast→lakes→rivers→trees→ridges→settlements→roads→snow, деревья не
     ставятся рядом с ridge; поселения 16–22px, дороги 2–3px; audit `treeAvgSize`/`treeMaxSize`/
     `ridgeAvgSize`/`settlementSize`. Приёмка — автором на `/dev/map-preview`.
+    №139: горы вертикально (`rotation` = 0 + jitter ±8°, `ridgeRotationMax<=10°`; `rg.dir` только для
+    позиций цепочки) — цепочки вдоль хребта с шагом ~0.9 размера и поперечным offset ±2px, cap
+    размера ≤26px (факт 21.5px), `ridgeStamps` 80–140 (факт 82 вместо 234); порядок
+    trees→ridges→settlements→roads→snow сохранён; поселения 20–24px + белый halo/контур,
+    читаемы поверх гор. Приёмка — автором на `/dev/map-preview`.
   - **Фаза C:** сохранение seed+params в книгу (поле Book/worldMapV2 или таблица + MIGRATIONS),
     привязка меток/регионов/дорог/мест (Location) к координатам v2, миграция данных старой карты
     (hex). Порог — миграция без потери меток.

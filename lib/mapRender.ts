@@ -23,6 +23,8 @@ export type RenderStats = {
   ridgeSizeSum?: number
   ridgeMaxSize?: number
   settlementSize?: number
+  /** Максимальный |rotation| гор, в градусах (вертикальные горы + jitter ±8° → ≤10°). */
+  ridgeRotationMax?: number
 }
 
 export type RoadType = 'track' | 'paved'
@@ -336,38 +338,63 @@ export function drawRidges(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: 
   const sy = h / map.height
   ctx.save()
   ctx.lineJoin = 'round'
+  // Сначала собираем кандидаты цепочек вдоль направления хребта (rg.dir — ТОЛЬКО для позиций),
+  // затем дедуплицируем близкие точки, чтобы горы не сливались в кучу и суша/лес читались между ними.
+  type Cand = { px: number; py: number; scale: number; rotation: number; strength: number; salt: number }
+  const cands: Cand[] = []
+  const spacing = 0.9 // шаг цепочки ~0.9 размера штампа
   for (const rg of map.ridges) {
     const x = rg.x * sx
     const y = rg.y * sy
-    const j = stampJitter(assets.seed, rg.x, rg.y, 11)
-    const rotation = rg.dir + (j - 0.5) * 0.18
-    // Хребты-доминанта: ×1.3–1.6 от базового размера (28*scale → 40–62px при strength≈1).
-    const baseScale = (0.62 + rg.strength * 0.9) * 1.45
-    const spacing = 0.6 // перекрытие соседних штампов ~0.6 размера
-    const count = Math.max(2, Math.ceil((1.1 + rg.strength * 1.7) / spacing))
-    const mountainIds: StampId[] = ['mountain_1', 'mountain_2', 'mountain_3']
-    const id = mountainIds[Math.floor(j * mountainIds.length) % mountainIds.length]
+    // Горы вертикально: rotation ≈ 0 + jitter ±8° (не rg.dir).
+    const jRot = stampJitter(assets.seed, rg.x, rg.y, 11)
+    const rotation = (jRot - 0.5) * 2 * ((8 * Math.PI) / 180)
+    const baseScale = Math.min(26 / 28, 0.58 + rg.strength * 0.42) // size ~16–26px
+    const count = Math.max(1, Math.min(4, Math.round(1.1 + rg.strength * 1.9)))
     for (let n = 0; n < count; n++) {
-      const along = (n - (count - 1) / 2) * 11 * spacing * baseScale
-      const px = x + Math.cos(rotation) * along
-      const py = y + Math.sin(rotation) * along
-      const scale = baseScale * (0.84 + stampJitter(assets.seed, rg.x + n, rg.y, 17) * 0.28)
-      const mountain = id
-      drawStamp(ctx, assets, mountain, px, py, scale, rotation, 'ridge', () => {
-        proceduralPeak(ctx, px, py, Math.max(2, (2.8 + rg.strength * 5.2) * (sx / 6)))
-      })
-      if (rg.strength > 0.52 && n === Math.floor(count / 2)) {
-        ctx.save()
-        ctx.globalAlpha = 0.82
-        ctx.fillStyle = '#ffffff'
-        ctx.beginPath()
-        ctx.moveTo(px, py - 8 * scale)
-        ctx.lineTo(px - 3 * scale, py - 3 * scale)
-        ctx.lineTo(px + 3 * scale, py - 3 * scale)
-        ctx.closePath()
-        ctx.fill()
-        ctx.restore()
-      }
+      const along = (n - (count - 1) / 2) * spacing * baseScale * 28
+      const crossJ = stampJitter(assets.seed, rg.x + n, rg.y, 17)
+      const cross = (crossJ - 0.5) * 4 // поперечный offset ±2px
+      const dx = Math.cos(rg.dir)
+      const dy = Math.sin(rg.dir)
+      const px = x + dx * along - dy * cross
+      const py = y + dy * along + dx * cross
+      const scale = Math.min(26 / 28, baseScale * (0.88 + stampJitter(assets.seed, rg.x + n, rg.y, 19) * 0.24))
+      cands.push({ px, py, scale, rotation, strength: rg.strength, salt: n })
+    }
+  }
+  // Дедупликация кандидатов ближе, чем ~0.6 размера, — сохраняем более сильные, кучи не образуется.
+  cands.sort((a, b) => b.strength - a.strength)
+  const chosen: Cand[] = []
+  const minDistBase = 0.58 * 26
+  for (const c of cands) {
+    if (chosen.some((p) => Math.hypot(p.px - c.px, p.py - c.py) < Math.min(minDistBase, (p.scale + c.scale) * 28 * 0.27))) continue
+    chosen.push(c)
+  }
+  for (const c of chosen) {
+    const scale = c.scale
+    if (assets.stats) {
+      const deg = Math.abs((c.rotation * 180) / Math.PI)
+      assets.stats.ridgeRotationMax = Math.max(assets.stats.ridgeRotationMax ?? 0, deg)
+    }
+    const mIdx = Math.floor(stampJitter(assets.seed, Math.round(c.px), Math.round(c.py), 53) * 3) % 3
+    const id = (['mountain_1', 'mountain_2', 'mountain_3'][mIdx] ?? 'mountain_1') as StampId
+    drawStamp(ctx, assets, id, c.px, c.py, scale, c.rotation, 'ridge', () => {
+      proceduralPeak(ctx, c.px, c.py, Math.max(2, 28 * scale * 0.35))
+    })
+    if (c.strength > 0.52) {
+      // Вертикальная снежная шапка (не поворачивается).
+      ctx.save()
+      ctx.globalAlpha = 0.82
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      const size = 28 * scale
+      ctx.moveTo(c.px, c.py - size * 0.86)
+      ctx.lineTo(c.px - size * 0.14, c.py - size * 0.55)
+      ctx.lineTo(c.px + size * 0.14, c.py - size * 0.55)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
     }
   }
   ctx.restore()
@@ -456,8 +483,17 @@ export function drawSettlements(
   if (!placements.length) return
   ctx.save()
   for (const p of placements) {
-    // Иконка поселения 16–22px: 28*scale → scale ≈ 0.57–0.79.
-    const scale = p.scale ?? 0.68
+    // Иконка поселения 20–24px: 28*scale → scale ≈ 0.71–0.86 (20–24px).
+    const scale = p.scale ?? 0.75
+    // Белый halo/контур: поселение читается поверх гор и леса.
+    const haloR = (28 * scale) * 0.46
+    ctx.beginPath()
+    ctx.arc(p.x, p.y - haloR * 0.85, haloR, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255, 252, 244, 0.72)'
+    ctx.fill()
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 1.6
+    ctx.stroke()
     drawStamp(ctx, assets, p.id, p.x, p.y, scale, 0, 'settlement', () => {
       // fallback: маленький ink-значок без PNG/SVG.
       ctx.beginPath()
