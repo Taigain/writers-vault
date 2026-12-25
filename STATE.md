@@ -321,6 +321,11 @@ source=admin_promo, не увеличивает usedCount, не пишется �
     и SVG-fallback (tint к PNG не применяется, цвета запечены), `drawRoads` (track pattern-stroke,
     paved pattern-fill, ink-края, экспорт для фазы C); preview с поселениями и дорогами, audit
     `settlementIcons`/`roadStrokePresent`. Приёмка — автором на `/dev/map-preview`.
+    №138: масштаб/плотность — деревья мельче/реже (~8–12px, cluster 2–3, moisture-порог выше,
+    `treeStamps` 500–1100, `treeMaxSize<=14`), хребты ×1.45 (доминанта, шаг 0.6, snow caps),
+    порядок слоёв sea→land→coast→lakes→rivers→trees→ridges→settlements→roads→snow, деревья не
+    ставятся рядом с ridge; поселения 16–22px, дороги 2–3px; audit `treeAvgSize`/`treeMaxSize`/
+    `ridgeAvgSize`/`settlementSize`. Приёмка — автором на `/dev/map-preview`.
   - **Фаза C:** сохранение seed+params в книгу (поле Book/worldMapV2 или таблица + MIGRATIONS),
     привязка меток/регионов/дорог/мест (Location) к координатам v2, миграция данных старой карты
     (hex). Порог — миграция без потери меток.

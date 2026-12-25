@@ -17,6 +17,12 @@ export type RenderStats = {
   settlementIcons?: number
   roadStrokePresent?: boolean
   groundPattern?: 'png' | 'procedural'
+  /** Размеры штампов в px (28*scale): среднее и максимум для audit порогов. */
+  treeSizeSum?: number
+  treeMaxSize?: number
+  ridgeSizeSum?: number
+  ridgeMaxSize?: number
+  settlementSize?: number
 }
 
 export type RoadType = 'track' | 'paved'
@@ -118,9 +124,21 @@ function drawStamp(
     return
   }
   const size = 28 * scale
-  if (group === 'ridge' && assets.stats) assets.stats.ridgeStamps += 1
-  if (group === 'tree' && assets.stats) assets.stats.treeStamps += 1
-  if (group === 'settlement' && assets.stats) assets.stats.settlementIcons = (assets.stats.settlementIcons ?? 0) + 1
+  const st = assets.stats
+  if (st) {
+    if (group === 'ridge') {
+      st.ridgeStamps += 1
+      st.ridgeSizeSum = (st.ridgeSizeSum ?? 0) + size
+      st.ridgeMaxSize = Math.max(st.ridgeMaxSize ?? 0, size)
+    } else if (group === 'tree') {
+      st.treeStamps += 1
+      st.treeSizeSum = (st.treeSizeSum ?? 0) + size
+      st.treeMaxSize = Math.max(st.treeMaxSize ?? 0, size)
+    } else {
+      st.settlementIcons = (st.settlementIcons ?? 0) + 1
+      st.settlementSize = Math.max(st.settlementSize ?? 0, size)
+    }
+  }
   ctx.save()
   // PNG-ассеты с запечёнными цветами не тонируем; SVG-wash — с палитровым alpha.
   ctx.globalAlpha = stamp.format === 'png' ? 1 : Math.max(0.45, Math.min(0.92, 0.58 + scale * 0.18))
@@ -323,8 +341,9 @@ export function drawRidges(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: 
     const y = rg.y * sy
     const j = stampJitter(assets.seed, rg.x, rg.y, 11)
     const rotation = rg.dir + (j - 0.5) * 0.18
-    const baseScale = 0.62 + rg.strength * 0.9
-    const spacing = Math.max(0.5, Math.min(0.8, 0.78 - rg.strength * 0.18))
+    // Хребты-доминанта: ×1.3–1.6 от базового размера (28*scale → 40–62px при strength≈1).
+    const baseScale = (0.62 + rg.strength * 0.9) * 1.45
+    const spacing = 0.6 // перекрытие соседних штампов ~0.6 размера
     const count = Math.max(2, Math.ceil((1.1 + rg.strength * 1.7) / spacing))
     const mountainIds: StampId[] = ['mountain_1', 'mountain_2', 'mountain_3']
     const id = mountainIds[Math.floor(j * mountainIds.length) % mountainIds.length]
@@ -367,14 +386,29 @@ export function drawTrees(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
   const gh = map.height
   const cellW = w / gw
   const cellH = h / gh
+  // Рядом с гребнями деревья не ставим: горы-доминанта не должны прятаться в лесу.
+  const ridgeSkip = new Uint8Array(gw * gh)
+  for (const rg of map.ridges) {
+    const radiusCells = Math.max(1, Math.round(2.2 + rg.strength * 2.2))
+    for (let dy = -radiusCells; dy <= radiusCells; dy++) {
+      for (let dx = -radiusCells; dx <= radiusCells; dx++) {
+        if (dx * dx + dy * dy > radiusCells * radiusCells) continue
+        const nx = rg.x + dx
+        const ny = rg.y + dy
+        if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue
+        ridgeSkip[ny * gw + nx] = 1
+      }
+    }
+  }
   ctx.save()
-  // Лёгкий зелёный wash остаётся под штампами, а не превращается в сплошное пятно.
+  // Лес рисуем пятнами с воздухом: только часть лесных ячеек (moisture-порог выше).
   for (let y = 0; y < gh; y++) {
     for (let x = 0; x < gw; x++) {
       const b = map.biome[y * gw + x]
       if (b !== BIOME_FOREST + 1) continue
+      if (ridgeSkip[y * gw + x]) continue
       const j = stampJitter(assets.seed, x, y, 31)
-      if (j > 0.52) continue
+      if (j > 0.32) continue
       ctx.globalAlpha = 0.08
       ctx.fillStyle = assets.palette.forest
       ctx.fillRect(x * cellW, y * cellH, cellW + 1, cellH + 1)
@@ -382,27 +416,31 @@ export function drawTrees(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
   }
   for (let y = 0; y < gh; y++) {
     for (let x = 0; x < gw; x++) {
+      if (ridgeSkip[y * gw + x]) continue
       const b = map.biome[y * gw + x]
       const forest = b === BIOME_FOREST + 1
       const grass = b === BIOME_GRASS + 1
       const desert = b === BIOME_DESERT + 1
       if (!forest && !grass && !desert) continue
       const j = stampJitter(assets.seed, x, y, forest ? 3 : grass ? 5 : 7)
-      if (forest && j > 0.48) continue
-      if (grass && j > 0.07) continue
-      if (desert && j > 0.05) continue
+      // Лес пятнами с воздухом: реже, чем сплошь.
+      if (forest && j > 0.2) continue
+      if (grass && j > 0.04) continue
+      if (desert && j > 0.03) continue
       const cx = (x + 0.5) * cellW
       const cy = (y + 0.5) * cellH
-      const cluster = forest ? 2 + Math.floor(stampJitter(assets.seed, x, y, 37) * 4) : 1
+      const cluster = forest ? 2 + Math.floor(stampJitter(assets.seed, x, y, 37) * 2) : 1
       for (let n = 0; n < cluster; n++) {
         const q = stampJitter(assets.seed, x + n, y, 41)
-        const px = cx + (q - 0.5) * cellW * 1.3
-        const py = cy + (stampJitter(assets.seed, x, y + n, 43) - 0.5) * cellH * 1.3
+        const px = cx + (q - 0.5) * cellW * 1.2
+        const py = cy + (stampJitter(assets.seed, x, y + n, 43) - 0.5) * cellH * 1.2
         const affinity = desert ? 'desert' : grass ? 'grass' : 'forest'
         const id = pickStamp(affinity, q)
         const rotation = (q - 0.5) * 0.25
-        const scale = (forest ? 0.42 : 0.36) + q * 0.34
-        drawStamp(ctx, assets, id, px, py, scale, rotation, 'tree', () => proceduralTree(ctx, px, py, Math.max(1.2, cellW * 0.28)))
+        // Лес/трава мельче: ~8–12px (scale 0.3–0.45) + jitter ±20%.
+        const baseScale = forest ? 0.32 + q * 0.1 : 0.26 + q * 0.08
+        const scale = baseScale * (0.8 + stampJitter(assets.seed, x + n, y + n, 47) * 0.4)
+        drawStamp(ctx, assets, id, px, py, scale, rotation, 'tree', () => proceduralTree(ctx, px, py, Math.max(1, cellW * 0.22)))
       }
     }
   }
@@ -418,7 +456,8 @@ export function drawSettlements(
   if (!placements.length) return
   ctx.save()
   for (const p of placements) {
-    const scale = p.scale ?? 0.85
+    // Иконка поселения 16–22px: 28*scale → scale ≈ 0.57–0.79.
+    const scale = p.scale ?? 0.68
     drawStamp(ctx, assets, p.id, p.x, p.y, scale, 0, 'settlement', () => {
       // fallback: маленький ink-значок без PNG/SVG.
       ctx.beginPath()
@@ -481,19 +520,19 @@ export function drawRoads(
     const ny = (to.x - from.x) * bend
     const cx = mx + nx
     const cy = my + ny
-    // 1) ink-контур края дороги (обе стороны дороги)
+    // 1) ink-контур края дороги (обе стороны дороги), читаем поверх леса
     ctx.beginPath()
     ctx.moveTo(from.x, from.y)
     ctx.quadraticCurveTo(cx, cy, to.x, to.y)
-    ctx.lineWidth = type === 'paved' ? 7 : 4
+    ctx.lineWidth = type === 'paved' ? 4.6 : 3.6
     ctx.strokeStyle = pal.ink
-    ctx.globalAlpha = 0.75
+    ctx.globalAlpha = 0.8
     ctx.stroke()
-    // 2) сама дорога: paved — широкая полоса pattern-fill; track — pattern-stroke
+    // 2) сама дорога: paved — широкая полоса pattern-fill; track — pattern-stroke (ширина ~2–3px)
     ctx.globalAlpha = 1
     const strokeStyle = type === 'paved' ? (pavedPat ?? '#d8cdb8') : (trackPat ?? '#b7a27a')
     ctx.strokeStyle = strokeStyle
-    ctx.lineWidth = type === 'paved' ? 4.6 : 1.9
+    ctx.lineWidth = type === 'paved' ? 3 : 2.2
     ctx.beginPath()
     ctx.moveTo(from.x, from.y)
     ctx.quadraticCurveTo(cx, cy, to.x, to.y)
@@ -505,10 +544,10 @@ export function drawRoads(
 
 /**
  * Порядок слоёв наложения (единый для WorldMapV2 и /dev/map-preview):
- * море (градиент+mottle+волны) → суша (пергамент+биомы+зерно) → берег (контур+свечение) →
- * озёра (fill) → реки (тейпер) → гребни/деревья/поселения (штампы) → снег (вуаль) → дороги.
+ * море → суша (пергамент+биомы+зерно) → берег → озёра → реки → деревья → гребни (поверх
+ * деревьев — горы-доминанта) → поселения → дороги → снег. Зерно (grain) рисуется внутри land.
  */
-export const WORLD_MAP_LAYERS = ['sea', 'land', 'coast', 'lakes', 'rivers', 'ridges', 'trees', 'settlements', 'snow', 'roads'] as const
+export const WORLD_MAP_LAYERS = ['sea', 'land', 'coast', 'lakes', 'rivers', 'trees', 'ridges', 'settlements', 'roads', 'snow'] as const
 
 export type WorldMapLayer = (typeof WORLD_MAP_LAYERS)[number]
 

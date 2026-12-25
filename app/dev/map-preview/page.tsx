@@ -46,6 +46,10 @@ type Audit = PixelAudit & {
   coastInk: string | null
   settlementIcons: number
   roadStrokePresent: boolean
+  treeAvgSize: number
+  treeMaxSize: number
+  ridgeAvgSize: number
+  settlementSize: number
   pass: boolean
 }
 
@@ -128,7 +132,8 @@ function sampleSettlements(map: GeneratedMap, w: number, h: number, seed: number
       p = land[(idx + tries * 37) % land.length]
     }
     used.push(p)
-    out.push({ id: kinds[i % kinds.length], x: p.x, y: p.y, scale: 0.8 + ((i % 3) * 0.08) })
+    // Иконка 16–22px (28*scale): scale 0.58–0.78.
+    out.push({ id: kinds[i % kinds.length], x: p.x, y: p.y, scale: 0.58 + ((i % 3) * 0.1) })
   }
   return out
 }
@@ -193,6 +198,8 @@ export default function MapPreviewPage() {
             roads,
           })
           const pixels = auditCanvas(ctx, PREVIEW_W, PREVIEW_H)
+          const treeAvgSize = (stats.treeSizeSum ?? 0) / Math.max(1, stats.treeStamps)
+          const ridgeAvgSize = (stats.ridgeSizeSum ?? 0) / Math.max(1, stats.ridgeStamps)
           const audit: Audit = {
             ...pixels,
             ridgeStamps: stats.ridgeStamps,
@@ -201,10 +208,17 @@ export default function MapPreviewPage() {
             coastInk: stats.coastInk,
             settlementIcons: stats.settlementIcons ?? 0,
             roadStrokePresent: Boolean(stats.roadStrokePresent),
+            treeAvgSize,
+            treeMaxSize: stats.treeMaxSize ?? 0,
+            ridgeAvgSize,
+            settlementSize: stats.settlementSize ?? 0,
             pass:
               pixels.pass &&
               stats.ridgeStamps >= 40 &&
-              stats.treeStamps >= 150 &&
+              stats.treeStamps >= 500 &&
+              stats.treeStamps <= 1100 &&
+              (stats.treeMaxSize ?? 0) <= 14 &&
+              ridgeAvgSize >= 28.5 &&
               stats.riverMaxWidth >= 2.5 &&
               stats.coastInk === '#3a3226' &&
               (stats.settlementIcons ?? 0) > 0 &&
@@ -281,7 +295,7 @@ export default function MapPreviewPage() {
           <div key={r.preset} data-map-audit-row={r.preset}>
             {r.error
               ? `${r.preset}: error ${r.error}`
-              : `${r.preset} seed ${r.seed}: non-bg ${r.audit ? ((r.audit.nonBg / r.audit.total) * 100).toFixed(1) : 0}% · sea ${r.audit?.sea ?? 0} · land ${r.audit?.land ?? 0} · ink ${r.audit?.ink ?? 0} · ridge ${r.audit?.ridgeStamps ?? 0} · trees ${r.audit?.treeStamps ?? 0} · river ${r.audit?.riverWidth.toFixed(2) ?? '0.00'} · coast ${r.audit?.coastInk ?? 'none'} · settlements ${r.audit?.settlementIcons ?? 0} · roads ${r.audit?.roadStrokePresent ? 'yes' : 'no'} · ${r.audit?.pass ? 'PASS' : 'FAIL'}`}
+              : `${r.preset} seed ${r.seed}: non-bg ${r.audit ? ((r.audit.nonBg / r.audit.total) * 100).toFixed(1) : 0}% · sea ${r.audit?.sea ?? 0} · land ${r.audit?.land ?? 0} · ink ${r.audit?.ink ?? 0} · ridge ${r.audit?.ridgeStamps ?? 0} (avg ${r.audit?.ridgeAvgSize.toFixed(1) ?? '0.0'}px) · trees ${r.audit?.treeStamps ?? 0} (avg ${r.audit?.treeAvgSize.toFixed(1) ?? '0.0'}px, max ${r.audit?.treeMaxSize.toFixed(1) ?? '0.0'}px) · river ${r.audit?.riverWidth.toFixed(2) ?? '0.00'} · coast ${r.audit?.coastInk ?? 'none'} · settlements ${r.audit?.settlementIcons ?? 0} (${r.audit?.settlementSize.toFixed(1) ?? '0.0'}px) · roads ${r.audit?.roadStrokePresent ? 'yes' : 'no'} · ${r.audit?.pass ? 'PASS' : 'FAIL'}`}
           </div>
         ))}
       </div>

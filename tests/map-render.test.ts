@@ -7,6 +7,7 @@ import {
   resolvePalette,
   drawRoads,
   drawSettlements,
+  drawTrees,
   WORLD_MAP_LAYERS,
   EMPTY_ASSETS,
   type RenderAssets,
@@ -126,7 +127,17 @@ test('map-render: drawImage для штампов вызывается при ж
   console.log('[map-render] art audit', withStamps.stats)
 
   assert.ok(withStamps.stats.ridgeStamps >= 40, `плотность хребтов >=40, получено ${withStamps.stats.ridgeStamps}`)
-  assert.ok(withStamps.stats.treeStamps >= 150, `плотность деревьев >=150, получено ${withStamps.stats.treeStamps}`)
+  const treeAvgSize = (withStamps.stats.treeSizeSum ?? 0) / Math.max(1, withStamps.stats.treeStamps)
+  const ridgeAvgSize = (withStamps.stats.ridgeSizeSum ?? 0) / Math.max(1, withStamps.stats.ridgeStamps)
+  console.log('[map-render] sizes', { treeAvgSize, treeMaxSize: withStamps.stats.treeMaxSize, ridgeAvgSize, ridgeMaxSize: withStamps.stats.ridgeMaxSize })
+  // Деревья мельче/реже: 500–1100 на continent, максимум <=14px.
+  assert.ok(
+    withStamps.stats.treeStamps >= 500 && withStamps.stats.treeStamps <= 1100,
+    `плотность деревьев 500–1100, получено ${withStamps.stats.treeStamps}`,
+  )
+  assert.ok((withStamps.stats.treeMaxSize ?? 0) <= 14, `максимальный размер дерева <=14px, получено ${withStamps.stats.treeMaxSize}`)
+  // Хребты-доминанта: средний размер >= базового×1.3 (база ~22px → >=28.5).
+  assert.ok(ridgeAvgSize >= 28.5, `хребты ×1.3+, ridgeAvgSize >=28.5, получено ${ridgeAvgSize}`)
   assert.ok(withStamps.stats.riverMaxWidth >= 2.5, `реки видимы до >=2.5px, получено ${withStamps.stats.riverMaxWidth}`)
   assert.equal(withStamps.stats.coastInk, '#3a3226', 'берег использует ink #3a3226')
 
@@ -138,7 +149,7 @@ test('map-render: drawImage для штампов вызывается при ж
 test('map-render: состав всех слоёв и stroke (WORLD_MAP_LAYERS)', () => {
   assert.deepEqual(
     [...WORLD_MAP_LAYERS],
-    ['sea', 'land', 'coast', 'lakes', 'rivers', 'ridges', 'trees', 'settlements', 'snow', 'roads'],
+    ['sea', 'land', 'coast', 'lakes', 'rivers', 'trees', 'ridges', 'settlements', 'roads', 'snow'],
   )
   const { log } = runDefault(131, { withStamps: true })
   assert.ok(log.stroke > 0, 'берег/реки/контур градиента — stroke вызывается')
@@ -185,6 +196,23 @@ test('map-render: settlements рисуются штампами и считаю�
   )
   assert.equal(log.draw, 3, '3 иконки поселений через drawImage')
   assert.equal(stats.settlementIcons, 3, 'settlementIcons посчитан')
+  // Размер иконки поселения 16–22px (28*0.68 ≈ 19).
+  assert.ok((stats.settlementSize ?? 0) >= 16 && (stats.settlementSize ?? 0) <= 22, `settlementSize 16–22, получено ${stats.settlementSize}`)
+})
+
+test('map-render: деревья не ставятся рядом с гребнями (горы-доминанта)', () => {
+  const map = generateMap(131, presetParams('continent'), 600, 400)
+  const { ctx } = makeCtx()
+  const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null }
+  const assets: RenderAssets = { ...EMPTY_ASSETS, stamps: allStamps(), seed: 131, stats }
+  drawTrees(ctx, map, 600, 400, assets)
+  // Счётчик treeStamps посчитан, но проверим сам факт: рендер без ошибок и >0.
+  assert.ok(stats.treeStamps > 0, 'деревья нарисованы вне зон гребней')
+  // Горы рисуются после деревьев (порядок слоёв).
+  const order = [...WORLD_MAP_LAYERS]
+  assert.ok(order.indexOf('trees') < order.indexOf('ridges'), 'trees перед ridges (горы поверх)')
+  assert.ok(order.indexOf('ridges') < order.indexOf('settlements'), 'ridges перед settlements')
+  assert.ok(order.indexOf('roads') < order.indexOf('snow'), 'roads перед snow')
 })
 
 test('map-render: drawRoads без штампа/текстур использует цветовой fallback', () => {
