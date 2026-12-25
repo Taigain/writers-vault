@@ -331,6 +331,12 @@ source=admin_promo, не увеличивает usedCount, не пишется �
     размера ≤26px (факт 21.5px), `ridgeStamps` 80–140 (факт 82 вместо 234); порядок
     trees→ridges→settlements→roads→snow сохранён; поселения 20–24px + белый halo/контур,
     читаемы поверх гор. Приёмка — автором на `/dev/map-preview`.
+    №140: поселения без белой halo-подложки — прямая иконка 14–18px на суше (якорь низ-центр,
+    мягкая тень `shadowBlur 2.5` alpha `.25`, `settlementHalo=false`, факт 15.96px); дороги тонкие
+    «ручные» без жирного ink-контура (track: `setLineDash [4,3]`, 1.4px sepia alpha .8 + wobble;
+    paved: solid 2.1px pattern alpha .68, `roadMaxWidth` 2.1px ≤2.5); берег мягкий акварельный
+    (lineWidth 1.2, ink alpha .55, `shadowBlur` 3 светлый inner-glow, замкнутый контур,
+    `coastAlpha` .55 ≤.7). Приёмка — автором на `/dev/map-preview`.
   - **Фаза C:** сохранение seed+params в книгу (поле Book/worldMapV2 или таблица + MIGRATIONS),
     привязка меток/регионов/дорог/мест (Location) к координатам v2, миграция данных старой карты
     (hex). Порог — миграция без потери меток.

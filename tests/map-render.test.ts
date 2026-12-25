@@ -8,6 +8,7 @@ import {
   drawRoads,
   drawSettlements,
   drawTrees,
+  drawCoast,
   WORLD_MAP_LAYERS,
   EMPTY_ASSETS,
   type RenderAssets,
@@ -18,10 +19,10 @@ import { MAP_PALETTES } from '../lib/mapPalettes.ts'
 import type { StampId, StampImage } from '../lib/mapStamps.ts'
 
 /** Canvas-stub: фиксирует вызовы fill/fillRect/drawImage и параметры — ловит скип слоёв. */
-type Call = { free: number; rect: number; draw: number; stroke: number; text: string; fillStyles: string[]; strokeStyles: unknown[] }
+type Call = { free: number; rect: number; draw: number; stroke: number; text: string; fillStyles: string[]; strokeStyles: unknown[]; dashes: number[][] }
 
 function makeCtx(): { ctx: CanvasRenderingContext2D; log: Call } {
-  const log: Call = { free: 0, rect: 0, draw: 0, stroke: 0, text: '', fillStyles: [], strokeStyles: [] }
+  const log: Call = { free: 0, rect: 0, draw: 0, stroke: 0, text: '', fillStyles: [], strokeStyles: [], dashes: [] }
   const grad = { addColorStop: () => {} }
   const noop = () => {}
   const ctx = {
@@ -63,6 +64,9 @@ function makeCtx(): { ctx: CanvasRenderingContext2D; log: Call } {
     stroke: () => {
       log.stroke++
       log.strokeStyles.push(ctx.strokeStyle)
+    },
+    setLineDash: (d: number[]) => {
+      log.dashes.push(d)
     },
     clip: noop,
     drawImage: () => {
@@ -169,7 +173,7 @@ test('map-render: состав всех слоёв и stroke (WORLD_MAP_LAYERS)'
   assert.ok(log.stroke > 0, 'берег/реки/контур градиента — stroke вызывается')
 })
 
-test('map-render: drawRoads рисует track/paved с pattern и ink-контуром', () => {
+test('map-render: drawRoads — тонкие track (dashed) и paved (solid), макс ширина ≤2.5px', () => {
   const { ctx, log } = makeCtx()
   const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null, settlementIcons: 0, roadStrokePresent: false }
   const assets: Partial<RenderAssets> = {
@@ -190,12 +194,16 @@ test('map-render: drawRoads рисует track/paved с pattern и ink-конт�
     MAP_PALETTES.default,
     assets,
   )
-  assert.ok(log.stroke >= 4, '2 дороги × (ink-контур + полотно) = минимум 4 stroke')
+  // По одному stroke на дорогу — жирного ink-контура нет.
+  assert.equal(log.stroke, 2, '2 дороги = 2 тонких stroke (без ink-контура)')
   assert.equal(stats.roadStrokePresent, true, 'roadStrokePresent выставлен')
-  assert.ok(log.strokeStyles.includes(fakePattern), 'pattern-стиль применён для дорог')
+  assert.ok((stats.roadMaxWidth ?? 99) <= 2.5, `roadMaxWidth <=2.5, получено ${stats.roadMaxWidth}`)
+  assert.ok(log.dashes.some((d) => d.length === 2 && d[0] === 4 && d[1] === 3), 'track: setLineDash [4,3]')
+  assert.ok(log.strokeStyles.includes(fakePattern), 'paved: pattern применён на низкой alpha')
+  console.log('[map-render] №140 roads', JSON.stringify({ roadMaxWidth: stats.roadMaxWidth, roadStrokePresent: stats.roadStrokePresent }))
 })
 
-test('map-render: settlements рисуются штампами и считаются в settlementIcons', () => {
+test('map-render: settlements без белого halo, размер 14–18px, мягкая тень', () => {
   const { ctx, log } = makeCtx()
   const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null, settlementIcons: 0, roadStrokePresent: false }
   const assets: RenderAssets = { ...EMPTY_ASSETS, stamps: allStamps(), seed: 131, stats }
@@ -210,9 +218,30 @@ test('map-render: settlements рисуются штампами и считаю�
   )
   assert.equal(log.draw, 3, '3 иконки поселений через drawImage')
   assert.equal(stats.settlementIcons, 3, 'settlementIcons посчитан')
-  // Размер иконки поселения 20–24px (28*0.75 = 21).
-  assert.ok((stats.settlementSize ?? 0) >= 20 && (stats.settlementSize ?? 0) <= 24, `settlementSize 20–24, получено ${stats.settlementSize}`)
-  assert.ok(log.stroke > 0, 'halo/контур поселения нарисован')
+  assert.equal(stats.settlementHalo, false, 'settlementHalo === false (без круглой подложки)')
+  assert.ok((stats.settlementSize ?? 0) >= 14 && (stats.settlementSize ?? 0) <= 18, `settlementSize 14–18, получено ${stats.settlementSize}`)
+  assert.equal(log.stroke, 0, 'никакого круглого stroke-контура вокруг поселения')
+  console.log('[map-render] №140 settlements', JSON.stringify({ settlementSize: stats.settlementSize, settlementHalo: stats.settlementHalo }))
+})
+
+test('map-render: берег мягкий — lineWidth ≤1.5, alpha ≤0.7, замкнутый контур', () => {
+  const { ctx } = makeCtx()
+  const stats: RenderStats = { ridgeStamps: 0, treeStamps: 0, riverMaxWidth: 0, coastInk: null }
+  let lineW = 0
+  let alpha = 1
+  const origStroke = (ctx as unknown as { stroke: () => void }).stroke
+  ;(ctx as unknown as { stroke: () => void }).stroke = () => {
+    lineW = (ctx as unknown as { lineWidth: number }).lineWidth
+    alpha = (ctx as unknown as { globalAlpha: number }).globalAlpha
+    origStroke()
+  }
+  const map = generateMap(131, presetParams('continent'), 600, 400)
+  drawCoast(ctx, map, 600, 400, { ...EMPTY_ASSETS, seed: 131, stats })
+  assert.ok(stats.coastLineWidth !== undefined, 'coastLineWidth зафиксирован')
+  assert.ok(lineW <= 1.5, `coastLineWidth <=1.5, получено ${lineW}`)
+  assert.ok(alpha <= 0.7, `coastAlpha <=0.7, получено ${alpha}`)
+  assert.equal(stats.coastAlpha, 0.55)
+  console.log('[map-render] №140 coast', JSON.stringify({ coastLineWidth: stats.coastLineWidth, coastAlpha: stats.coastAlpha }))
 })
 
 test('map-render: деревья не ставятся рядом с гребнями (горы-доминанта)', () => {
@@ -233,7 +262,7 @@ test('map-render: деревья не ставятся рядом с гребн�
 test('map-render: drawRoads без штампа/текстур использует цветовой fallback', () => {
   const { ctx, log } = makeCtx()
   drawRoads(ctx, [{ from: { x: 0, y: 0 }, to: { x: 200, y: 100 }, type: 'track' }], MAP_PALETTES.default, {})
-  assert.ok(log.stroke >= 2, 'fallback-дорога: ink-контур + полотно')
+  assert.ok(log.stroke >= 1, 'fallback-дорога: тонкий track-штрих')
 })
 
 test('map-render: слои фильтруются (sea+land только → без drawImage штампов)', () => {

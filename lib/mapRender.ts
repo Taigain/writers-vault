@@ -25,6 +25,11 @@ export type RenderStats = {
   settlementSize?: number
   /** Максимальный |rotation| гор, в градусах (вертикальные горы + jitter ±8° → ≤10°). */
   ridgeRotationMax?: number
+  /** №140: нет белого halo у поселений, макс ширина дорог, ширина и alpha берега. */
+  settlementHalo?: boolean
+  roadMaxWidth?: number
+  coastLineWidth?: number
+  coastAlpha?: number
 }
 
 export type RoadType = 'track' | 'paved'
@@ -233,10 +238,12 @@ export function drawLand(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: nu
   }
 }
 
-/** Слой 3: берег — тёмный контур + внутреннее свечение (по полигонам coast). */
+/** Слой 3: берег — мягкий акварельный контур + лёгкое свечение (замкнутый полигон, №140). */
 export function drawCoast(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: number, h: number, assets: RenderAssets = EMPTY_ASSETS): void {
   const sx = w / map.width
   const sy = h / map.height
+  const lineWidth = 1.2
+  const alpha = 0.55
   ctx.save()
   for (const poly of map.coast) {
     if (poly.points.length < 3) continue
@@ -248,11 +255,16 @@ export function drawCoast(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
       else ctx.lineTo(x, y)
     })
     ctx.closePath()
-    ctx.shadowColor = 'rgba(255, 250, 235, 0.55)'
-    ctx.shadowBlur = 8
-    ctx.lineWidth = 2
+    ctx.globalAlpha = alpha
+    ctx.shadowColor = 'rgba(255, 250, 235, 0.32)'
+    ctx.shadowBlur = 3
+    ctx.lineWidth = lineWidth
     ctx.strokeStyle = assets.palette.ink
-    if (assets.stats) assets.stats.coastInk = assets.palette.ink
+    if (assets.stats) {
+      assets.stats.coastInk = assets.palette.ink
+      assets.stats.coastLineWidth = lineWidth
+      assets.stats.coastAlpha = alpha
+    }
     ctx.stroke()
   }
   ctx.restore()
@@ -474,7 +486,7 @@ export function drawTrees(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: n
   ctx.restore()
 }
 
-/** Слой 8: поселения — PNG-иконки city/town/village/... на суше (anchor низ-центр). */
+/** Слой 8: поселения — PNG-иконки 14–18px на суше (anchor низ-центр), мягкая тень, без белых бейджей. */
 export function drawSettlements(
   ctx: CanvasRenderingContext2D,
   placements: readonly SettlementPlacement[],
@@ -483,24 +495,23 @@ export function drawSettlements(
   if (!placements.length) return
   ctx.save()
   for (const p of placements) {
-    // Иконка поселения 20–24px: 28*scale → scale ≈ 0.71–0.86 (20–24px).
-    const scale = p.scale ?? 0.75
-    // Белый halo/контур: поселение читается поверх гор и леса.
-    const haloR = (28 * scale) * 0.46
-    ctx.beginPath()
-    ctx.arc(p.x, p.y - haloR * 0.85, haloR, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(255, 252, 244, 0.72)'
-    ctx.fill()
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = 1.6
-    ctx.stroke()
+    // Иконка 14–18px (28*scale): default 0.57 → 16px; внешний scale клампится в 14–18px.
+    const sizePx = Math.min(18, Math.max(14, (p.scale ?? 0.57) * 28))
+    const scale = sizePx / 28
+    // Мягкая тень для читаемости (не круглая подложка).
+    ctx.shadowColor = 'rgba(40, 30, 18, 0.25)'
+    ctx.shadowBlur = 2.5
     drawStamp(ctx, assets, p.id, p.x, p.y, scale, 0, 'settlement', () => {
       // fallback: маленький ink-значок без PNG/SVG.
       ctx.beginPath()
       ctx.fillStyle = assets.palette.ink
-      ctx.arc(p.x, p.y - 4, 2.6, 0, Math.PI * 2)
+      ctx.arc(p.x, p.y - 4, 2.2, 0, Math.PI * 2)
       ctx.fill()
     })
+    ctx.shadowBlur = 0
+    if (assets.stats) {
+      assets.stats.settlementHalo = false
+    }
   }
   ctx.restore()
 }
@@ -531,7 +542,9 @@ export function drawSnow(ctx: CanvasRenderingContext2D, map: GeneratedMap, w: nu
 }
 
 /**
- * Слой 9: дороги — track (pattern-stroke по безье) и paved (pattern-fill полосы + ink-края).
+ * Слой 9: дороги — тонкие «ручные» линии (№140), без жирного ink-контура:
+ * track — тонкая dashed (setLineDash [4,3], 1.2–1.6px, sepia alpha .8) с лёгким wobble;
+ * paved — тонкая solid ~2–2.2px с лёгким pattern/цветом на низкой alpha. Макс ширина ≤2.5px.
  * Экспортируется для фазы C (WorldMapV2): roads в координатах холста.
  */
 export function drawRoads(
@@ -542,8 +555,8 @@ export function drawRoads(
 ): void {
   const pal = resolvePalette(palette)
   const pat = (img: CanvasImageSource | null): CanvasPattern | null => tilePattern(ctx, img)
-  const trackPat = pat(assets.roadTrack ?? null)
   const pavedPat = pat(assets.roadPaved ?? null)
+  const dashFn = ctx.setLineDash?.bind(ctx)
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
@@ -551,30 +564,33 @@ export function drawRoads(
     const { from, to, type } = road
     const mx = (from.x + to.x) / 2
     const my = (from.y + to.y) / 2
-    const bend = ((type === 'paved' ? 0.12 : 0.2) * (stampJitter(assets.seed ?? 1, Math.round(from.x), Math.round(to.y), 53) - 0.5)) * 2
+    // Лёгкий «ручной» изгиб (wobble) — дорога не прямая линейка.
+    const bend = ((type === 'paved' ? 0.1 : 0.18) * (stampJitter(assets.seed ?? 1, Math.round(from.x), Math.round(to.y), 53) - 0.5)) * 2
     const nx = -(to.y - from.y) * bend
     const ny = (to.x - from.x) * bend
     const cx = mx + nx
     const cy = my + ny
-    // 1) ink-контур края дороги (обе стороны дороги), читаем поверх леса
+    const width = type === 'paved' ? 2.1 : 1.4
     ctx.beginPath()
     ctx.moveTo(from.x, from.y)
     ctx.quadraticCurveTo(cx, cy, to.x, to.y)
-    ctx.lineWidth = type === 'paved' ? 4.6 : 3.6
-    ctx.strokeStyle = pal.ink
-    ctx.globalAlpha = 0.8
+    ctx.lineWidth = width
+    if (type === 'paved') {
+      dashFn?.([])
+      ctx.globalAlpha = 0.68
+      ctx.strokeStyle = pavedPat ?? '#b59d75'
+    } else {
+      dashFn?.([4, 3])
+      ctx.globalAlpha = 0.8
+      ctx.strokeStyle = pal.id === 'night' ? 'rgba(216, 208, 196, 0.8)' : 'rgba(112, 86, 56, 0.8)'
+    }
     ctx.stroke()
-    // 2) сама дорога: paved — широкая полоса pattern-fill; track — pattern-stroke (ширина ~2–3px)
-    ctx.globalAlpha = 1
-    const strokeStyle = type === 'paved' ? (pavedPat ?? '#d8cdb8') : (trackPat ?? '#b7a27a')
-    ctx.strokeStyle = strokeStyle
-    ctx.lineWidth = type === 'paved' ? 3 : 2.2
-    ctx.beginPath()
-    ctx.moveTo(from.x, from.y)
-    ctx.quadraticCurveTo(cx, cy, to.x, to.y)
-    ctx.stroke()
-    if (assets.stats) assets.stats.roadStrokePresent = true
+    if (assets.stats) {
+      assets.stats.roadStrokePresent = true
+      assets.stats.roadMaxWidth = Math.max(assets.stats.roadMaxWidth ?? 0, width)
+    }
   }
+  dashFn?.([])
   ctx.restore()
 }
 

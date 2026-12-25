@@ -52,6 +52,10 @@ type Audit = PixelAudit & {
   ridgeRotationMax: number
   ridgeMaxSize: number
   settlementSize: number
+  settlementHalo: boolean
+  roadMaxWidth: number
+  coastLineWidth: number
+  coastAlpha: number
   pass: boolean
 }
 
@@ -134,8 +138,8 @@ function sampleSettlements(map: GeneratedMap, w: number, h: number, seed: number
       p = land[(idx + tries * 37) % land.length]
     }
     used.push(p)
-    // Иконка 20–24px (28*scale): scale 0.72/0.785/0.85 → 20.16/21.98/23.8px.
-    out.push({ id: kinds[i % kinds.length], x: p.x, y: p.y, scale: 0.72 + ((i % 3) * 0.065) })
+    // Иконка 14–18px (28*scale): scale 0.5/0.54/0.58 → 14/15.1/16.2px (≤18 после clamp).
+    out.push({ id: kinds[i % kinds.length], x: p.x, y: p.y, scale: 0.5 + ((i % 3) * 0.04) })
   }
   return out
 }
@@ -216,6 +220,10 @@ export default function MapPreviewPage() {
             ridgeRotationMax: stats.ridgeRotationMax ?? 0,
             ridgeMaxSize: stats.ridgeMaxSize ?? 0,
             settlementSize: stats.settlementSize ?? 0,
+            settlementHalo: Boolean(stats.settlementHalo),
+            roadMaxWidth: stats.roadMaxWidth ?? 0,
+            coastLineWidth: stats.coastLineWidth ?? 0,
+            coastAlpha: stats.coastAlpha ?? 0,
             pass:
               pixels.pass &&
               stats.ridgeStamps >= 80 &&
@@ -228,8 +236,14 @@ export default function MapPreviewPage() {
               stats.riverMaxWidth >= 2.5 &&
               stats.coastInk === '#3a3226' &&
               (stats.settlementIcons ?? 0) > 0 &&
-              (stats.settlementSize ?? 0) >= 20 &&
-              (stats.settlementSize ?? 0) <= 24 &&
+              (stats.settlementSize ?? 0) >= 14 &&
+              (stats.settlementSize ?? 0) <= 18 &&
+              stats.settlementHalo === false &&
+              (stats.roadMaxWidth ?? 0) <= 2.5 &&
+              (stats.roadMaxWidth ?? 0) > 0 &&
+              (stats.coastLineWidth ?? 0) <= 1.5 &&
+              (stats.coastLineWidth ?? 0) > 0 &&
+              (stats.coastAlpha ?? 1) <= 0.7 &&
               Boolean(stats.roadStrokePresent),
           }
           next.push({ preset: s.preset, seed: s.seed, audit, error: null })
@@ -303,7 +317,7 @@ export default function MapPreviewPage() {
           <div key={r.preset} data-map-audit-row={r.preset}>
             {r.error
               ? `${r.preset}: error ${r.error}`
-              : `${r.preset} seed ${r.seed}: non-bg ${r.audit ? ((r.audit.nonBg / r.audit.total) * 100).toFixed(1) : 0}% · sea ${r.audit?.sea ?? 0} · land ${r.audit?.land ?? 0} · ink ${r.audit?.ink ?? 0} · ridge ${r.audit?.ridgeStamps ?? 0} (max ${r.audit?.ridgeMaxSize.toFixed(1) ?? '0.0'}px, rot ${r.audit?.ridgeRotationMax.toFixed(1) ?? '0.0'}deg) · trees ${r.audit?.treeStamps ?? 0} (avg ${r.audit?.treeAvgSize.toFixed(1) ?? '0.0'}px, max ${r.audit?.treeMaxSize.toFixed(1) ?? '0.0'}px) · river ${r.audit?.riverWidth.toFixed(2) ?? '0.00'} · coast ${r.audit?.coastInk ?? 'none'} · settlements ${r.audit?.settlementIcons ?? 0} (${r.audit?.settlementSize.toFixed(1) ?? '0.0'}px) · roads ${r.audit?.roadStrokePresent ? 'yes' : 'no'} · ${r.audit?.pass ? 'PASS' : 'FAIL'}`}
+              : `${r.preset} seed ${r.seed}: non-bg ${r.audit ? ((r.audit.nonBg / r.audit.total) * 100).toFixed(1) : 0}% · sea ${r.audit?.sea ?? 0} · land ${r.audit?.land ?? 0} · ink ${r.audit?.ink ?? 0} · ridge ${r.audit?.ridgeStamps ?? 0} (max ${r.audit?.ridgeMaxSize.toFixed(1) ?? '0.0'}px, rot ${r.audit?.ridgeRotationMax.toFixed(1) ?? '0.0'}deg) · trees ${r.audit?.treeStamps ?? 0} (avg ${r.audit?.treeAvgSize.toFixed(1) ?? '0.0'}px, max ${r.audit?.treeMaxSize.toFixed(1) ?? '0.0'}px) · river ${r.audit?.riverWidth.toFixed(2) ?? '0.00'} · coast ${r.audit?.coastInk ?? 'none'} · settlements ${r.audit?.settlementIcons ?? 0} (${r.audit?.settlementSize.toFixed(1) ?? '0.0'}px) · roads ${r.audit?.roadStrokePresent ? 'yes' : 'no'} (max ${r.audit?.roadMaxWidth.toFixed(2) ?? '0.00'}px) · halo ${r.audit?.settlementHalo ? '1' : '0'} · coastW ${r.audit?.coastLineWidth.toFixed(2) ?? '0.00'} · coastA ${r.audit?.coastAlpha.toFixed(2) ?? '0.00'} · ${r.audit?.pass ? 'PASS' : 'FAIL'}`}
           </div>
         ))}
       </div>
