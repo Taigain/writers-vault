@@ -18,12 +18,13 @@
     "lint": "eslint .",
     "seed": "prisma db push --skip-generate",
     "make-seed": "node scripts/make-seed.mjs",
-    "test:analysis": "node --experimental-strip-types --test tests/text-analysis.test.ts tests/split-view.test.ts tests/onboarding.test.ts tests/onboarding-geometry.test.ts tests/sprints.test.ts tests/character-pane.test.ts tests/morph.test.ts tests/candidates-fixture.test.ts tests/analysis-flag.test.ts tests/sprint-trigger.test.ts tests/sprint-polish.test.ts tests/workspace-snapshot.test.ts tests/character-forms.test.ts tests/mapgen.test.ts tests/map-stamps.test.ts tests/map-render.test.ts",
+    "test:analysis": "node --experimental-strip-types --test tests/text-analysis.test.ts tests/split-view.test.ts tests/onboarding.test.ts tests/onboarding-geometry.test.ts tests/sprints.test.ts tests/character-pane.test.ts tests/morph.test.ts tests/candidates-fixture.test.ts tests/analysis-flag.test.ts tests/sprint-trigger.test.ts tests/sprint-polish.test.ts tests/workspace-snapshot.test.ts tests/character-forms.test.ts tests/mapgen.test.ts tests/map-stamps.test.ts tests/map-render.test.ts tests/notes-board.test.ts tests/sprint-dial.test.ts",
     "dist:win": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --win --x64 --dir && node scripts/inject-server.mjs && electron-builder --win --x64 --prepackaged dist/win-unpacked",
     "dist:mac": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --mac --x64",
     "dist:linux": "next build --webpack && node scripts/prepare-dist.mjs && electron-builder --linux --x64"
   },
   "dependencies": {
+    "@fontsource/caveat": "^5.3.1",
     "@prisma/client": "^5.22.0",
     "docx": "^9.1.1",
     "electron-updater": "^6.8.9",

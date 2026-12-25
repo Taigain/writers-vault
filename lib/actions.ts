@@ -1850,24 +1850,51 @@ export type NoteRow = {
   text: string
   kind: string
   done: boolean
+  color: string
+  pinned: boolean
+  order: number
   imageBase64: string | null
   posX: number | null
   posY: number | null
+  createdAt: string
 }
 
-export async function getNotes(bookId: string): Promise<NoteRow[]> {
-  await schemaReady
-  const rows = await prisma.note.findMany({ where: { bookId }, orderBy: { createdAt: 'asc' } })
-  return rows.map((r) => ({
+type NoteDbRow = {
+  id: string
+  title: string
+  text: string
+  kind: string
+  done: boolean
+  color: string
+  pinned: boolean
+  order: number
+  imageBase64: string | null
+  posX: number | null
+  posY: number | null
+  createdAt: Date
+}
+
+function toNoteRow(r: NoteDbRow): NoteRow {
+  return {
     id: r.id,
     title: r.title,
     text: r.text,
     kind: r.kind,
     done: r.done,
+    color: r.color,
+    pinned: r.pinned,
+    order: r.order,
     imageBase64: r.imageBase64,
     posX: r.posX,
     posY: r.posY,
-  }))
+    createdAt: r.createdAt.toISOString(),
+  }
+}
+
+export async function getNotes(bookId: string): Promise<NoteRow[]> {
+  await schemaReady
+  const rows = await prisma.note.findMany({ where: { bookId }, orderBy: { createdAt: 'asc' } })
+  return rows.map(toNoteRow)
 }
 
 export async function createNote(bookId: string, fd?: FormData) {
@@ -1875,6 +1902,39 @@ export async function createNote(bookId: string, fd?: FormData) {
   const title = ((fd?.get('title') as string) ?? '').trim()
   await prisma.note.create({ data: { bookId, title } })
   revalidatePath(`/book/${bookId}`)
+}
+
+/** Новая заметка прямо на доске: возвращает созданную строку (для мгновенного редактирования). */
+export async function createBoardNote(bookId: string, color = ''): Promise<NoteRow> {
+  await schemaReady
+  const last = await prisma.note.findFirst({ where: { bookId }, orderBy: { order: 'desc' }, select: { order: true } })
+  const row = await prisma.note.create({
+    data: { bookId, title: '', text: '', color, order: (last?.order ?? 0) + 1 },
+  })
+  revalidatePath(`/book/${bookId}`)
+  return toNoteRow(row)
+}
+
+export async function setNotePinned(id: string, pinned: boolean) {
+  await schemaReady
+  const n = await prisma.note.findUnique({ where: { id }, select: { bookId: true } })
+  if (!n) return
+  await prisma.note.updateMany({ where: { id }, data: { pinned } })
+  revalidatePath(`/book/${n.bookId}`)
+}
+
+export async function setNoteDone(id: string, done: boolean) {
+  await schemaReady
+  const n = await prisma.note.findUnique({ where: { id }, select: { bookId: true } })
+  if (!n) return
+  await prisma.note.updateMany({ where: { id }, data: { done } })
+  revalidatePath(`/book/${n.bookId}`)
+}
+
+/** Сохранение ручного порядка заметок на доске (order = 0..n-1). */
+export async function saveNoteOrder(ids: string[]): Promise<void> {
+  await schemaReady
+  await Promise.all(ids.map((id, i) => prisma.note.updateMany({ where: { id }, data: { order: i } })))
 }
 
 export async function saveNote(id: string, fd: FormData) {
@@ -3436,6 +3496,36 @@ export async function finishSprint(payload: SprintInput) {
   revalidatePath('/profile')
   await prisma.book.update({ where: { id: payload.bookId }, data: { updatedAt: new Date() } }).catch(() => {})
   return { ok: true as const, id: row.id }
+}
+
+/** Последние спринты конкретной книги (для блока «Последние сессии» в панели спринта). */
+export async function getBookSprints(bookId: string, limit = 5): Promise<SprintRow[]> {
+  await schemaReady
+  const rows = await prisma.sprint.findMany({
+    where: { bookId },
+    orderBy: { startedAt: 'desc' },
+    take: Math.max(1, Math.min(20, Math.round(limit))),
+  })
+  return rows.map((r) => ({
+    id: r.id,
+    bookId: r.bookId,
+    startedAt: r.startedAt.toISOString(),
+    minutes: r.minutes,
+    goalWords: r.goalWords,
+    words: r.words,
+    met: r.met,
+  }))
+}
+
+/** Главы книги для селектора «Working on» в спринт-панели. */
+export async function getBookChapterTitles(bookId: string): Promise<{ id: string; title: string }[]> {
+  await schemaReady
+  const rows = await prisma.chapter.findMany({
+    where: { bookId },
+    orderBy: { order: 'asc' },
+    select: { id: true, title: true },
+  })
+  return rows.map((r) => ({ id: r.id, title: r.title || '' }))
 }
 
 /** История спринтов: последние 10 (для профиля) + агрегаты по всем. */

@@ -92,6 +92,9 @@ const MIGRATIONS: string[] = [
   "UPDATE Book SET updatedAt = createdAt WHERE updatedAt = '1970-01-01 00:00:00'",
   "ALTER TABLE Character ADD COLUMN nameForms TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE Character ADD COLUMN nicknames TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE Note ADD COLUMN color TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE Note ADD COLUMN pinned BOOLEAN NOT NULL DEFAULT 0",
+  'ALTER TABLE Note ADD COLUMN "order" INTEGER NOT NULL DEFAULT 0',
 ]
 
 async function runMigrations() {

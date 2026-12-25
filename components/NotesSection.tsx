@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus, PanelRight, Save, Trash2, X, List, LayoutGrid, ChevronRight, Image as ImageIcon } from 'lucide-react'
 import ImageAttach from './ImageAttach'
+import NotesBoard from './NotesBoard'
 import { useLang } from '@/lib/useLang'
-import { createNote, saveNote, deleteNote, moveNote, toggleNoteDone } from '@/lib/actions'
+import { createNote, saveNote, deleteNote, toggleNoteDone } from '@/lib/actions'
 import type { NoteRow } from '@/lib/actions'
 import { useSplitHere } from './SplitViewContext'
 
@@ -29,8 +30,7 @@ const KIND_KEY: Record<Kind, 'ntKindChar' | 'ntKindLoc' | 'ntKindEvent' | 'ntKin
 }
 
 const kindOf = (n: NoteRow): Kind => (KINDS as readonly string[]).includes(n.kind) ? (n.kind as Kind) : 'other'
-const sig = (n: NoteRow) => `${n.title}|${n.text}|${n.kind}|${n.done}|${n.imageBase64 ? 1 : 0}`
-const fallbackPos = (i: number) => ({ x: 24 + (i % 4) * 230, y: 24 + Math.floor(i / 4) * 170 })
+const sig = (n: NoteRow) => `${n.title}|${n.text}|${n.kind}|${n.done}|${n.imageBase64 ? 1 : 0}|${n.color}|${n.pinned}`
 
 export function NotePane({ note }: { note: NoteRow }) {
   return (
@@ -85,103 +85,52 @@ export default function NotesSection({ bookId, notes }: { bookId: string; notes:
   const splitHere = useSplitHere()
   const [view, setView] = useState<'list' | 'board'>('list')
   const [modalId, setModalId] = useState<string | null>(null)
-  const [pos, setPos] = useState<Record<string, { x: number; y: number }>>({})
-  const posRef = useRef(pos)
-  const boardRef = useRef<HTMLDivElement | null>(null)
-  const dragRef = useRef<{ id: string; dx: number; dy: number; startX: number; startY: number; moved: boolean } | null>(null)
+  const [extraNote, setExtraNote] = useState<NoteRow | null>(null)
 
   useEffect(() => {
-    const v = localStorage.getItem('wv-notes-view-' + bookId)
-    if (v === 'board' || v === 'list') setView(v)
-  }, [bookId])
-
-  useEffect(() => {
-    posRef.current = pos
-  }, [pos])
-
-  useEffect(() => {
-    setPos((prev) => {
-      const next = { ...prev }
-      notes.forEach((n, i) => {
-        if (!next[n.id]) {
-          next[n.id] = n.posX != null && n.posY != null ? { x: n.posX, y: n.posY } : fallbackPos(i)
-        }
-      })
-      return next
-    })
-  }, [notes])
-
-  useEffect(() => {
-    const onMove = (e: MouseEvent) => {
-      const d = dragRef.current
-      const board = boardRef.current
-      if (!d || !board) return
-      const rect = board.getBoundingClientRect()
-      if (Math.abs(e.clientX - d.startX) + Math.abs(e.clientY - d.startY) > 4) d.moved = true
-      const x = Math.min(rect.width - 220, Math.max(0, Math.round(e.clientX - rect.left - d.dx)))
-      const y = Math.min(rect.height - 110, Math.max(0, Math.round(e.clientY - rect.top - d.dy)))
-      setPos((p) => ({ ...p, [d.id]: { x, y } }))
-    }
-    const onUp = () => {
-      const d = dragRef.current
-      if (!d) return
-      dragRef.current = null
-      if (d.moved) {
-        const p = posRef.current[d.id]
-        if (p) void moveNote(d.id, p.x, p.y)
-      } else {
-        setModalId(d.id)
+    queueMicrotask(() => {
+      try {
+        const v = localStorage.getItem('wv-notes-view-' + bookId)
+        if (v === 'board' || v === 'list') setView(v)
+      } catch {
+        /* ignore */
       }
-    }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
-    return () => {
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
-    }
-  }, [])
-
-  const startDrag = (e: React.MouseEvent, id: string) => {
-    if (e.button !== 0) return
-    const board = boardRef.current
-    if (!board) return
-    e.preventDefault()
-    const rect = board.getBoundingClientRect()
-    const p = pos[id] ?? { x: 0, y: 0 }
-    dragRef.current = {
-      id,
-      dx: e.clientX - rect.left - p.x,
-      dy: e.clientY - rect.top - p.y,
-      startX: e.clientX,
-      startY: e.clientY,
-      moved: false,
-    }
-  }
+    })
+  }, [bookId])
 
   const switchView = (v: 'list' | 'board') => {
     setView(v)
     localStorage.setItem('wv-notes-view-' + bookId, v)
   }
 
-  const modalNote = modalId ? notes.find((n) => n.id === modalId) ?? null : null
+  const openModalNote = (n: NoteRow) => {
+    setExtraNote(n)
+    setModalId(n.id)
+  }
+
+  const modalNote = modalId ? notes.find((n) => n.id === modalId) ?? (extraNote?.id === modalId ? extraNote : null) : null
 
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <button
-          type="button"
-          className={`chip-btn ${view === 'list' ? 'chip-btn-active' : ''}`}
-          onClick={() => switchView('list')}
-        >
-          <List size={13} /> {t('ntViewList')}
-        </button>
-        <button
-          type="button"
-          className={`chip-btn ${view === 'board' ? 'chip-btn-active' : ''}`}
-          onClick={() => switchView('board')}
-        >
-          <LayoutGrid size={13} /> {t('ntViewBoard')}
-        </button>
+        <div className="flex items-center gap-1.5" data-notes-board-toggle="1" data-notes-view={view}>
+          <button
+            type="button"
+            className={`chip-btn ${view === 'list' ? 'chip-btn-active' : ''}`}
+            onClick={() => switchView('list')}
+            data-notes-view-btn="list"
+          >
+            <List size={13} /> {t('ntViewList')}
+          </button>
+          <button
+            type="button"
+            className={`chip-btn ${view === 'board' ? 'chip-btn-active' : ''}`}
+            onClick={() => switchView('board')}
+            data-notes-view-btn="board"
+          >
+            <LayoutGrid size={13} /> {t('ntViewBoard')}
+          </button>
+        </div>
         <span className="flex-1" />
         <form className="flex flex-wrap gap-2" action={async (fd) => { await createNote(bookId, fd) }}>
           <input name="title" className="input" style={{ width: '14rem' }} placeholder={t('ntTitlePh')} />
@@ -191,7 +140,7 @@ export default function NotesSection({ bookId, notes }: { bookId: string; notes:
         </form>
       </div>
 
-      {notes.length === 0 && (
+      {notes.length === 0 && view === 'list' && (
         <div className="card p-10 text-center text-sm" style={{ color: 'var(--soft)' }}>
           {t('ntEmpty')}
         </div>
@@ -241,6 +190,7 @@ export default function NotesSection({ bookId, notes }: { bookId: string; notes:
                 <div className="acc-body">
                   <div className="pt-4">
                     {n.imageBase64 && (
+                      // eslint-disable-next-line @next/next/no-img-element
                       <img src={n.imageBase64} alt="" className="rounded-lg mb-3 w-full max-h-56 object-cover" />
                     )}
                     <NoteEditor key={sig(n)} note={n} />
@@ -265,35 +215,7 @@ export default function NotesSection({ bookId, notes }: { bookId: string; notes:
         </div>
       )}
 
-      {view === 'board' && notes.length > 0 && (
-        <div ref={boardRef} className="note-board">
-          {notes.map((n, i) => {
-            const kind = kindOf(n)
-            const p = pos[n.id] ?? fallbackPos(i)
-            return (
-              <div
-                key={n.id}
-                className="note-card"
-                style={{ left: p.x, top: p.y, width: 210 }}
-                onMouseDown={(e) => startDrag(e, n.id)}
-              >
-                <div className="flex items-center gap-1.5">
-                  <i className="graph-dot" style={{ background: KIND_COLOR[kind] }} />
-                  <span className={`text-xs font-semibold flex-1 truncate ${n.done ? 'line-through opacity-60' : ''}`}>
-                    {n.title || t('ntUntitled')}
-                  </span>
-                  {n.imageBase64 && <ImageIcon size={12} style={{ color: 'var(--soft)' }} />}
-                </div>
-                {n.text && (
-                  <div className="note-clamp text-[11px] mt-1" style={{ color: 'var(--soft)' }}>
-                    {n.text}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
+      {view === 'board' && <NotesBoard bookId={bookId} notes={notes} onOpenNote={openModalNote} />}
 
       {modalNote &&
         createPortal(
@@ -313,6 +235,7 @@ export default function NotesSection({ bookId, notes }: { bookId: string; notes:
                 </button>
               </div>
               {modalNote.imageBase64 && (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img src={modalNote.imageBase64} alt="" className="rounded-lg mb-3 w-full max-h-56 object-cover" />
               )}
               <NoteEditor key={sig(modalNote)} note={modalNote} />

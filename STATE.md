@@ -38,6 +38,17 @@
   последнюю книгу/вкладку/главу); SprintPanel пишет `wv-sprint-epoch/min/goal` и восстанавливает идущий/
   истёкший спринт. Документы: changelog 1.7.5 ru/en, FAQ «Как работают обновления приложения?» (ru/en),
   features `updates` + `feat_updates`; i18n `upd*` (ru/en). test:analysis 117/117; 4 состояния зелёные.
+  **№142 доска заметок и спринт-циферблат (base):** `Note` += `color`/`pinned`/`order` (done уже был;
+  schema + MIGRATIONS ALTER в `lib/prisma.ts`); `NotesBoard` (пробка canvas-tile, 4 цвета стикеров,
+  пины, drag-to-reorder Pointer Events + `saveNoteOrder` debounce, pin/done optimistic, dblclick →
+  штатный `NoteEditor`, фильтры, сортировка `sortNotes` upnext/title/manual, поиск, удаление с Undo
+  5 с отложенным delete, пустое состояние на скотче, кастомный скроллбар, мобайл 2 колонки); переключатель
+  Список|Доска в `NotesSection` (`data-notes-board-toggle`, персист `wv-notes-view-<bookId>`).
+  `SprintDial` (SVG циферблат, `atan2` поворот 5–60 мин) + переработка `SprintPanel` (бумажная карточка
+  на скотче, чипы 15/25/45, custom 5–120, `Working on` главы, reset, последние сессии, WebAudio тик и
+  чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
+  `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
+  (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
   **Ре-тег `v1.7.5` = `394a6c8` (№141, 25.12.2026; прежний `244f193`):** справочник `/features`
   показывает Pro-секцию при `premiumShown('cloudSync')` и в бесплатной версии: free — locked-карточки
   (замок + бейдж `featLocked` = «Pro») + CTA «Оформить Pro» (`data-features-cta`, штатный диалог

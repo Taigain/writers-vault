@@ -79,6 +79,9 @@ model Note {
   text        String   @default("")
   kind        String   @default("other")
   done        Boolean  @default(false)
+  color       String   @default("")
+  pinned      Boolean  @default(false)
+  order       Int      @default(0)
   imageBase64 String?
   posX        Int?
   posY        Int?
