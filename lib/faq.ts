@@ -91,6 +91,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     },
     {
       group: 'Редактор и текст',
+      q: 'Что даёт Pro и где посмотреть список?',
+      a: 'Полный список возможностей Pro находится внутри приложения в «Справочнике функций» — раздел «Возможности Pro» виден и в бесплатной версии (пункт меню «Справочник функций» или якорь «Подробнее» в окне лицензии). Там показаны все Pro-карточки с пояснениями: облачный резерв, группы словарей и языковые зоны, связи персонажей серии, генеалогическое древо, цели письма, шаблоны сюжета, собственные поля персонажей, карта мира, иллюстрации в тексте, текстовые предложения. В бесплатной версии у карточек стоит значок замка и бейдж «Pro», а сверху — кнопка «Оформить Pro» (или «Ввести ключ / восстановить лицензию», если оплата отключена). После активации лицензии карточки получают бейдж «Включено в вашем плане», а кнопка оформления скрывается. Pro открывается пожизненной лицензией без подписки; базовые функции остаются бесплатными.',
+    },
+    {
+      group: 'Редактор и текст',
       q: 'Что бесплатно, что входит в Pro и сколько стоит лицензия?',
       a: 'Базовые функции бесплатны и бессрочны, без обязательной подписки, ограничения количества слов и без необходимости покупать лицензию для письма. Это работа с библиотекой и главами, сцены и сноски, персонажи и мир, сюжет, поиск и проверка текста, спринты и разделённый экран, экспорт в DOCX, Markdown и FB2, локальные снимки книги. Полный перечень — в справочнике функций внутри приложения. Pro открывает дополнительные возможности: облачный резерв в выбранные папки, группы словаря и языковые зоны, связи персонажей между книгами серии, генеалогическое древо, индивидуальные поля персонажей, карту мира, иллюстрации прямо в тексте главы, цели письма с тепловой картой и готовые шаблоны сюжета. Действующие цены и условия показываются при покупке: пожизненная лицензия Pro — разовый платёж через ЮKassa, без ежемесячного продления. Если оплата недоступна, базовые функции остаются доступны.',
     },
@@ -458,6 +463,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       group: 'Editor & text',      
       q: 'Scene illustrations',
       a: 'The scene image collection is a base feature: the "Scene illustrations" block in the scene card of the "Scenes" section accepts pictures with a caption, an alignment (left/center/right) and a width (30–100%), and every picture can be downloaded as a regular file. Only placing an illustration into the chapter text is premium: the picture-icon button in the editor toolbar inserts the [img:…] marker at the cursor via a dialog with the scene thumbnails of the chapter, and preview and reading mode render the figure with its caption and alignment. Without Pro the markers do not appear in the text. DOCX and Markdown exports do not yet include inline text illustrations; FB2 uses the scene collection. Deleting an image sweeps its markers from all chapters, deleting a scene cascades its images. Pictures are resized client-side before storage (up to 1600 px), so the database stays lean.',
+    },
+    {
+      group: 'Editor & text',
+      q: 'What does Pro give you, and where can I see the list?',
+      a: 'The full list of Pro features is inside the app in the Feature guide — the "Pro features" section is visible even in the free version (menu item "Feature guide" or the "Learn more" link in the license dialog). Every Pro card has an explanation there: cloud backup, dictionary groups and language zones, cross-book series relations, family trees, writing goals, plot templates, custom character fields, world map, inline text illustrations and text suggestions. In the free version cards show a lock icon and a "Pro" badge, and a "Get Pro" button at the top ("Enter key / restore license" when payments are disabled). After activating a license, cards show "Included in your plan" and the upgrade button disappears. Pro is unlocked with a lifetime license, no subscription; core features stay free.',
     },
     {
       group: 'Editor & text',

@@ -47,3 +47,28 @@ export const FEATURES: Feature[] = [
 
 export const baseFeatures = () => FEATURES.filter((f) => f.tier === 'base')
 export const proFeatures = () => FEATURES.filter((f) => f.tier === 'pro')
+
+/**
+ * Режим Pro-секции справочника (№141).
+ * Матрица состояний:
+ * - state1 (premiumShown=false): секция скрыта целиком ('hidden');
+ * - unlocked (Pro): секция видна, карточки enabled + бейдж «Включено», CTA скрыт ('unlocked');
+ * - release/free (payments on): секция видна, locked-карточки + CTA покупки ('buy');
+ * - state2 (payments off, license on): locked-карточки + CTA ввод/восстановление ключа ('key');
+ * - OPEN (view 'open'): секция видна + CTA (план закрывает покупку, путь — ключ) ('key').
+ */
+export type FeaturesProMode = 'hidden' | 'unlocked' | 'buy' | 'key'
+
+export function featuresProMode(args: {
+  premiumVisible: boolean
+  isPro: boolean
+  view: string
+  paymentsEnabled: boolean
+  canBuy: boolean
+}): FeaturesProMode {
+  if (!args.premiumVisible) return 'hidden'
+  if (args.isPro && args.view === 'pro') return 'unlocked'
+  if (args.view === 'open') return 'key'
+  if (args.paymentsEnabled && args.canBuy) return 'buy'
+  return 'key'
+}
