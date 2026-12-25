@@ -49,6 +49,10 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+  **Ре-тег `v1.7.5` = `19e0ef6` (№142, 25.12.2026; прежние `244f193` → `394a6c8`):** доска-пробка
+  заметок и физический спринт-циферблат. `dist:win` exit 0, `dist/latest.yml` `version: 1.7.5`
+  (`Writers-Vault-Setup-1.7.5.exe`), 4 состояния prod-сборок (`release/state1/state2/OPEN`) дают
+  `data-notes-board-toggle` и `data-sprint-dial` в SSR HTML.
   **Ре-тег `v1.7.5` = `394a6c8` (№141, 25.12.2026; прежний `244f193`):** справочник `/features`
   показывает Pro-секцию при `premiumShown('cloudSync')` и в бесплатной версии: free — locked-карточки
   (замок + бейдж `featLocked` = «Pro») + CTA «Оформить Pro» (`data-features-cta`, штатный диалог
