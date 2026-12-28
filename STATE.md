@@ -49,7 +49,7 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
-- **1.7.6 (28.12.2026):** bump с 1.7.5 (`APP_VERSION` + `package.json`/`package-lock.json` = 1.7.6, запись в `lib/changelog.ts`).
+- **1.7.6 (28.12.2026):** тег `v1.7.6` = `ad2dd62` (запушен на origin), коммит сервера vault-api `5b92be7` (локально, ветка `master`, git remote в vault-api не настроен — push/деплой за автором). Bump с 1.7.5 (`APP_VERSION` + `package.json`/`package-lock.json` = 1.7.6, запись в `lib/changelog.ts`).
   Триггер — GitHub Release `v1.7.5` опубликован (`published_at=2026-12-26`, не draft). **Возврат Pro
   из приложения (№143):** кнопка `data-refund-request` в карточке лицензии Настроек (`RefundControl`)
   и в `ProfilePlanCard` при активном Pro; модалка причины (`not_fit`/`bugs`/`accidental`/`other`) +
