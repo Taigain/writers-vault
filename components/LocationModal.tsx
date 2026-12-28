@@ -25,23 +25,23 @@ export type LocationModalItem = {
 }
 
 /**
- * Пара селектов «тип локации» + «родительская локация».
+ * Пара селектов «тип локации» + «родительская локация» (uncontrolled: defaultValue из currentType/currentParentLocationId).
  * Родителем нельзя назначить саму локацию или её потомков (проверка canBeParentOf / isDescendant).
  */
 export function LocationTypeParentSelects({
   locations,
   excludeId,
-  defaultType,
-  defaultParentId,
+  currentType,
+  currentParentLocationId,
 }: {
   locations: readonly LocationModalItem[]
   excludeId?: string | null
-  defaultType?: string
-  defaultParentId?: string | null
+  currentType?: string
+  currentParentLocationId?: string | null
 }) {
   const { t } = useLang()
-  const safeType: LocationType = LOCATION_TYPES.includes((defaultType ?? '') as LocationType)
-    ? (defaultType as LocationType)
+  const safeType: LocationType = LOCATION_TYPES.includes((currentType ?? '') as LocationType)
+    ? (currentType as LocationType)
     : 'city'
   const candidates: LocationModalItem[] = locations.map((l) => ({ id: l.id, name: l.name, parentLocationId: l.parentLocationId }))
   const allowedIds = new Set(
@@ -55,7 +55,7 @@ export function LocationTypeParentSelects({
     }
   }
   walk(buildTree(locations), 0)
-  const parentValue = defaultParentId && allowedIds.has(defaultParentId) ? defaultParentId : ''
+  const parentValue = currentParentLocationId && allowedIds.has(currentParentLocationId) ? currentParentLocationId : ''
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -131,10 +131,11 @@ export default function LocationModal({
         >
           <input name="name" defaultValue={location.name} className="input font-semibold" placeholder={t('pgLocNamePh')} />
           <LocationTypeParentSelects
+            key={`${location.id}|${location.type ?? 'city'}|${location.parentLocationId ?? ''}`}
             locations={locations}
             excludeId={location.id}
-            defaultType={location.type}
-            defaultParentId={location.parentLocationId}
+            currentType={location.type}
+            currentParentLocationId={location.parentLocationId}
           />
           <textarea name="desc" defaultValue={location.desc ?? ''} rows={4} className="textarea text-sm" placeholder={t('pgLocDescPh')} />
           <ImageAttach

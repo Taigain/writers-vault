@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, List, FolderTree, ChevronRight, MapPin } from 'lucide-react'
+import { Plus, List, FolderTree, ChevronRight, MapPin, Lock } from 'lucide-react'
+import { usePremium } from './LicenseProvider'
 import DeleteButton from './DeleteButton'
 import ImageAttach from './ImageAttach'
 import ZoomImage from './ZoomImage'
@@ -35,6 +36,7 @@ export default function LocationsSection({
 }) {
   const { t } = useLang()
   const router = useRouter()
+  const { shown: treeShown, unlocked: treeUnlocked, open: openLicense } = usePremium('locationTree')
   const [view, setView] = useState<'list' | 'tree'>('list')
   const [modalId, setModalId] = useState<string | null>(null)
   const [createKey, setCreateKey] = useState(0)
@@ -69,19 +71,44 @@ export default function LocationsSection({
     t(LOCATION_TYPE_I18N_KEY[parseLocationType(type)] as Parameters<typeof t>[0])
   const openModal = (id: string) => setModalId(id)
   const modalNoteLoc = modalId ? byId.get(modalId) ?? null : null
+  // Дерево — Pro-функция: при недоступном Pro список всегда остаётся активным (base).
+  const isTreeView = treeShown && treeUnlocked && view === 'tree'
 
   return (
     <div data-locations-section="1">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <div className="flex items-center gap-1.5" data-location-tree-toggle="1" data-locations-view={view}>
-          <button type="button" className={`chip-btn ${view === 'list' ? 'chip-btn-active' : ''}`} onClick={() => switchView('list')} data-location-view-btn="list">
-            <List size={13} /> {t('locationList')}
-          </button>
-          <button type="button" className={`chip-btn ${view === 'tree' ? 'chip-btn-active' : ''}`} onClick={() => switchView('tree')} data-location-view-btn="tree">
-            <FolderTree size={13} /> {t('locationTreeView')}
-          </button>
+      {(treeShown || treeUnlocked) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          {treeUnlocked ? (
+            <div className="flex items-center gap-1.5" data-location-tree-toggle="1" data-locations-view={isTreeView ? 'tree' : 'list'}>
+              <button type="button" className={`chip-btn ${!isTreeView ? 'chip-btn-active' : ''}`} onClick={() => switchView('list')} data-location-view-btn="list">
+                <List size={13} /> {t('locationList')}
+              </button>
+              <button type="button" className={`chip-btn ${isTreeView ? 'chip-btn-active' : ''}`} onClick={() => switchView('tree')} data-location-view-btn="tree">
+                <FolderTree size={13} /> {t('locationTreeView')}
+              </button>
+            </div>
+          ) : (
+            /* Матрица state1: когда treeShown=false (премиум-контур скрыт), здесь не рендерится ничего (ни toggle, ни locked). */
+            treeShown && (
+              <div className="flex flex-wrap items-center gap-2" data-location-tree-upsell-bar="1">
+                <button
+                  type="button"
+                  className="chip-btn"
+                  onClick={() => openLicense()}
+                  title={t('locationTreeUpsell')}
+                  data-location-tree-locked="1"
+                >
+                  <Lock size={13} />
+                  <span>{t('locationTreeView')}</span>
+                  <span className="chip text-[10px]" data-location-tree-pro-badge="1">Pro</span>
+                  <span className="text-xs">{t('locationTreeLocked')}</span>
+                </button>
+                <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('locationTreeUpsell')}</span>
+              </div>
+            )
+          )}
         </div>
-      </div>
+      )}
 
       <form
         key={createKey}
@@ -111,10 +138,10 @@ export default function LocationsSection({
             <Plus size={14} /> {t('pgAdd')}
           </button>
         </div>
-        <LocationTypeParentSelects locations={locations} defaultType="city" defaultParentId="" />
+        <LocationTypeParentSelects locations={locations} currentType="city" currentParentLocationId="" />
       </form>
 
-      {view === 'tree' ? (
+      {isTreeView ? (
         <LocationTree bookId={bookId} locations={locations} onSelect={openModal} />
       ) : (
         <>
@@ -166,10 +193,11 @@ export default function LocationsSection({
                     >
                       <input name="name" defaultValue={loc.name} className="input font-semibold" />
                       <LocationTypeParentSelects
+                        key={`${loc.id}|${loc.type ?? 'city'}|${loc.parentLocationId ?? ''}`}
                         locations={locations}
                         excludeId={loc.id}
-                        defaultType={loc.type}
-                        defaultParentId={loc.parentLocationId}
+                        currentType={loc.type}
+                        currentParentLocationId={loc.parentLocationId}
                       />
                       <textarea
                         name="desc"

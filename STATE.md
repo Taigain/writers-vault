@@ -49,6 +49,16 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Локации: селекты текущих значений и дерево в Pro (№145, версия 1.7.6):** `LocationTypeParentSelects`
+  принимает `currentType`/`currentParentLocationId` → `defaultValue` (uncontrolled форма); блок селектов
+  редактирования получает `key` по серверным `type|parentLocationId` — значения сохраняются после
+  `saveLocation`/`router.refresh()`. Дерево переведено в Pro: ключ `locationTree` в `PREMIUM_CATALOG`
+  (`lib/premium.ts`) и `tier: 'pro'` в `lib/features.ts` (+ `feat_locationTree`, `feat_location` — только
+  типы/родитель в base). Матрица `LocationsSection` (`usePremium('locationTree')`): free → замок/Pro
+  (`data-location-tree-locked`) с апсейлом (клик → `LicenseDialog`), `data-location-tree-toggle` скрыт;
+  unlocked → штатный переключатель «Список | Дерево»; state1 (премиум скрыт) → ни toggle, ни апсейла,
+  только base-список. Документы (changelog 1.7.6/FAQ/features/STATE) в том же коммите; тег `v1.7.5`
+  не трогаем (опубликован), ре-тег неопубликованного `v1.7.6`.
 - **Локации: типы и иерархия (№144, в линии 1.7.6):** `Location` += `type` (default `'city'`, 13 типов
   `lib/locationTypes.ts`) и `parentLocationId` (self-relation `LocationHierarchy` `parent`/`children`,
   `onDelete: SetNull`, индекс; MIGRATIONS ALTER в `lib/prisma.ts`). `createLocation` сохраняет 2-аргументную

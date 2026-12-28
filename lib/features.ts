@@ -46,6 +46,7 @@ export const FEATURES: Feature[] = [
   { id: 'customFields', tier: 'pro' },
   { id: 'worldMap', tier: 'pro' },
   { id: 'textSuggestions', tier: 'pro' },
+  { id: 'locationTree', tier: 'pro' },
 ]
 
 export const baseFeatures = () => FEATURES.filter((f) => f.tier === 'base')

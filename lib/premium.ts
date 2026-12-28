@@ -10,6 +10,7 @@ export type PremiumKey =
 | 'customFields'
 | 'worldMap'
 | 'textSuggestions'
+  | 'locationTree'
 
 export const PREMIUM_LAUNCH = true
 
@@ -36,6 +37,7 @@ export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' |
   customFields: { visible: 'public' },
   worldMap: { visible: 'public' },
   textSuggestions: { visible: 'public' },
+  locationTree: { visible: 'public' }, // tier: 'pro' — дерево локаций в Pro, список остаётся base
 }
 
 export const premiumShown = (k: PremiumKey) =>
