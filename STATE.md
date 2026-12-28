@@ -59,7 +59,10 @@
   `LocationModal.tsx` (селекты типа и родителя без себя/потомков), `LocationTree.tsx` (разворачивание
   с persist collapsed per-book, отступы, поиск с предками, клик по строке открывает карточку).
   Подключены в `app/book/[id]/page.tsx` (ранее локации были инлайн там — файлов LocationsSection/
-  LocationModal в проекте не было). Unit `tests/location-tree.test.ts`; i18n/FAQ/changelog/features/STATE.
+  LocationModal в проекте не было). Unit `tests/location-tree.test.ts` (test:analysis 180/180);
+  i18n/FAQ/changelog/features/STATE. **Ре-тег `v1.7.6` = `b8f6fc4`** (неопубликованная линия 1.7.6;
+  релиз `v1.7.5` уже опубликован на GitHub — его тег намеренно не переносился). `dist:win` exit 0,
+  `dist/latest.yml` `version: 1.7.6`, 4 состояния prod-SSR локаций с маркерами переключателя/селектов.
 - **1.7.6 (28.12.2026):** тег `v1.7.6` = `ad2dd62` (запушен на origin), коммит сервера vault-api `dd0484d` (локально, ветка `master`, git remote в vault-api не настроен — push/деплой за автором). Bump с 1.7.5 (`APP_VERSION` + `package.json`/`package-lock.json` = 1.7.6, запись в `lib/changelog.ts`).
   Триггер — GitHub Release `v1.7.5` опубликован (`published_at=2026-12-26`, не draft). **Возврат Pro
   из приложения (№143):** кнопка `data-refund-request` в карточке лицензии Настроек (`RefundControl`)
