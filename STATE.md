@@ -58,7 +58,10 @@
   (`data-location-tree-locked`) с апсейлом (клик → `LicenseDialog`), `data-location-tree-toggle` скрыт;
   unlocked → штатный переключатель «Список | Дерево»; state1 (премиум скрыт) → ни toggle, ни апсейла,
   только base-список. Документы (changelog 1.7.6/FAQ/features/STATE) в том же коммите; тег `v1.7.5`
-  не трогаем (опубликован), ре-тег неопубликованного `v1.7.6`.
+  не трогаем (опубликован), ре-тег неопубликованного `v1.7.6` выполнен на `7c5fb6f`
+  (`npm run dist:win` exit 0, `dist/latest.yml` `version: 1.7.6`, прод-SSR матрица дерева
+  `release/free` 0/1, `state1` 0/0, `state2` 0/1, `OPEN` 1/0 и `<option selected>` текущих
+  типа и родителя проверены).
 - **Локации: типы и иерархия (№144, в линии 1.7.6):** `Location` += `type` (default `'city'`, 13 типов
   `lib/locationTypes.ts`) и `parentLocationId` (self-relation `LocationHierarchy` `parent`/`children`,
   `onDelete: SetNull`, индекс; MIGRATIONS ALTER в `lib/prisma.ts`). `createLocation` сохраняет 2-аргументную
