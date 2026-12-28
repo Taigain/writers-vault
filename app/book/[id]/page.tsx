@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Save, Plus, MapPin, Globe2, BookOpen, Feather, Users, Type, ChevronRight } from 'lucide-react'
+import { Plus, Globe2, BookOpen, Feather, Users, Type } from 'lucide-react'
 import WorldSection from '@/components/WorldSection'
 import TimelineSection from '@/components/TimelineSection'
 import GraphCloud from '@/components/GraphCloud'
@@ -15,8 +15,7 @@ import ExportMdButton from '@/components/ExportMdButton'
 import ExportFb2Button from '@/components/ExportFb2Button'
 import ChapterSearch from '@/components/ChapterSearch'
 import ActBar from '@/components/ActBar'
-import ZoomImage from '@/components/ZoomImage'
-import ImageAttach from '@/components/ImageAttach'
+import LocationsSection from '@/components/LocationsSection'
 import NotesSection from '@/components/NotesSection'
 import StorylineSection from '@/components/StorylineSection'
 import DictSection from '@/components/DictSection'
@@ -39,10 +38,7 @@ import {
   createCharacter,
   getLocations,
   getWorldMap,
-  saveLocation,
-  createLocation,
   removeLocationImage,
-  deleteLocation,
   deleteBook,
   getTimeline,
   getLoreEntries,
@@ -284,94 +280,7 @@ const charactersSection = (
   )
 
   /* ---------- ЛОКАЦИИ ---------- */
-  const locationsSection = (
-    <div>
-      <form
-        action={async (fd: FormData) => {
-          'use server'
-          await createLocation(id, fd.get('name') as string)
-        }}
-        className="card p-4 mb-5 create-row-2"
-      >
-        <input name="name" required placeholder={tr(lang, 'pgLocNamePh')} className="input" />
-        <button className="btn btn-primary btn-sm">
-          <Plus size={14} /> {tr(lang, 'pgAdd')}
-        </button>
-      </form>
-      {locations.length === 0 && (
-        <div className="card p-10 text-center text-sm" style={{ color: 'var(--soft)' }}>
-          {tr(lang, 'pgLocsEmpty')}
-        </div>
-      )}
-        <div className="masonry">
-        {locations.map((loc) => (
-          <details key={loc.id} className="acc" id={`loc-${loc.id}`}>
-            <summary className="acc-head">
-              <ChevronRight size={18} className="acc-chev" />
-              <span className="w-8 h-8 rounded-lg bg-[#f1e9db] text-[#7a5c22] flex items-center justify-center shrink-0">
-                <MapPin size={16} />
-              </span>
-              <span className="acc-title">{loc.name}</span>
-            </summary>
-            <div className="acc-body">
-              {loc.imageBase64 && (
-                <div className="loc-img mt-4 mb-3">
-                  <ZoomImage src={loc.imageBase64} name={loc.name} />
-                </div>
-              )}
-              <form
-                action={async (fd: FormData) => {
-                  'use server'
-                  await saveLocation(loc.id, fd)
-                }}
-                className="space-y-3 pt-2"
-              >
-                <input name="name" defaultValue={loc.name} className="input font-semibold" />
-                <textarea
-                  name="desc"
-                  defaultValue={loc.desc}
-                  rows={3}
-                  className="textarea text-sm"
-                  placeholder={tr(lang, 'pgLocDescPh')}
-                />
-                {loc.mentions.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {loc.mentions.map((m) => (
-                      <span key={m.id} className="chip chip-mention">{m.chapter.title}</span>
-                    ))}
-                  </div>
-                )}
-                <ImageAttach
-                  name="image"
-                  value={loc.imageBase64}
-                  maxDim={1400}
-                  labelAttach={tr(lang, 'pgLocImgAttach')}
-                  labelReplace={tr(lang, 'pgLocImgReplace')}
-                  labelRemove={tr(lang, 'pgLocImgRemove')}
-                  showPreview={false}
-                />
-                <div className="flex justify-end">
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    <Save size={13} /> {tr(lang, 'pgLocSave')}
-                  </button>
-                </div>
-              </form>
-              <div className="flex flex-wrap justify-between gap-2 mt-2">
-                <DeleteButton
-                  onConfirm={async () => {
-                    'use server'
-                    await deleteLocation(loc.id)
-                  }}
-                  label={tr(lang, 'pgLocDelete')}
-                  confirmText={tr(lang, 'pgLocDeleteConfirm', { name: loc.name })}
-                />
-              </div>
-            </div>
-          </details>
-        ))}
-      </div>
-    </div>
-  )
+  const locationsSection = <LocationsSection bookId={id} locations={locations} />
 
   /* ---------- ТАЙМЛАЙН ---------- */
   const timelineSection = (

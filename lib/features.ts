@@ -27,6 +27,7 @@ export const FEATURES: Feature[] = [
   { id: 'board', tier: 'base' },
   { id: 'plot', tier: 'base' },
   { id: 'world', tier: 'base' },
+  { id: 'location', tier: 'base' },
   { id: 'dict', tier: 'base' },
   { id: 'characters', tier: 'base' },
   { id: 'analysis', tier: 'base' },

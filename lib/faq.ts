@@ -231,6 +231,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
     },
     {
       group: 'Сюжет и мир',
+      q: 'Типы локаций и иерархия: что такое «Входит в» и как смотреть дерево?',
+      a: 'В разделе «Локации» (Мир книги → «Локации») у каждой локации есть тип: мир, континент, страна, штат, регион/область, город, посёлок, деревня, район, ориентир, здание, комната или «другое». Тип отображается бейджем в списке и в дереве. Поле «Входит в:» задаёт родительскую локацию: например, комната входит в здание, здание — в город, город — в страну, страна — в мир. Выбрать родителем саму локацию или любую её дочернюю локацию нельзя — приложение скрывает их из списка и на сервере проверяет отсутствие циклов, поэтому закольцевать иерархию невозможно. Выбор «Нет родителя (корень)» делает локацию верхнеуровневой. Переключатель «Список | Дерево» вверху раздела запоминается для каждой книги. В режиме «Дерево» локации показаны иерархией с отступами и стрелками раскрытия: кнопка стрелки разворачивает или сворачивает ветвь (развёрнутость веток тоже запоминается), клик по строке открывает карточку локации с её типом, описанием и настройками. В дереве есть поиск по названию — он показывает совпадения вместе с их родительскими уровнями. В режиме «Список» в заголовке карточки видна ссылка на родительскую локацию — клик по ней открывает карточку родителя. Если родительская локация удалена, дочерние не пропадают, а становятся верхнеуровневыми.',
+    },
+    {
+      group: 'Сюжет и мир',
       q: 'События: метки в главе и таймлайн-синопсис',
       a: 'Метка [#Название события] в тексте главы при сохранении сама создаёт событие в таймлайне, если такого ещё нет, — как границы сцен создают сцены. Метки хранятся по-человечески, с пробелами; старые подчёркивания в названиях событий исправлены автоматически, а снятие зоны в редакторе вычищает подчёркивания из текста. Карточка на таймлайне читается как синопсис: дата, название события, тег, ваше описание из поля события (без него — первая фраза главы, очищенная от разметки), глава и участники чипами. Повторные сохранения не плодят дубли: метка узнаёт своё событие по названию или тегу без учёта регистра и пробелов.',
     },
@@ -638,6 +643,11 @@ export const FAQ: Record<Lang, FaqItem[]> = {
       group: 'Plot & world',
       q: 'Calendar time vs book time?',
       a: 'Calendar — real-world dates. Book — year and day of year (1–365) since the story start. The year can be negative: −2 means "two years before the story begins"; there is no year 0, use 1 or −1. An event can be pinned to a chapter directly or via a [#…] tag in the text — it then appears in "In chapters".',
+    },
+    {
+      group: 'Plot & world',
+      q: 'Location types and hierarchy: what is "Inside" and how does the tree view work?',
+      a: 'In the Locations section (Book World → Locations) each location has a type: world, continent, country, state, region, city, town, village, district, landmark, building, room or other. The type appears as a badge in the list and the tree. The "Inside" field sets a parent location: for example, a room belongs to a building, a building to a city, a city to a country, and a country to a world. You cannot choose a location itself or any of its descendants as its parent — they are hidden from the dropdown and the server checks against cycles, so circular hierarchies cannot be created. Choosing "No parent (root)" makes a location top-level. The "List | Tree" switch remembers your choice per book. Tree view shows the hierarchy with indentation and expand/collapse arrows (expanded branches are remembered too); clicking a row opens that location\'s card with its type, description and settings. The tree has a name search that shows matches together with their parent chain. In List view the card header includes a link to the parent location — clicking it opens the parent\'s card. If a parent location is deleted, its children are not deleted but become top-level.',
     },
     {
       group: 'Plot & world',

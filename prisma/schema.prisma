@@ -183,13 +183,19 @@ model EventMention {
 }
 
 model Location {
-  id          String           @id @default(cuid())
-  name        String
-  desc        String           @default("")
-  imageBase64 String?
-  bookId      String
-  book        Book             @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  mentions    ChapterMention[]
+  id               String          @id @default(cuid())
+  name             String
+  desc             String          @default("")
+  type             String          @default("city")
+  parentLocationId String?
+  imageBase64      String?
+  bookId           String
+  book             Book            @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  parent           Location?       @relation("LocationHierarchy", fields: [parentLocationId], references: [id], onDelete: SetNull)
+  children         Location[]      @relation("LocationHierarchy")
+  mentions         ChapterMention[]
+
+  @@index([parentLocationId])
 }
 
 model Chapter {

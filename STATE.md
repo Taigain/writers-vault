@@ -49,6 +49,17 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Локации: типы и иерархия (№144, в линии 1.7.6):** `Location` += `type` (default `'city'`, 13 типов
+  `lib/locationTypes.ts`) и `parentLocationId` (self-relation `LocationHierarchy` `parent`/`children`,
+  `onDelete: SetNull`, индекс; MIGRATIONS ALTER в `lib/prisma.ts`). `createLocation` сохраняет 2-аргументную
+  совместимость (+опц. `type`/`parentLocationId` с валидацией), `saveLocation` принимает `type` и
+  `parentLocationId` с серверной проверкой отсутствия циклов (`isDescendant`/`canBeParentOf`). Новые
+  компоненты `components/LocationsSection.tsx` (переключатель Список|Дерево с персистом per-book,
+  бейдж типа `data-location-type`, ссылка на родителя открывает его карточку, модалка редактирования),
+  `LocationModal.tsx` (селекты типа и родителя без себя/потомков), `LocationTree.tsx` (разворачивание
+  с persist collapsed per-book, отступы, поиск с предками, клик по строке открывает карточку).
+  Подключены в `app/book/[id]/page.tsx` (ранее локации были инлайн там — файлов LocationsSection/
+  LocationModal в проекте не было). Unit `tests/location-tree.test.ts`; i18n/FAQ/changelog/features/STATE.
 - **1.7.6 (28.12.2026):** тег `v1.7.6` = `ad2dd62` (запушен на origin), коммит сервера vault-api `dd0484d` (локально, ветка `master`, git remote в vault-api не настроен — push/деплой за автором). Bump с 1.7.5 (`APP_VERSION` + `package.json`/`package-lock.json` = 1.7.6, запись в `lib/changelog.ts`).
   Триггер — GitHub Release `v1.7.5` опубликован (`published_at=2026-12-26`, не draft). **Возврат Pro
   из приложения (№143):** кнопка `data-refund-request` в карточке лицензии Настроек (`RefundControl`)

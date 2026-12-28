@@ -18,6 +18,7 @@ import { CHAR_SECTION_KEYS } from './charSections'
 import { appendSceneBlock, joinInteriors, mergeSceneBlocks, parseSceneBlocks, splitSceneBlock } from './scenetools'
 import { parseWorldMap, validateWorldMap, type WorldMapData } from './worldmap'
 import { buildFormSet, findFormMentions, snippetAround } from './characterForms'
+import { isLocationType, parseLocationType, canBeParentOf } from './locationTypes'
 
 const validRole = (role: string): string =>
   ROLES.some((r) => r.key === role) ? role : 'secondary'
@@ -480,13 +481,36 @@ export async function saveLocation(id: string, fd: FormData) {
   const name = (fd.get('name') as string) || ''
   const desc = (fd.get('desc') as string) ?? ''
   const img = await readImageField(fd, 'image')
+  const current = await prisma.location.findUnique({ where: { id } })
+  if (!current) return
+
+  // Тип локации: принимаем только валидные из LOCATION_TYPES, иначе оставляем прежний.
+  const rawType = fd.get('type')
+  const typeValue = typeof rawType === 'string' && isLocationType(rawType) ? rawType : current.type
+
+  // Родительская локация: null/пусто — корень; валидируем ту же книгу и отсутствие циклов (isDescendant).
+  let parentValue: string | null | undefined = undefined
+  const rawParent = fd.get('parentLocationId')
+  if (typeof rawParent === 'string') {
+    const candidate = rawParent.trim() || null
+    if (!candidate) {
+      parentValue = null
+    } else if (canBeParentOf(id, candidate, await getBookLocationLinks(current.bookId))) {
+      parentValue = candidate
+    } else {
+      parentValue = current.parentLocationId
+    }
+  }
+
   await prisma.location.update({
     where: { id },
-    data: img.clear
-      ? { name, desc, imageBase64: null }
-      : img.keep
-        ? { name, desc }
-        : { name, desc, imageBase64: img.value },
+    data: {
+      name,
+      desc,
+      type: typeValue,
+      ...(parentValue !== undefined ? { parentLocationId: parentValue } : {}),
+      ...(img.clear ? { imageBase64: null } : img.keep ? {} : { imageBase64: img.value }),
+    },
   })
   const loc = await prisma.location.findUnique({ where: { id }, select: { bookId: true } })
   if (loc) revalidatePath(`/book/${loc.bookId}`)
@@ -498,9 +522,26 @@ export async function removeLocationImage(id: string) {
   if (loc) revalidatePath(`/book/${loc.bookId}`)
 }
 
-export async function createLocation(bookId: string, name: string) {
-  await prisma.location.create({ data: { name, bookId } })
+export async function createLocation(
+  bookId: string,
+  name: string,
+  opts?: { type?: string; parentLocationId?: string | null },
+) {
+  // Валидность типа при create: только из LOCATION_TYPES, иначе дефолт 'city'.
+  const type = opts?.type !== undefined ? parseLocationType(opts.type) : 'city'
+  let parentLocationId: string | null = null
+  const cand = (opts?.parentLocationId ?? '').trim()
+  if (cand) {
+    const links = await getBookLocationLinks(bookId)
+    if (canBeParentOf('__new__', cand, links)) parentLocationId = cand
+  }
+  await prisma.location.create({ data: { name, bookId, type, parentLocationId } })
   revalidatePath(`/book/${bookId}`)
+}
+
+/** Локации книги в плоском виде для проверки иерархии (id, name, parentLocationId). */
+async function getBookLocationLinks(bookId: string): Promise<{ id: string; name: string; parentLocationId: string | null }[]> {
+  return prisma.location.findMany({ where: { bookId }, select: { id: true, name: true, parentLocationId: true } })
 }
 
 // --- TIMELINE ---

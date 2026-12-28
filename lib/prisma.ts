@@ -95,6 +95,9 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE Note ADD COLUMN color TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE Note ADD COLUMN pinned BOOLEAN NOT NULL DEFAULT 0",
   'ALTER TABLE Note ADD COLUMN "order" INTEGER NOT NULL DEFAULT 0',
+  "ALTER TABLE Location ADD COLUMN type TEXT NOT NULL DEFAULT 'city'",
+  'ALTER TABLE Location ADD COLUMN "parentLocationId" TEXT',
+  'CREATE INDEX IF NOT EXISTS "Location_parentLocationId_idx" ON "Location"("parentLocationId")',
 ]
 
 async function runMigrations() {
