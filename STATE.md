@@ -59,6 +59,9 @@
   `RenameEntityButton`, предпросмотр, чекбокс согласия, тост с Undo 10 с). Pro-гейт `renameTool`
   (`visible: 'public'`): free → `data-rename-locked`, state1 — скрыт целиком, Pro/OPEN — доступен.
   Документы (changelog 1.7.6, FAQ, features) и `tests/rename-tool.test.ts` (в `test:analysis`).
+  Ре-тег неопубликованного `v1.7.6` выполнен на `0aaf3fd` (v1.7.5 на `19e0ef6` не тронут);
+  `npm run dist:win` exit 0, `dist/latest.yml` `version: 1.7.6`; Undo через `restoreSnapshot`
+  проверен на sandbox-копии БД (`UNDO_FULL_RESTORED=true`).
 - **Локации: селекты текущих значений и дерево в Pro (№145, версия 1.7.6):** `LocationTypeParentSelects`
   принимает `currentType`/`currentParentLocationId` → `defaultValue` (uncontrolled форма); блок селектов
   редактирования получает `key` по серверным `type|parentLocationId` — значения сохраняются после
