@@ -9,6 +9,19 @@ export type ChangeEntry = {
 
 export const CHANGELOG: ChangeEntry[] = [ 
   {
+    version: '1.7.6',
+    date: '28.12.2026',
+    ru: [
+      'Запрос возврата Pro из приложения: письмо автору, решение и автоматический возврат, статус в карточке лицензии',
+    ],
+    en: [
+      'Request a Pro refund right from the app: email to the author, decision and automatic refund, status right in the license card',
+    ],
+    internal: [
+      '№143 возврат Pro: сервер vault-api — модель RefundRequest {id, licenseId, paymentId (providerPaymentId ЮKassa), reason, comment, status pending|approved|rejected|refunded|failed, refundId?, reasonReject?, decideToken @unique (64 hex), createdAt, decidedAt?} + миграция 20261226140000_refund_request; lib/refunds.ts (createRefund через POST ЮKassa /refunds с Idempotence-Key = refundRequest.id, окно 14 дней с paidAt, один активный запрос на лицензию, rate-limit IP 10/ч и лицензия 3/ч; decide по публичной ссылке decideToken TTL 14 дней без admin-сессии, идемпотентность повторных кликов + ретрай из failed с тем же idempotenceKey; approve → refund + license.revokedAt + paidAt=null (statusOf=free) + Payment.status=refunded + письма обеим; reject → status rejected + reasonReject + письмо пользователю; failed → status failed + письмо автору); маршруты POST /api/v1/license/refund-request, GET /api/v1/license/refund-status, GET /api/v1/refund/decide (HTML для браузера, JSON по format=json); шаблоны в lib/mail.ts (SMTP + RuSender/Resend fallback); YOOKASSA_MOCK=1/fail и SMTP_STUB=1 для sandbox. Клиент writer-app: lib/licenseClient.ts requestProRefund/getProRefundStatus, компонент RefundControl в карточке лицензии Настроек и ProfilePlanCard (data-refund-request, модалка причина/комментарий/политика 14 дней/чекбокс, статус-бейджи pending/refunded/rejected/failed, polling refund-status 15 с и refresh лицензии при refunded, тост с retry); bump 1.7.5 → 1.7.6 (v1.7.5 опубликован на GitHub); без проведения реальных платежей',
+    ],
+  },
+  {
     version: '1.7.5',
     date: '16.12.2026',
     ru: [

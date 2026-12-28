@@ -6,6 +6,7 @@ import { useLang } from '@/lib/useLang'
 import { usePlanStatus } from '@/lib/planStatus'
 import { useLicense } from '@/components/LicenseProvider'
 import LicenseDialog from '@/components/LicenseDialog'
+import RefundControl from '@/components/RefundControl'
 
 /** Карточка «План и подписка» на профиле: рендерится только через usePlanStatus. */
 export default function ProfilePlanCard() {
@@ -28,6 +29,7 @@ export default function ProfilePlanCard() {
         <>
           <div className="pf-plan-name">{t('pfPlanPro')}</div>
           <div className="text-xs" style={{ color: 'var(--soft)' }}>{t('pfPlanLifetime')}</div>
+          <RefundControl activePro={plan.isPro} compact />
         </>
       ) : plan.view === 'open' ? (
         <>

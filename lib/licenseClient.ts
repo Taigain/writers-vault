@@ -306,6 +306,86 @@ export async function cabinetToken(): Promise<{ ok: boolean; ot: string | null }
   return { ok: Boolean(r.ok), ot: r.ot ?? null }
 }
 
+/* --- Возврат Pro (№143): запрос из приложения и опрос статуса --- */
+
+export type RefundStatusValue = 'pending' | 'approved' | 'rejected' | 'refunded' | 'failed' | null
+
+export type RefundStatusInfo = {
+  status: RefundStatusValue
+  createdAt: string | null
+  /** Причина (для rejected — причина отказа reasonReject). */
+  reason?: string
+}
+
+/** Текущие credentials лицензии для сервера (постоянный ключ + подписанный licenseToken). */
+function refundCredentials(): { licenseKey: string; token: string } {
+  const licenseKey = (readCache()?.licenseKey ?? '').trim()
+  const token = getToken().trim()
+  return { licenseKey, token }
+}
+
+/** POST /api/v1/license/refund-request. При отказе бросает LicenseNetError с серверным кодом ошибки. */
+export async function requestProRefund(input: { reason: string; comment: string }): Promise<{ ok: boolean; status: string }> {
+  const base = licenseApiBase()
+  if (!base) throw new LicenseNetError('no_api_base')
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 10000)
+  let res: Response
+  try {
+    res = await fetch(base + '/api/v1/license/refund-request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...refundCredentials(), reason: input.reason, comment: input.comment }),
+      signal: ctrl.signal,
+    })
+  } catch {
+    throw new LicenseNetError('network', 'network')
+  } finally {
+    clearTimeout(timer)
+  }
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; status?: string; error?: string }
+  if (!res.ok || data.ok === false) {
+    const code = data.error || (res.status === 429 ? 'rate_limited' : res.status === 404 ? 'license_not_found' : 'server')
+    throw new LicenseNetError(code, code, res.status)
+  }
+  return { ok: true, status: data.status ?? 'pending' }
+}
+
+/** GET /api/v1/license/refund-status?licenseKey=… — статус последнего запроса на возврат. */
+export async function getProRefundStatus(): Promise<RefundStatusInfo> {
+  const { licenseKey, token } = refundCredentials()
+  if (!licenseKey && !token) return { status: null, createdAt: null }
+  const base = licenseApiBase()
+  if (!base) throw new LicenseNetError('no_api_base')
+  const qs = licenseKey ? 'licenseKey=' + encodeURIComponent(licenseKey) : 'token=' + encodeURIComponent(token)
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 8000)
+  let res: Response
+  try {
+    res = await fetch(base + '/api/v1/license/refund-status?' + qs, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      signal: ctrl.signal,
+    })
+  } catch {
+    throw new LicenseNetError('network', 'network')
+  } finally {
+    clearTimeout(timer)
+  }
+  // Лицензия не найдена на сервере — не считаем это сбоем UI карточки.
+  if (res.status === 404) return { status: null, createdAt: null }
+  const data = (await res.json().catch(() => ({}))) as {
+    status?: string | null
+    createdAt?: string | null
+    reason?: string
+  }
+  if (!res.ok) throw new LicenseNetError('server', 'server', res.status)
+  const s = data.status
+  const valid: RefundStatusValue =
+    s === 'pending' || s === 'approved' || s === 'rejected' || s === 'refunded' || s === 'failed' ? s : null
+  return { status: valid, createdAt: data.createdAt ?? null, reason: data.reason ?? undefined }
+}
+
 export async function paymentUrl(promo?: string): Promise<PaymentCheck> {
   const base = licenseApiBase()
   if (!base) return { ok: false, error: 'no_api_base' }

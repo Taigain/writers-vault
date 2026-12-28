@@ -34,6 +34,7 @@ import CloudBackupSection from '@/components/CloudBackupSection'
 import { useLicense } from '@/components/LicenseProvider'
 import { isStatsOptIn, setStatsOptIn } from '@/lib/licenseClient'
 import { usePlanStatus } from '@/lib/planStatus'
+import RefundControl from '@/components/RefundControl'
 
 const UI_FONTS: { key: string; labelKey: StrKey; stack: string }[] = [
   { key: 'system', labelKey: 'fontSystem', stack: '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif' },
@@ -367,6 +368,7 @@ export default function SettingsPage() {
         {recovered && (
           <div className="text-xs mt-2" style={{ color: '#2f6f4c' }} data-recovered="1">{t('licRecovered')}</div>
         )}
+        <RefundControl activePro={plan.isPro} />
       </section>
       )}
       {recoverOpen && <RecoverDialog onClose={() => setRecoverOpen(false)} onRecovered={() => setRecovered(true)} />}

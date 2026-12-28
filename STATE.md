@@ -49,6 +49,17 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **1.7.6 (28.12.2026):** bump с 1.7.5 (`APP_VERSION` + `package.json`/`package-lock.json` = 1.7.6, запись в `lib/changelog.ts`).
+  Триггер — GitHub Release `v1.7.5` опубликован (`published_at=2026-12-26`, не draft). **Возврат Pro
+  из приложения (№143):** кнопка `data-refund-request` в карточке лицензии Настроек (`RefundControl`)
+  и в `ProfilePlanCard` при активном Pro; модалка причины (`not_fit`/`bugs`/`accidental`/`other`) +
+  комментарий + текст политики 14 дней/отключение Pro + чекбокс; статус-бейджи `pending`/`refunded`/
+  `rejected`/`failed` (`data-refund-status-badge`); polling `refund-status` при открытии карточки и
+  каждые 15 с с `refresh()` лицензии при `refunded` (Pro выключается в UI); тост/строка ошибки с retry.
+  Сервер `vault-api` (`C:\APP_DEV\vault-api`): модель `RefundRequest` + миграция `20261226140000_refund_request`,
+  `lib/refunds.ts` (`createRefund` в ЮKassa с `Idempotence-Key = refundRequest.id`, окно 14 дней,
+  rate-limit, идемпотентность decide, отзыв `revokedAt`/`paidAt=null`), маршруты `/api/v1/license/refund-request`,
+  `/api/v1/license/refund-status`, `/api/v1/refund/decide`, шаблоны писем в `lib/mail.ts`.
   **Ре-тег `v1.7.5` = `19e0ef6` (№142, 25.12.2026; прежние `244f193` → `394a6c8`):** доска-пробка
   заметок и физический спринт-циферблат. `dist:win` exit 0, `dist/latest.yml` `version: 1.7.5`
   (`Writers-Vault-Setup-1.7.5.exe`), 4 состояния prod-сборок (`release/state1/state2/OPEN`) дают

@@ -32,6 +32,7 @@ export const FEATURES: Feature[] = [
   { id: 'analysis', tier: 'base' },
   { id: 'sprint', tier: 'base' },
   { id: 'notes', tier: 'base' },
+  { id: 'refundPro', tier: 'base' },
   { id: 'split', tier: 'base' },
   { id: 'updates', tier: 'base' },
   { id: 'cloudSync', tier: 'pro' },
