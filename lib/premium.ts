@@ -11,6 +11,7 @@ export type PremiumKey =
 | 'worldMap'
 | 'textSuggestions'
   | 'locationTree'
+  | 'renameTool'
 
 export const PREMIUM_LAUNCH = true
 
@@ -38,6 +39,7 @@ export const PREMIUM_CATALOG: Record<PremiumKey, { visible: 'hidden' | 'badge' |
   worldMap: { visible: 'public' },
   textSuggestions: { visible: 'public' },
   locationTree: { visible: 'public' }, // tier: 'pro' — дерево локаций в Pro, список остаётся base
+  renameTool: { visible: 'public' }, // массовое переименование сущности — Pro
 }
 
 export const premiumShown = (k: PremiumKey) =>

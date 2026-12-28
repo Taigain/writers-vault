@@ -27,6 +27,7 @@ import { generateDeclensions, mergeForms, parseFormsList } from '@/lib/character
 import CustomFieldsSection from './CustomFieldsSection'
 import { CHAR_SECTION_KEYS } from '@/lib/charSections'
 import SoulBlock from './SoulBlock'
+import { RenameEntityButton } from './RenameTool'
 
 const DEMO: { key: string; label: StrKey }[] = [
   { key: 'birth', label: 'cdBirth' },
@@ -530,6 +531,7 @@ export default function CharacterModal({
         <div className="charpage-head-name">{local?.name ?? t('cmNew')}</div>
         {local && <span className="chip">{roleLabel(local.role, lang)}</span>}
         <span className="flex-1" />
+        {local && <RenameEntityButton bookId={bookId} kind="character" entityId={local.id} />}
         {local && (
           <button
             type="button"

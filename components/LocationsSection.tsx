@@ -8,6 +8,7 @@ import DeleteButton from './DeleteButton'
 import ImageAttach from './ImageAttach'
 import ZoomImage from './ZoomImage'
 import LocationModal, { LocationTypeParentSelects } from './LocationModal'
+import { RenameEntityButton } from './RenameTool'
 import LocationTree from './LocationTree'
 import { useLang } from '@/lib/useLang'
 import { createLocation, deleteLocation, saveLocation } from '@/lib/actions'
@@ -177,6 +178,9 @@ export default function LocationsSection({
                         ↳ {pName}
                       </button>
                     )}
+                    <span className="ml-auto" onClick={(e) => e.preventDefault()}>
+                      <RenameEntityButton bookId={bookId} kind="location" entityId={loc.id} />
+                    </span>
                   </summary>
                   <div className="acc-body">
                     {loc.imageBase64 && (

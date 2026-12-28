@@ -49,6 +49,16 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Поиск и замена: массовое переименование сущности (№146, версия 1.7.6, Pro):** ядро
+  `lib/renameTool.ts` (`buildRenamePairs` по индексам `forwardForms` + регистровые варианты,
+  `applyRenameToText` — один проход по границам слов с сохранением регистра, `scanBookOccurrences`
+  по 7 scope). `lib/actions.ts`: `previewRenameEntity` и `renameEntityAcrossBook` — снапшот ДО правки
+  (`takeRenameSnapshot`, payload v2 с полями сущностей, хранятся последние 10) → транзакция замен во всех
+  текстовых полях глав/персонажей/локаций/заметок/сцен/таймлайна/записей мира → `restoreSnapshot`
+  для Undo. UI `components/RenameTool.tsx` (тулбар глав, карточки персонажа/локации через
+  `RenameEntityButton`, предпросмотр, чекбокс согласия, тост с Undo 10 с). Pro-гейт `renameTool`
+  (`visible: 'public'`): free → `data-rename-locked`, state1 — скрыт целиком, Pro/OPEN — доступен.
+  Документы (changelog 1.7.6, FAQ, features) и `tests/rename-tool.test.ts` (в `test:analysis`).
 - **Локации: селекты текущих значений и дерево в Pro (№145, версия 1.7.6):** `LocationTypeParentSelects`
   принимает `currentType`/`currentParentLocationId` → `defaultValue` (uncontrolled форма); блок селектов
   редактирования получает `key` по серверным `type|parentLocationId` — значения сохраняются после

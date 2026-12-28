@@ -59,6 +59,7 @@ import {
 import CharactersRegistry from '@/components/CharactersRegistry'
 import { getCharacterRelations } from '@/lib/actions'
 import SnapshotsButton from '@/components/SnapshotsButton'
+import RenameTool, { RenameToolTriggerButton } from '@/components/RenameTool'
 import SprintPanel from '@/components/SprintPanel'
 import SprintAutoOpen from '@/components/SprintAutoOpen'
 import SprintTriggerButton from '@/components/SprintTriggerButton'
@@ -166,6 +167,7 @@ export default async function BookPage({
           <ExportMdButton bookId={id} />
           <ExportFb2Button bookId={id} />
           <SnapshotsButton bookId={id} />
+          <RenameToolTriggerButton bookId={id} />
           <span className="contents" data-sprint-trigger="chapters">
             <SprintTriggerButton label={tr(lang, 'sprintOpen')} />
           </span>
@@ -419,6 +421,7 @@ const charactersSection = (
       )}
       {/* Панель спринта — один экземпляр на книгу (остров), открывается по событию wv-sprint-open. */}
       <SprintPanel bookId={id} currentWords={totalWords} />
+      <RenameTool bookId={id} characters={characterOptions} locations={locations.map((l) => ({ id: l.id, name: l.name }))} />
       {sprint === '1' && <SprintAutoOpen />}
     </div>
   )

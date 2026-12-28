@@ -19,6 +19,7 @@ import { appendSceneBlock, joinInteriors, mergeSceneBlocks, parseSceneBlocks, sp
 import { parseWorldMap, validateWorldMap, type WorldMapData } from './worldmap'
 import { buildFormSet, findFormMentions, snippetAround } from './characterForms'
 import { isLocationType, parseLocationType, canBeParentOf } from './locationTypes'
+import { applyRenameToText, buildRenamePairs, scanBookOccurrences, scanFieldsForScope, type RenameScope } from './renameTool'
 
 const validRole = (role: string): string =>
   ROLES.some((r) => r.key === role) ? role : 'secondary'
@@ -1856,6 +1857,11 @@ export async function restoreSnapshot(snapshotId: string) {
     v: number
     structure: string | null
     chapters: { id: string; title: string; content: string; order: number; actName: string | null }[]
+    characters?: { id: string; data: Record<string, unknown> }[]
+    locations?: { id: string; data: Record<string, unknown> }[]
+    notes?: { id: string; data: Record<string, unknown> }[]
+    timelineEvents?: { id: string; data: Record<string, unknown> }[]
+    loreEntries?: { id: string; data: Record<string, unknown> }[]
   }
   const bookId = snap.bookId
   const payloadIds = new Set(data.chapters.map((c) => c.id))
@@ -1873,6 +1879,12 @@ export async function restoreSnapshot(snapshotId: string) {
       }),
     ),
     prisma.book.update({ where: { id: bookId }, data: { structure: data.structure } }),
+    // Снапшоты переименования (№146) дополнительно хранят текстовые поля библии и заметок для полного Undo.
+    ...(data.characters ?? []).map((r) => prisma.character.updateMany({ where: { id: r.id }, data: r.data })),
+    ...(data.locations ?? []).map((r) => prisma.location.updateMany({ where: { id: r.id }, data: r.data })),
+    ...(data.notes ?? []).map((r) => prisma.note.updateMany({ where: { id: r.id }, data: r.data })),
+    ...(data.timelineEvents ?? []).map((r) => prisma.timelineEvent.updateMany({ where: { id: r.id }, data: r.data })),
+    ...(data.loreEntries ?? []).map((r) => prisma.loreEntry.updateMany({ where: { id: r.id }, data: r.data })),
   ])
   for (const c of data.chapters) {
     await saveChapter(c.id, c.title, c.content, { noSnap: true, noStats: true })
@@ -1884,8 +1896,185 @@ export async function restoreSnapshot(snapshotId: string) {
   if (goneSceneIds.length > 0) await sweepDeadSceneImages(bookId, goneSceneIds)
   revalidatePath(`/book/${bookId}`)
 }
+// --- RENAME TOOL (№146): массовое переименование персонажа/локации по библии и рукописи с Undo через снапшот ---
+
+type RenameKind = 'character' | 'location'
+
+export type RenamePreviewResult =
+  | { ok: true; oldName: string; newName: string; total: number; counts: Record<RenameScope, number>; groups: ReturnType<typeof scanBookOccurrences> }
+  | { ok: false; error: 'invalid_kind' | 'entity_not_found' | 'empty_name' | 'same_name' }
+
+export type RenameApplyResult =
+  | { ok: true; snapshotId: string; counts: Record<RenameScope, number>; total: number; oldName: string; newName: string }
+  | { ok: false; error: 'invalid_kind' | 'entity_not_found' | 'empty_name' | 'same_name' }
+
+function emptyScopeCounts(): Record<RenameScope, number> {
+  return { chapters: 0, characters: 0, locations: 0, notes: 0, scenes: 0, timeline: 0, lore: 0 }
+}
+
+async function loadRenameCorpus(bookId: string) {
+  const charFields = scanFieldsForScope('characters').filter((f) => f !== 'body')
+  const charSel: Record<string, boolean> = { id: true }
+  for (const f of charFields) charSel[f] = true
+  const [chapters, characters, locations, notes, scenes, timeline, lore] = await Promise.all([
+    prisma.chapter.findMany({ where: { bookId }, select: { id: true, title: true, content: true, actName: true } }),
+    prisma.character.findMany({ where: { bookId } }),
+    prisma.location.findMany({ where: { bookId }, select: { id: true, name: true, desc: true } }),
+    prisma.note.findMany({ where: { bookId }, select: { id: true, title: true, text: true } }),
+    prisma.scene.findMany({ where: { chapter: { bookId } }, select: { id: true, title: true } }),
+    prisma.timelineEvent.findMany({ where: { bookId }, select: { id: true, description: true, summary: true, tag: true } }),
+    prisma.loreEntry.findMany({ where: { bookId }, select: { id: true, text: true, tags: true } }),
+  ])
+  // Сужаем записи персонажей до текстовых полей (без портретов и связей), не меняя поведение сканера.
+  const slimChars = characters.map((c) => {
+    const o: Record<string, unknown> = { id: c.id }
+    for (const f of charFields) o[f] = (c as unknown as Record<string, unknown>)[f]
+    return o
+  })
+  return { chapters, characters: slimChars, locations, notes, scenes, timeline, lore }
+}
+
+async function getRenameEntity(
+  bookId: string,
+  kind: RenameKind,
+  entityId: string,
+): Promise<{ name: string; error?: undefined } | { name?: undefined; error: 'invalid_kind' | 'entity_not_found' }> {
+  if (kind !== 'character' && kind !== 'location') return { error: 'invalid_kind' as const }
+  if (kind === 'character') {
+    const row = await prisma.character.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true } })
+    return row ? { name: row.name } : { error: 'entity_not_found' as const }
+  }
+  const row = await prisma.location.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true } })
+  return row ? { name: row.name } : { error: 'entity_not_found' as const }
+}
+
+export async function previewRenameEntity(
+  bookId: string,
+  kind: RenameKind,
+  entityId: string,
+  newName: string,
+): Promise<RenamePreviewResult> {
+  await schemaReady
+  const entity = await getRenameEntity(bookId, kind, entityId)
+  if (entity.error) return { ok: false, error: entity.error }
+  const next = (newName ?? '').trim()
+  if (!next) return { ok: false, error: 'empty_name' }
+  if (next === entity.name.trim()) return { ok: false, error: 'same_name' }
+
+  const pairs = buildRenamePairs(entity.name, next)
+  const corpus = (await loadRenameCorpus(bookId)) as unknown as Parameters<typeof scanBookOccurrences>[0]
+  const groups = scanBookOccurrences(corpus, pairs)
+  const counts = emptyScopeCounts()
+  let total = 0
+  for (const g of groups) {
+    counts[g.scope] += g.count
+    total += g.count
+  }
+  return { ok: true, oldName: entity.name, newName: next, total, counts, groups }
+}
+
+async function takeRenameSnapshot(bookId: string, label: string): Promise<string> {
+  const [book, chapters, characters, locations, notes, timelineEvents, loreEntries] = await Promise.all([
+    prisma.book.findUnique({ where: { id: bookId }, select: { structure: true } }),
+    prisma.chapter.findMany({ where: { bookId }, orderBy: { order: 'asc' }, select: { id: true, title: true, content: true, order: true, actName: true } }),
+    prisma.character.findMany({ where: { bookId } }),
+    prisma.location.findMany({ where: { bookId } }),
+    prisma.note.findMany({ where: { bookId } }),
+    prisma.timelineEvent.findMany({ where: { bookId } }),
+    prisma.loreEntry.findMany({ where: { bookId } }),
+  ])
+  const pick = (rows: Record<string, unknown>[], scope: RenameScope) => {
+    const fields = scanFieldsForScope(scope).filter((f) => f !== 'body')
+    return rows.map((r) => {
+      const data: Record<string, unknown> = {}
+      for (const f of fields) if (f in r) data[f] = r[f]
+      return { id: String(r.id), data }
+    })
+  }
+  const payload = JSON.stringify({
+    v: 2,
+    structure: book?.structure ?? null,
+    chapters,
+    characters: pick(characters as unknown as Record<string, unknown>[], 'characters'),
+    locations: pick(locations as unknown as Record<string, unknown>[], 'locations'),
+    notes: pick(notes as unknown as Record<string, unknown>[], 'notes'),
+    timelineEvents: pick(timelineEvents as unknown as Record<string, unknown>[], 'timeline'),
+    loreEntries: pick(loreEntries as unknown as Record<string, unknown>[], 'lore'),
+  })
+  const snap = await prisma.bookSnapshot.create({ data: { bookId, label: label.slice(0, 120), payload } })
+  const keep = await prisma.bookSnapshot.findMany({
+    where: { bookId },
+    orderBy: { createdAt: 'desc' },
+    take: SNAPSHOT_KEEP,
+    select: { id: true },
+  })
+  await prisma.bookSnapshot.deleteMany({ where: { bookId, id: { notIn: keep.map((k) => k.id) } } })
+  return snap.id
+}
+
+export async function renameEntityAcrossBook(
+  bookId: string,
+  kind: RenameKind,
+  entityId: string,
+  newName: string,
+): Promise<RenameApplyResult> {
+  await schemaReady
+  const entity = await getRenameEntity(bookId, kind, entityId)
+  if (entity.error) return { ok: false, error: entity.error }
+  const next = (newName ?? '').trim()
+  if (!next) return { ok: false, error: 'empty_name' }
+  if (next === entity.name.trim()) return { ok: false, error: 'same_name' }
+
+  const snapshotId = await takeRenameSnapshot(bookId, `Переименование: ${entity.name} → ${next}`)
+  const pairs = buildRenamePairs(entity.name, next)
+  const corpus = (await loadRenameCorpus(bookId)) as unknown as Record<RenameScope, Record<string, unknown>[]>
+  const groups = scanBookOccurrences(corpus as unknown as Parameters<typeof scanBookOccurrences>[0], pairs)
+  const counts = emptyScopeCounts()
+  let total = 0
+  for (const g of groups) {
+    counts[g.scope] += g.count
+    total += g.count
+  }
+
+  const ops: import('@prisma/client').Prisma.PrismaPromise<unknown>[] = []
+  for (const scope of Object.keys(corpus) as RenameScope[]) {
+    const rows = corpus[scope] ?? []
+    const fields = scanFieldsForScope(scope).filter((f) => f !== 'body')
+    for (const row of rows) {
+      const id = String(row.id)
+      const patch: Record<string, unknown> = {}
+      for (const field of fields) {
+        const val = row[field]
+        if (typeof val !== 'string' || !val) continue
+        let updated = applyRenameToText(val, pairs)
+        if (field === 'aliases') {
+          updated = updated.split(',').map((s) => s.trim()).filter(Boolean).join(', ')
+        }
+        if (updated !== val) patch[field] = updated
+      }
+      if (id === entityId) patch.name = next
+      if (Object.keys(patch).length === 0) continue
+      if (scope === 'chapters') ops.push(prisma.chapter.updateMany({ where: { id }, data: patch }))
+      else if (scope === 'characters') ops.push(prisma.character.updateMany({ where: { id }, data: patch }))
+      else if (scope === 'locations') ops.push(prisma.location.updateMany({ where: { id }, data: patch }))
+      else if (scope === 'notes') ops.push(prisma.note.updateMany({ where: { id }, data: patch }))
+      else if (scope === 'scenes') ops.push(prisma.scene.updateMany({ where: { id }, data: patch }))
+      else if (scope === 'timeline') ops.push(prisma.timelineEvent.updateMany({ where: { id }, data: patch }))
+      else if (scope === 'lore') ops.push(prisma.loreEntry.updateMany({ where: { id }, data: patch }))
+    }
+  }
+  if (ops.length > 0) await prisma.$transaction(ops)
+  try {
+    revalidatePath(`/book/${bookId}`)
+  } catch {
+    // Вне HTTP-контекста Next (автономный вызов) static generation store отсутствует — пропускаем инвалидацию.
+  }
+  return { ok: true, snapshotId, counts, total, oldName: entity.name, newName: next }
+}
+
 // --- NOTES ---
 export type NoteRow = {
+
   id: string
   title: string
   text: string

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { Save, X } from 'lucide-react'
 import ImageAttach from './ImageAttach'
+import { RenameEntityButton } from './RenameTool'
 import { useLang } from '@/lib/useLang'
 import { saveLocation } from '@/lib/actions'
 import {
@@ -147,7 +148,8 @@ export default function LocationModal({
             labelRemove={t('pgLocImgRemove')}
             showPreview={false}
           />
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <RenameEntityButton kind="location" entityId={location.id} />
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>{t('ntClose')}</button>
             <button type="submit" className="btn btn-primary btn-sm">
               <Save size={13} /> {t('pgLocSave')}
