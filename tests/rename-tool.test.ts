@@ -8,6 +8,8 @@ import {
   buildFormRenamePairs,
   countFormsWithScan,
   countFormOccurrencesInBook,
+  levenshtein1,
+  collectTypoCandidates,
 } from '../lib/renameTool.ts'
 import { readFileSync } from 'node:fs'
 import { forwardForms } from '../lib/morph.ts'
@@ -171,4 +173,70 @@ test('rename entry points: кнопка тулбара удалена из page.
   for (const marker of ['data-rename-source=', 'renameLookingFor', 'renameSourceAll', 'data-rename-source-all=']) {
     assert.ok(ui.includes(marker), 'маркер есть: ' + marker)
   }
+})
+
+test('levenshtein1: замена/вставка/удаление/транспозиция ≤1 и ранний выход', () => {
+  assert.equal(levenshtein1('кеджи', 'кеджи'), 0)
+  assert.equal(levenshtein1('кеджи', 'кегджи'), 1, 'замена одной буквы')
+  assert.equal(levenshtein1('кеджи', 'кежди'), 1, 'транспозиция соседних букв')
+  assert.equal(levenshtein1('таказши', 'таказаши'), 1, 'вставка одной буквы')
+  assert.equal(levenshtein1('таказаши', 'таказши'), 1, 'удаление одной буквы')
+  assert.equal(levenshtein1('кеджи', 'кд'), 2, 'ранний выход по разнице длин >1')
+  assert.equal(levenshtein1('кеджи', 'кегджу'), 2, 'две замены → расстояние 2')
+})
+
+test('collectTypoCandidates: Кегджи/Таказаши, exclude equal/distance2/otherEntities, pos и cap', () => {
+  const chapters = [
+    { id: 'c1', title: 'Встреча', content: 'Кеджи пришёл с Кегджи. Там стоял Таказаши и Кегджу.' },
+    { id: 'c2', title: 'Вторая', content: 'Снова Кегджи! А вот Таказаши ушёл.' },
+  ]
+  // forms: Кеджи и Таказши. Токены Кегджи (1 правка к Кеджи) и Таказаши (1 вставка к Таказши).
+  const groups = collectTypoCandidates(chapters, ['Кеджи', 'Таказши'])
+  const ke = groups.find((g) => g.token === 'Кегджи')
+  const ta = groups.find((g) => g.token === 'Таказаши')
+  assert.ok(ke && ke.form === 'Кеджи' && ke.count === 2, 'Кегджи найден 2 раза к форме Кеджи')
+  assert.ok(ta && ta.form === 'Таказши' && ta.count === 2, 'Таказаши найден 2 раза (в c1 и c2) к форме Таказши')
+  assert.ok(!groups.some((g) => g.token === 'Кегджу'), 'distance 2 отсекается')
+  assert.ok(!groups.some((g) => g.token === 'Кеджи' || g.token === 'Таказши'), 'равные форме токены отсекаются')
+
+  // pos указывает ровно на токен в тексте главы (для перехода router ?ch=...&pos=...).
+  for (const occ of ke.occurrences) {
+    const ch = chapters.find((c) => c.id === occ.chapterId)
+    assert.ok(ch && occ.chapterTitle === ch.title)
+    assert.equal(ch!.content.slice(occ.pos, occ.pos + ke.token.length), ke.token, 'pos совпадает с позицией токена')
+    assert.ok(occ.snippet.includes(ke.token))
+  }
+
+  // excludeForms: токен является формой другой сущности — исключён.
+  const excl = collectTypoCandidates(chapters, ['Кеджи'], ['Кегджи'])
+  assert.ok(!excl.some((g) => g.token === 'Кегджи'), 'форма другой сущности в excludeForms исключена')
+
+  // Сортировка count desc и cap: cap 1 вернёт только топ-группу.
+  const capped = collectTypoCandidates(chapters, ['Кеджи', 'Таказши'], [], { cap: 1 })
+  assert.equal(capped.length, 1)
+  assert.equal(capped[0].token, 'Кегджи')
+
+  // Стоп-лист: даже если токен на расстоянии 1 от формы, служебное слово не предлагается.
+  const stop = collectTypoCandidates('Этот идёт', ['Этог'])
+  assert.ok(!stop.some((g) => g.token === 'Этот'), 'стоп-слово «Этот» не предлагается как опечатка')
+
+  // Строка-вход с chapterId/chapterTitle из opts работает тоже.
+  const fromStr = collectTypoCandidates('Кегджи здесь', ['Кеджи'], [], { chapterId: 'chX', chapterTitle: 'Глава X' })
+  assert.equal(fromStr[0]?.occurrences[0]?.chapterId, 'chX')
+  assert.equal(fromStr[0]?.occurrences[0]?.chapterTitle, 'Глава X')
+})
+
+test('скрытие панели анализа и UI таба «Возможные ошибки» (маркеры)', () => {
+  const page = readFileSync('app/book/[id]/page.tsx', 'utf8')
+  assert.ok(!page.includes('TextAnalysisPanel'), 'page.tsx не монтирует TextAnalysisPanel')
+  assert.ok(!page.includes('analysisIgnored') && !page.includes('analysisDismissed'), 'данные панели не загружаются')
+  assert.ok(page.includes('analysisEntities'), 'analysisEntities остаются для ChapterEditor/подсветки')
+
+  const ui = readFileSync('components/RenameTool.tsx', 'utf8')
+  for (const m of ['data-rename-typos-tab', 'renameTypoFix', 'renameTypoGo', 'renameTypoIgnore', 'data-rename-typos-empty', 'data-rename-typos-loading', 'wv-rename-ignore:']) {
+    assert.ok(ui.includes(m), 'UI содержит: ' + m)
+  }
+  assert.ok(ui.includes('router.push(') && ui.includes('&pos='), 'переход к месту через ch/pos в router.push')
+  assert.ok(ui.includes('{ sourceForm: g.token }'), 'замена токена через opts.sourceForm')
+  assert.ok(ui.includes('restoreSnapshot(toast.snapshotId)'), 'Undo вызывает restoreSnapshot')
 })

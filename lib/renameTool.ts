@@ -290,3 +290,146 @@ export function countFormOccurrencesInBook(bookData: RenameScanInput, form: stri
   const f = (form ?? '').trim()
   return f ? (countFormsWithScan(bookData, [f])[f] ?? 0) : 0
 }
+
+/**
+ * Расстояние Левенштейна–Даммерау (с транспозицией соседних символов) с ранним выходом:
+ * возвращает 0 или 1 при расстоянии ≤1, иначе 2 («больше одной правки»).
+ */
+export function levenshtein1(aRaw: string, bRaw: string): number {
+  const a = aRaw ?? ''
+  const b = bRaw ?? ''
+  if (a === b) return 0
+  if (Math.abs(a.length - b.length) > 1) return 2
+  const m = a.length
+  const n = b.length
+  const dp: number[][] = Array.from({ length: m + 1 }, (_, i) => {
+    const row = new Array<number>(n + 1).fill(0)
+    row[0] = i
+    return row
+  })
+  for (let j = 0; j <= n; j++) dp[0][j] = j
+  for (let i = 1; i <= m; i++) {
+    let rowMin = dp[i][0]
+    for (let j = 1; j <= n; j++) {
+      const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1
+      let v = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a.charCodeAt(i - 1) === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === b.charCodeAt(j - 1)) {
+        v = Math.min(v, dp[i - 2][j - 2] + 1)
+      }
+      dp[i][j] = v
+      if (v < rowMin) rowMin = v
+    }
+    if (rowMin > 2) return 2
+  }
+  const d = dp[m][n]
+  return d <= 1 ? d : 2
+}
+
+/** Компактный стоп-лист частых слов (чтобы опечатки форм имён не цепляли наречия/местоимения). */
+export const RENAME_TYPO_STOP: readonly string[] = [
+  'это', 'этот', 'эта', 'эти', 'этот', 'когда', 'потом', 'затем', 'чтобы', 'снова', 'только', 'просто',
+  'может', 'наверное', 'конечно', 'хорошо', 'пожалуйста', 'спасибо', 'всегда', 'никогда', 'теперь', 'здесь',
+  'там', 'тут', 'очень', 'будто', 'словно', 'между', 'через', 'после', 'перед', 'около', 'возле',
+  'кажется', 'сказал', 'сказала', 'сказали', 'ответил', 'ответила', 'спросил', 'спросила', 'подумал', 'подумала',
+  'знаю', 'знать', 'видел', 'видела', 'смотрел', 'смотрела', 'стоял', 'стояла', 'идти', 'книга',
+]
+
+export interface TypoOccurrence {
+  chapterId: string
+  chapterTitle: string
+  pos: number
+  snippet: string
+}
+
+export interface TypoCandidateGroup {
+  token: string
+  form: string
+  count: number
+  occurrences: TypoOccurrence[]
+}
+
+export type TypoSource = string | { id: string; title?: string; name?: string; content?: string }[]
+
+/**
+ * Поиск опечаток по формам карточки: токены длины >=4 с расстоянием Даммерау ≤1 до одной из форм,
+ * не равные формам, не входящие в excludeForms/стоп-лист/формы других сущностей.
+ * Группы {token, form, count, occurrences[{chapterId, chapterTitle, pos, snippet}]}, sort count desc, cap 50.
+ */
+export function collectTypoCandidates(
+  source: TypoSource,
+  forms: readonly string[],
+  excludeForms: readonly string[] = [],
+  opts?: { stoplist?: readonly string[]; chapterId?: string; chapterTitle?: string; cap?: number; maxOccurrences?: number },
+): TypoCandidateGroup[] {
+  const chapters =
+    typeof source === 'string'
+      ? [{ id: opts?.chapterId ?? '', title: opts?.chapterTitle ?? '', content: source }]
+      : (source ?? []).map((c) => ({ id: c.id ?? '', title: c.title ?? c.name ?? '', content: c.content ?? '' }))
+
+  const normFormsSet = new Set<string>()
+  const cleanForms: { raw: string; norm: string }[] = []
+  for (const fRaw of forms ?? []) {
+    const raw = (fRaw ?? '').trim()
+    if (!raw) continue
+    const norm = normalizeYo(raw.toLowerCase())
+    if (!norm || normFormsSet.has(norm)) continue
+    normFormsSet.add(norm)
+    cleanForms.push({ raw, norm })
+  }
+  if (cleanForms.length === 0) return []
+
+  const skipNorm = new Set<string>()
+  for (const s of [...(excludeForms ?? []), ...(opts?.stoplist ?? []), ...RENAME_TYPO_STOP]) {
+    const n = normalizeYo(String(s ?? '').trim().toLowerCase())
+    if (n) skipNorm.add(n)
+  }
+
+  // Группы по нормализованному токену — одна целевая форма на токен (первая подходящая из forms).
+  const groupsMap = new Map<string, TypoCandidateGroup>()
+  const maxOcc = opts?.maxOccurrences ?? 12
+
+  for (const ch of chapters) {
+    const text = ch.content || ''
+    if (!text) continue
+    const re = /[\p{L}]+(?:-[\p{L}]+)*/gu
+    let m: RegExpExecArray | null
+    while ((m = re.exec(text)) !== null) {
+      const tok = m[0]
+      if (tok.length < 4) continue
+      const tokNorm = normalizeYo(tok.toLowerCase())
+      if (normFormsSet.has(tokNorm) || skipNorm.has(tokNorm)) continue
+
+      let matchedForm: string | null = null
+      for (const cf of cleanForms) {
+        if (levenshtein1(tokNorm, cf.norm) <= 1) {
+          matchedForm = cf.raw
+          break
+        }
+      }
+      if (!matchedForm) continue
+
+      let grp = groupsMap.get(tokNorm)
+      if (!grp) {
+        grp = { token: tok, form: matchedForm, count: 0, occurrences: [] }
+        groupsMap.set(tokNorm, grp)
+      }
+      grp.count++
+      if (grp.occurrences.length < maxOcc) {
+        const pos = m.index
+        const before = text.slice(Math.max(0, pos - 32), pos)
+        const after = text.slice(pos + tok.length, Math.min(text.length, pos + tok.length + 32))
+        grp.occurrences.push({
+          chapterId: ch.id,
+          chapterTitle: ch.title,
+          pos,
+          snippet: `…${before}${tok}${after}…`,
+        })
+      }
+    }
+  }
+
+  const cap = opts?.cap ?? 50
+  return [...groupsMap.values()]
+    .sort((a, b) => b.count - a.count || (a.token.toLowerCase() < b.token.toLowerCase() ? -1 : a.token.toLowerCase() > b.token.toLowerCase() ? 1 : 0))
+    .slice(0, cap)
+}

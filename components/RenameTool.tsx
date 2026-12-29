@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation'
 import { Loader2, Lock, Replace, Undo2, X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import type { StrKey } from '@/lib/i18n'
-import { listEntitySourceForms, type RenameScope } from '@/lib/renameTool'
-import { getRenameSourceFormCounts, previewRenameEntity, renameEntityAcrossBook, restoreSnapshot } from '@/lib/actions'
+import { listEntitySourceForms, type RenameScope, type TypoCandidateGroup } from '@/lib/renameTool'
+import { getRenameSourceFormCounts, getRenameTypoSuggestions, previewRenameEntity, renameEntityAcrossBook, restoreSnapshot } from '@/lib/actions'
 import { usePremium } from './LicenseProvider'
 
 export type RenameEntityKind = 'character' | 'location'
@@ -97,6 +97,10 @@ export default function RenameTool({
   const router = useRouter()
   const { unlocked, open: openLicense } = usePremium('renameTool')
   const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState<'replace' | 'typos'>('replace')
+  const [typoGroups, setTypoGroups] = useState<TypoCandidateGroup[]>([])
+  const [typosLoading, setTyposLoading] = useState(false)
+  const [ignoredTypos, setIgnoredTypos] = useState<string[]>([])
   const [kind, setKind] = useState<RenameEntityKind>('character')
   const [entityId, setEntityId] = useState('')
   const [sourceForm, setSourceForm] = useState('')
@@ -136,6 +140,8 @@ export default function RenameTool({
       const chosen = detail.entityId && list.some((x) => x.id === detail.entityId) ? detail.entityId : list[0]?.id ?? ''
       const chosenEntity = list.find((x) => x.id === chosen)
       const initialForm = chosenEntity ? (listEntitySourceForms(chosenEntity)[0]?.value ?? '') : ''
+      setTab('replace')
+      setTypoGroups([])
       setKind(k)
       setEntityId(chosen)
       setSourceForm(initialForm)
@@ -251,6 +257,77 @@ export default function RenameTool({
       setBusy(null)
     }
   }, [busy, router, t, toast])
+  const showUndoToast = (snapshotId: string, text: string) => {
+    clearTimer()
+    setToast({ snapshotId, text, canUndo: true })
+    timerRef.current = setTimeout(() => {
+      setToast(null)
+      timerRef.current = null
+    }, UNDO_MS)
+  }
+
+  const loadTyposFor = useCallback((k: RenameEntityKind, id: string) => {
+    if (!id) return
+    setTyposLoading(true)
+    setErrorMsg('')
+    try {
+      const raw = localStorage.getItem(`wv-rename-ignore:${bookId}:${id}`)
+      const parsed = raw ? JSON.parse(raw) : []
+      setIgnoredTypos(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [])
+    } catch {
+      setIgnoredTypos([])
+    }
+    getRenameTypoSuggestions(bookId, k, id)
+      .then((res) => setTypoGroups(res))
+      .catch(() => {
+        setTypoGroups([])
+        setErrorMsg(t('renameErrGeneric'))
+      })
+      .finally(() => setTyposLoading(false))
+  }, [bookId, t])
+
+  const runTypoGo = (g: TypoCandidateGroup) => {
+    const occ = g.occurrences[0]
+    if (!occ) return
+    setOpen(false)
+    router.push(
+      `/book/${bookId}?tab=chapters&ch=${encodeURIComponent(occ.chapterId)}&q=${encodeURIComponent(g.token)}&pos=${occ.pos}`,
+    )
+  }
+
+  const runTypoFix = async (g: TypoCandidateGroup) => {
+    if (busy) return
+    if (!window.confirm(t('renameTypoConfirm', { token: g.token, form: g.form }))) return
+    setBusy('apply')
+    setErrorMsg('')
+    try {
+      const res = await renameEntityAcrossBook(bookId, kind, entityId, g.form, { sourceForm: g.token })
+      if (res.ok) {
+        setTypoGroups((prev) => prev.filter((x) => x.token !== g.token))
+        showUndoToast(res.snapshotId, t('renameDoneToast', { from: res.oldName, to: res.newName, n: res.total }))
+        router.refresh()
+      } else {
+        setErrorMsg(errText(res.error, t))
+      }
+    } catch {
+      setErrorMsg(t('renameErrGeneric'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const runTypoIgnore = (g: TypoCandidateGroup) => {
+    const next = [...new Set([...ignoredTypos, g.token.toLowerCase()])]
+    setIgnoredTypos(next)
+    try {
+      localStorage.setItem(`wv-rename-ignore:${bookId}:${entityId}`, JSON.stringify(next))
+    } catch {
+      /* localStorage недоступен — фильтр действует до перезагрузки */
+    }
+  }
+
+  const visibleTypos = typoGroups.filter((g) => !ignoredTypos.includes(g.token.toLowerCase()))
+
   if (!mounted || typeof document === 'undefined') return null
 
   const list = kind === 'location' ? locations : characters
@@ -284,6 +361,30 @@ export default function RenameTool({
               </button>
             </div>
 
+            <div className="flex items-center gap-1.5" data-rename-tabs="1">
+              <button
+                type="button"
+                className={`chip-btn ${tab === 'replace' ? 'chip-btn-active' : ''}`}
+                onClick={() => setTab('replace')}
+                data-rename-replace-tab="1"
+              >
+                {t('renameTabReplace')}
+              </button>
+              <button
+                type="button"
+                className={`chip-btn ${tab === 'typos' ? 'chip-btn-active' : ''}`}
+                onClick={() => {
+                  setTab('typos')
+                  loadTyposFor(kind, entityId)
+                }}
+                data-rename-typos-tab="1"
+              >
+                {t('renameTyposTab')}
+              </button>
+            </div>
+
+            {tab === 'replace' ? (
+            <>
             <div className="flex flex-wrap items-center gap-2">
               <select
                 className="input text-sm"
@@ -440,8 +541,6 @@ export default function RenameTool({
               </label>
             </div>
 
-            {errorMsg && <div className="text-xs text-red-600" data-rename-error="1">{errorMsg}</div>}
-
             <div className="flex items-center justify-between gap-2 pt-1">
               {busy === 'apply' ? (
                 <span className="text-xs flex items-center gap-1.5" data-rename-busy="1">
@@ -465,6 +564,94 @@ export default function RenameTool({
                 </button>
               </div>
             </div>
+            </>
+            ) : (
+            <>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className="input text-sm"
+                style={{ width: 'auto' }}
+                value={kind}
+                onChange={(e) => {
+                  const k = e.target.value === 'location' ? 'location' : 'character'
+                  const firstEnt = (k === 'location' ? locations : characters)[0]
+                  const nextId = firstEnt?.id ?? ''
+                  setKind(k)
+                  setEntityId(nextId)
+                  setPreview(null)
+                  loadTyposFor(k, nextId)
+                }}
+                data-rename-typo-kind-select="1"
+              >
+                <option value="character">{t('renameKindCharacter')}</option>
+                <option value="location">{t('renameKindLocation')}</option>
+              </select>
+              <select
+                className="input text-sm flex-1"
+                style={{ minWidth: 180 }}
+                value={entityId}
+                onChange={(e) => {
+                  const id = e.target.value
+                  setEntityId(id)
+                  loadTyposFor(kind, id)
+                }}
+                data-rename-typo-entity-select="1"
+              >
+                <option value="" disabled>{t('renameEntityLabel')}</option>
+                {list.map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="text-[11px]" style={{ color: 'var(--soft)' }}>{t('renameTyposHint')}</div>
+
+            {typosLoading ? (
+              <div className="text-xs flex items-center gap-2" style={{ color: 'var(--soft)' }} data-rename-typos-loading="1">
+                <Loader2 size={14} className="animate-spin" /> {t('renameTyposLoading')}
+              </div>
+            ) : visibleTypos.length === 0 ? (
+              <div className="text-xs" style={{ color: 'var(--soft)' }} data-rename-typos-empty="1">{t('renameTyposEmpty')}</div>
+            ) : (
+              <div className="flex flex-col gap-1.5" data-rename-typos-list="1" style={{ maxHeight: 340, overflowY: 'auto' }}>
+                {visibleTypos.map((g) => (
+                  <div key={g.token} className="card p-2 flex flex-col gap-1.5" data-rename-typo-row={g.token}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-sm">
+                        <span className="font-semibold">{g.token}</span>
+                        <span className="text-xs" style={{ color: 'var(--soft)' }}> ×{g.count} → </span>
+                        <span className="font-semibold">{g.form}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => runTypoGo(g)} data-rename-typo-go="1">
+                          {t('renameTypoGo')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={Boolean(busy)}
+                          onClick={() => runTypoFix(g)}
+                          data-rename-typo-fix="1"
+                        >
+                          {t('renameTypoFix')}
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => runTypoIgnore(g)} data-rename-typo-ignore="1">
+                          {t('renameTypoIgnore')}
+                        </button>
+                      </div>
+                    </div>
+                    {g.occurrences[0] && (
+                      <div className="text-[11px] truncate" style={{ color: 'var(--soft)' }} title={g.occurrences[0].snippet}>
+                        {g.occurrences[0].chapterTitle || t('chUntitled')} · {g.occurrences[0].snippet}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            </>
+            )}
+
+            {errorMsg && <div className="text-xs text-red-600" data-rename-error="1">{errorMsg}</div>}
           </div>
         </div>
       )}

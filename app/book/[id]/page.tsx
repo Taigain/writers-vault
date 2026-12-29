@@ -6,7 +6,7 @@ import TimelineSection from '@/components/TimelineSection'
 import GraphCloud from '@/components/GraphCloud'
 import BookPassport from '@/components/BookPassport'
 import ChapterEditor from '@/components/ChapterEditor'
-import TextAnalysisPanel from '@/components/TextAnalysisPanel'
+
 import SplitViewHost from '@/components/SplitViewHost'
 import { SplitViewProvider } from '@/components/SplitViewContext'
 import DeleteButton from '@/components/DeleteButton'
@@ -52,8 +52,6 @@ import {
   importChaptersFromDocx,
   importChaptersFromFb2,
   getScenes,
-  getAnalysisIgnored,
-  getDismissedSuggestions,
   readImageField,
 } from '@/lib/actions'
 import CharactersRegistry from '@/components/CharactersRegistry'
@@ -109,8 +107,6 @@ export default async function BookPage({
   const dictRows = await getDict(id)
   const dictUsage = await getDictUsage(id)
   const scenes = await getScenes(id)
-  const analysisIgnored = await getAnalysisIgnored(id)
-  const analysisDismissed = await getDismissedSuggestions(id)
   const splitForms = (raw: unknown): string[] =>
     raw ? String(raw).split(',').map((a) => a.trim()).filter(Boolean) : []
   const analysisEntities = [
@@ -184,14 +180,6 @@ export default async function BookPage({
           </form>
         </div>
       </div>
-      <TextAnalysisPanel
-        bookId={id}
-        content={chapters.map((c) => c.content).join('\n\n')}
-        entities={analysisEntities}
-        ignored={analysisIgnored}
-        dismissed={analysisDismissed}
-        characters={characters.map((c) => ({ id: c.id, name: c.name }))}
-      />
       {chapters.length === 0 && (
         <div className="card p-10 text-center text-sm" style={{ color: 'var(--soft)' }}>
           {tr(lang, 'pgChaptersEmpty')}

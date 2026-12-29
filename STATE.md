@@ -49,6 +49,17 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Скрыта панель анализа со страницы глав; вкладка «Возможные ошибки» в переименовании (№148, 1.7.6, Pro):**
+  `<TextAnalysisPanel>` убран из `app/book/[id]/page.tsx` (сам компонент и тесты сохранены, ключи i18n
+  не удалены); `EntityHighlightLayer` остаётся смонтированным в `ChapterEditor` (подсветка по умолчанию
+  выключена, тумблера панели нет). Упоминания по формам — через «Найти упоминания» в карточках.
+  В `lib/renameTool.ts`: `levenshtein1` (Даммерау ≤1 с ранним выходом) и `collectTypoCandidates`
+  (токены ≥4 букв на расстоянии ≤1 к формам карточки, исключая формы других сущностей и стоп-слова,
+  sort count desc, cap 50); серверный read-only `getRenameTypoSuggestions`. В `RenameTool` вкладки
+  «Замена» (`data-rename-replace-tab`) и «Возможные ошибки» (`data-rename-typos-tab`): строки
+  «токен ×N → форма», «Перейти» (`?tab=chapters&ch=…&q=…&pos=…` — скролл и выделение), «Заменить»
+  (confirm → `opts.sourceForm=token` → тост Undo 10 с, имя сущности не меняется) и «Игнорировать»
+  (localStorage `wv-rename-ignore:<bookId>:<entityId>`). Документы и unit-тесты в том же коммите.
 - **Поиск и замена: вход из карточек, источник — конкретная форма (№147, версия 1.7.6, Pro):**
   кнопка тулбара книги (`RenameToolTriggerButton`) удалена — вход только из карточек персонажа и
   локации (`wv-rename-open` с префиллом, хост `<RenameTool>` остаётся на странице книги).

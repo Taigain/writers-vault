@@ -19,7 +19,7 @@ import { appendSceneBlock, joinInteriors, mergeSceneBlocks, parseSceneBlocks, sp
 import { parseWorldMap, validateWorldMap, type WorldMapData } from './worldmap'
 import { buildFormSet, findFormMentions, snippetAround } from './characterForms'
 import { isLocationType, parseLocationType, canBeParentOf } from './locationTypes'
-import { applyRenameToText, buildRenamePairs, buildFormRenamePairs, countFormsWithScan, scanBookOccurrences, scanFieldsForScope, type RenameScope } from './renameTool'
+import { applyRenameToText, buildRenamePairs, buildFormRenamePairs, collectTypoCandidates, countFormsWithScan, listEntitySourceForms, scanBookOccurrences, scanFieldsForScope, type RenameScope, type TypoCandidateGroup } from './renameTool'
 import { normalizeYo } from './morph'
 
 const validRole = (role: string): string =>
@@ -1986,6 +1986,32 @@ export async function getRenameSourceFormCounts(
   await schemaReady
   const corpus = (await loadRenameCorpus(bookId)) as unknown as Parameters<typeof scanBookOccurrences>[0]
   return countFormsWithScan(corpus, forms.slice(0, 80))
+}
+
+/** Read-only кандидаты опечаток по формам карточки (токены длины ≥4 на расстоянии ≤1, кроме форм других сущностей). */
+export async function getRenameTypoSuggestions(
+  bookId: string,
+  kind: RenameKind,
+  entityId: string,
+): Promise<TypoCandidateGroup[]> {
+  await schemaReady
+  if (kind !== 'character' && kind !== 'location') return []
+  const card =
+    kind === 'character'
+      ? await prisma.character.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true, aliases: true, nicknames: true, nameForms: true } })
+      : await prisma.location.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true } })
+  if (!card) return []
+
+  const forms = listEntitySourceForms(card).map((f) => f.value)
+  const [otherChars, otherLocs, chapters] = await Promise.all([
+    prisma.character.findMany({ where: { bookId, id: { not: entityId } }, select: { name: true, aliases: true, nicknames: true, nameForms: true } }),
+    prisma.location.findMany({ where: { bookId, id: { not: entityId } }, select: { name: true } }),
+    prisma.chapter.findMany({ where: { bookId }, orderBy: { order: 'asc' }, select: { id: true, title: true, content: true } }),
+  ])
+  const excludeForms: string[] = []
+  for (const c of otherChars) for (const f of listEntitySourceForms(c)) excludeForms.push(f.value)
+  for (const l of otherLocs) excludeForms.push(l.name)
+  return collectTypoCandidates(chapters, forms, excludeForms)
 }
 
 async function takeRenameSnapshot(bookId: string, label: string): Promise<string> {
