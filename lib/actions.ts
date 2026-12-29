@@ -19,7 +19,8 @@ import { appendSceneBlock, joinInteriors, mergeSceneBlocks, parseSceneBlocks, sp
 import { parseWorldMap, validateWorldMap, type WorldMapData } from './worldmap'
 import { buildFormSet, findFormMentions, snippetAround } from './characterForms'
 import { isLocationType, parseLocationType, canBeParentOf } from './locationTypes'
-import { applyRenameToText, buildRenamePairs, scanBookOccurrences, scanFieldsForScope, type RenameScope } from './renameTool'
+import { applyRenameToText, buildRenamePairs, buildFormRenamePairs, countFormsWithScan, scanBookOccurrences, scanFieldsForScope, type RenameScope } from './renameTool'
+import { normalizeYo } from './morph'
 
 const validRole = (role: string): string =>
   ROLES.some((r) => r.key === role) ? role : 'secondary'
@@ -1953,15 +1954,19 @@ export async function previewRenameEntity(
   kind: RenameKind,
   entityId: string,
   newName: string,
+  opts?: { sourceForm?: string | null },
 ): Promise<RenamePreviewResult> {
   await schemaReady
   const entity = await getRenameEntity(bookId, kind, entityId)
   if (entity.error) return { ok: false, error: entity.error }
   const next = (newName ?? '').trim()
+  const source = (opts?.sourceForm ?? '').trim()
   if (!next) return { ok: false, error: 'empty_name' }
-  if (next === entity.name.trim()) return { ok: false, error: 'same_name' }
+  if (source ? normalizeYo(next) === normalizeYo(source) : next === entity.name.trim()) {
+    return { ok: false, error: 'same_name' }
+  }
 
-  const pairs = buildRenamePairs(entity.name, next)
+  const pairs = source ? buildFormRenamePairs(source, next) : buildRenamePairs(entity.name, next)
   const corpus = (await loadRenameCorpus(bookId)) as unknown as Parameters<typeof scanBookOccurrences>[0]
   const groups = scanBookOccurrences(corpus, pairs)
   const counts = emptyScopeCounts()
@@ -1970,7 +1975,17 @@ export async function previewRenameEntity(
     counts[g.scope] += g.count
     total += g.count
   }
-  return { ok: true, oldName: entity.name, newName: next, total, counts, groups }
+  return { ok: true, oldName: source || entity.name, newName: next, total, counts, groups }
+}
+
+/** Счётчики вхождений для чипов «Что ищем» — read-only, один загруз корпуса, scanBookOccurrences по каждой форме. */
+export async function getRenameSourceFormCounts(
+  bookId: string,
+  forms: string[],
+): Promise<Record<string, number>> {
+  await schemaReady
+  const corpus = (await loadRenameCorpus(bookId)) as unknown as Parameters<typeof scanBookOccurrences>[0]
+  return countFormsWithScan(corpus, forms.slice(0, 80))
 }
 
 async function takeRenameSnapshot(bookId: string, label: string): Promise<string> {
@@ -2017,16 +2032,21 @@ export async function renameEntityAcrossBook(
   kind: RenameKind,
   entityId: string,
   newName: string,
+  opts?: { sourceForm?: string | null },
 ): Promise<RenameApplyResult> {
   await schemaReady
   const entity = await getRenameEntity(bookId, kind, entityId)
   if (entity.error) return { ok: false, error: entity.error }
   const next = (newName ?? '').trim()
+  const source = (opts?.sourceForm ?? '').trim()
   if (!next) return { ok: false, error: 'empty_name' }
-  if (next === entity.name.trim()) return { ok: false, error: 'same_name' }
+  if (source ? normalizeYo(next) === normalizeYo(source) : next === entity.name.trim()) {
+    return { ok: false, error: 'same_name' }
+  }
 
-  const snapshotId = await takeRenameSnapshot(bookId, `Переименование: ${entity.name} → ${next}`)
-  const pairs = buildRenamePairs(entity.name, next)
+  const snapshotId = await takeRenameSnapshot(bookId, `Переименование: ${source || entity.name} → ${next}`)
+  const pairs = source ? buildFormRenamePairs(source, next) : buildRenamePairs(entity.name, next)
+  const renameMainName = !source || normalizeYo(source) === normalizeYo(entity.name)
   const corpus = (await loadRenameCorpus(bookId)) as unknown as Record<RenameScope, Record<string, unknown>[]>
   const groups = scanBookOccurrences(corpus as unknown as Parameters<typeof scanBookOccurrences>[0], pairs)
   const counts = emptyScopeCounts()
@@ -2047,12 +2067,12 @@ export async function renameEntityAcrossBook(
         const val = row[field]
         if (typeof val !== 'string' || !val) continue
         let updated = applyRenameToText(val, pairs)
-        if (field === 'aliases') {
+        if (field === 'aliases' || field === 'nameForms' || field === 'nicknames') {
           updated = updated.split(',').map((s) => s.trim()).filter(Boolean).join(', ')
         }
         if (updated !== val) patch[field] = updated
       }
-      if (id === entityId) patch.name = next
+      if (id === entityId && renameMainName) patch.name = next
       if (Object.keys(patch).length === 0) continue
       if (scope === 'chapters') ops.push(prisma.chapter.updateMany({ where: { id }, data: patch }))
       else if (scope === 'characters') ops.push(prisma.character.updateMany({ where: { id }, data: patch }))
@@ -2069,7 +2089,7 @@ export async function renameEntityAcrossBook(
   } catch {
     // Вне HTTP-контекста Next (автономный вызов) static generation store отсутствует — пропускаем инвалидацию.
   }
-  return { ok: true, snapshotId, counts, total, oldName: entity.name, newName: next }
+  return { ok: true, snapshotId, counts, total, oldName: source || entity.name, newName: next }
 }
 
 // --- NOTES ---

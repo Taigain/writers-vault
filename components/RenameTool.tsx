@@ -6,15 +6,16 @@ import { useRouter } from 'next/navigation'
 import { Loader2, Lock, Replace, Undo2, X } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import type { StrKey } from '@/lib/i18n'
-import type { RenameScope } from '@/lib/renameTool'
-import { previewRenameEntity, renameEntityAcrossBook, restoreSnapshot } from '@/lib/actions'
+import { listEntitySourceForms, type RenameScope } from '@/lib/renameTool'
+import { getRenameSourceFormCounts, previewRenameEntity, renameEntityAcrossBook, restoreSnapshot } from '@/lib/actions'
 import { usePremium } from './LicenseProvider'
 
 export type RenameEntityKind = 'character' | 'location'
 
-type NameOption = { id: string; name: string }
+type NameOption = { id: string; name: string; aliases?: string | null; nicknames?: string | null; nameForms?: string | null }
 type PreviewOk = Extract<Awaited<ReturnType<typeof previewRenameEntity>>, { ok: true }>
 
+const ALL_FORMS = '__all__'
 const RENAME_EVENT = 'wv-rename-open'
 const UNDO_MS = 10_000
 
@@ -37,35 +38,6 @@ function errText(code: string | undefined, t: (k: StrKey) => string): string {
   if (code === 'same_name') return t('renameErrSame')
   if (code === 'entity_not_found' || code === 'invalid_kind') return t('renameErrNotFound')
   return t('renameErrGeneric')
-}
-
-/** Кнопка тулбара книги: state1 — скрыта; free — кнопка есть, но locked (замок+Pro → LicenseDialog); Pro — открывает модалку. */
-export function RenameToolTriggerButton({ bookId }: { bookId: string }) {
-  const { t } = useLang()
-  const { shown, unlocked, open: openLicense } = usePremium('renameTool')
-  if (!shown) return null
-  if (!unlocked) {
-    return (
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
-        title={t('renameUpsell')}
-        onClick={() => openLicense()}
-        data-rename-open="1"
-        data-rename-locked="1"
-        data-rename-book={bookId}
-      >
-        <Lock size={13} />
-        <span>{t('renameOpen')}</span>
-        <span className="chip text-[10px]">Pro</span>
-      </button>
-    )
-  }
-  return (
-    <button type="button" className="btn btn-ghost btn-sm" onClick={() => emitRenameOpen({})} data-rename-open="1" data-rename-book={bookId}>
-      <Replace size={13} /> {t('renameOpen')}
-    </button>
-  )
 }
 
 /** Кнопка входа «Переименовать везде» в карточках персонажа/локации (префилл сущности через событие). */
@@ -127,6 +99,8 @@ export default function RenameTool({
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<RenameEntityKind>('character')
   const [entityId, setEntityId] = useState('')
+  const [sourceForm, setSourceForm] = useState('')
+  const [formCounts, setFormCounts] = useState<Record<string, number>>({})
   const [newName, setNewName] = useState('')
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState<'preview' | 'apply' | 'undo' | null>(null)
@@ -160,8 +134,12 @@ export default function RenameTool({
       const k: RenameEntityKind = detail.kind === 'location' ? 'location' : 'character'
       const list = k === 'location' ? locations : characters
       const chosen = detail.entityId && list.some((x) => x.id === detail.entityId) ? detail.entityId : list[0]?.id ?? ''
+      const chosenEntity = list.find((x) => x.id === chosen)
+      const initialForm = chosenEntity ? (listEntitySourceForms(chosenEntity)[0]?.value ?? '') : ''
       setKind(k)
       setEntityId(chosen)
+      setSourceForm(initialForm)
+      setFormCounts({})
       setNewName('')
       setAgree(false)
       setPreview(null)
@@ -171,6 +149,28 @@ export default function RenameTool({
     window.addEventListener(RENAME_EVENT, onOpen)
     return () => window.removeEventListener(RENAME_EVENT, onOpen)
   }, [characters, locations, openLicense, unlocked])
+
+  // Счётчики вхождений форм выбранной сущности (серверный read-only подсчёт по scanBookOccurrences).
+  const activeList = kind === 'location' ? locations : characters
+  const activeEntity = activeList.find((x) => x.id === entityId)
+  const sourceFormsKey = activeEntity
+    ? listEntitySourceForms(activeEntity).map((f) => f.value).join('\u0000')
+    : ''
+  useEffect(() => {
+    if (!open || !sourceFormsKey) return
+    let alive = true
+    const forms = sourceFormsKey.split('\u0000')
+    getRenameSourceFormCounts(bookId, forms)
+      .then((res) => {
+        if (alive) setFormCounts(res)
+      })
+      .catch(() => {
+        /* счётчики не блокируют предпросмотр */
+      })
+    return () => {
+      alive = false
+    }
+  }, [bookId, open, sourceFormsKey])
 
   useEffect(() => {
     if (!open) return
@@ -188,7 +188,8 @@ export default function RenameTool({
     setBusy('preview')
     setErrorMsg('')
     try {
-      const res = await previewRenameEntity(bookId, kind, entityId, newName)
+      const opts = sourceForm && sourceForm !== ALL_FORMS ? { sourceForm } : undefined
+      const res = await previewRenameEntity(bookId, kind, entityId, newName, opts)
       if (res.ok) setPreview(res)
       else {
         setPreview(null)
@@ -199,14 +200,15 @@ export default function RenameTool({
     } finally {
       setBusy(null)
     }
-  }, [bookId, entityId, kind, newName, t])
+  }, [bookId, entityId, kind, newName, sourceForm, t])
 
   const runApply = useCallback(async () => {
     if (!agree || !preview || busy) return
     setBusy('apply')
     setErrorMsg('')
     try {
-      const res = await renameEntityAcrossBook(bookId, kind, entityId, newName)
+      const opts = sourceForm && sourceForm !== ALL_FORMS ? { sourceForm } : undefined
+      const res = await renameEntityAcrossBook(bookId, kind, entityId, newName, opts)
       if (res.ok) {
         clearTimer()
         setOpen(false)
@@ -231,7 +233,7 @@ export default function RenameTool({
     } finally {
       setBusy(null)
     }
-  }, [agree, busy, bookId, entityId, kind, newName, preview, router, t])
+  }, [agree, busy, bookId, entityId, kind, newName, preview, router, sourceForm, t])
 
   const runUndo = useCallback(async () => {
     if (!toast?.snapshotId || busy) return
@@ -289,8 +291,11 @@ export default function RenameTool({
                 value={kind}
                 onChange={(e) => {
                   const k = e.target.value === 'location' ? 'location' : 'character'
+                  const firstEnt = (k === 'location' ? locations : characters)[0]
                   setKind(k)
-                  setEntityId((k === 'location' ? locations : characters)[0]?.id ?? '')
+                  setEntityId(firstEnt?.id ?? '')
+                  setSourceForm(firstEnt ? (listEntitySourceForms(firstEnt)[0]?.value ?? '') : '')
+                  setFormCounts({})
                   setPreview(null)
                   setAgree(false)
                 }}
@@ -304,7 +309,11 @@ export default function RenameTool({
                 style={{ minWidth: 180 }}
                 value={entityId}
                 onChange={(e) => {
-                  setEntityId(e.target.value)
+                  const id = e.target.value
+                  const ent = list.find((x) => x.id === id)
+                  setEntityId(id)
+                  setSourceForm(ent ? (listEntitySourceForms(ent)[0]?.value ?? '') : '')
+                  setFormCounts({})
                   setPreview(null)
                   setAgree(false)
                 }}
@@ -316,7 +325,53 @@ export default function RenameTool({
                 ))}
               </select>
             </div>
+            {activeEntity && (
+              <div className="flex flex-col gap-2" data-rename-source="1">
+                <div className="text-xs font-semibold">{t('renameSource')}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {listEntitySourceForms(activeEntity).map((sf) => {
+                    const active = sourceForm === sf.value
+                    return (
+                      <button
+                        key={sf.value}
+                        type="button"
+                        className={`chip-btn ${active ? 'chip-btn-active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          setSourceForm(sf.value)
+                          setPreview(null)
+                          setAgree(false)
+                        }}
+                        data-rename-source-form={sf.value}
+                        data-count={formCounts[sf.value] ?? -1}
+                      >
+                        <span>{sf.value}</span>
+                        <span className="chip text-[10px]">{formCounts[sf.value] ?? '…'}</span>
+                      </button>
+                    )
+                  })}
+                  <button
+                    type="button"
+                    className={`chip-btn ${sourceForm === ALL_FORMS ? 'chip-btn-active' : ''}`}
+                    aria-pressed={sourceForm === ALL_FORMS}
+                    onClick={() => {
+                      setSourceForm(ALL_FORMS)
+                      setPreview(null)
+                      setAgree(false)
+                    }}
+                    data-rename-source-all="1"
+                  >
+                    {t('renameSourceAll')}
+                  </button>
+                </div>
+                <div className="text-[11px]" style={{ color: 'var(--soft)' }}>{t('renameFormsHint')}</div>
+              </div>
+            )}
+
             <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--soft)' }}>
+              <span className="font-semibold" data-rename-looking-for="1">
+                {sourceForm === ALL_FORMS ? t('renameSourceAll') : t('renameLookingFor', { form: sourceForm || activeEntity?.name || '' })}
+              </span>
               <span>{t('renameNewNameLabel')}</span>
               <input
                 className="input"

@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildRenamePairs, applyRenameToText, scanBookOccurrences } from '../lib/renameTool.ts'
+import {
+  buildRenamePairs,
+  applyRenameToText,
+  scanBookOccurrences,
+  listEntitySourceForms,
+  buildFormRenamePairs,
+  countFormsWithScan,
+  countFormOccurrencesInBook,
+} from '../lib/renameTool.ts'
+import { readFileSync } from 'node:fs'
 import { forwardForms } from '../lib/morph.ts'
 
 test('rename: падежные формы по индексам forwardForms(old) → forwardForms(new)', () => {
@@ -90,4 +99,76 @@ test('rename: scanBookOccurrences группирует по scope/id/field с co
   // samples не содержат пустых сниппетов и короче контекста.
   const ch1 = groups.find((g) => g.scope === 'chapters' && g.id === 'ch2' && g.field === 'content')
   assert.ok(ch1 && ch1.count === 4, '4 вхождения в content')
+})
+
+test('rename source forms: полное имя + aliases + nicknames + nameForms с дедупом по нормализации', () => {
+  const forms = listEntitySourceForms({
+    name: 'Мария',
+    aliases: 'Маша, Мария ,  Машенька',
+    nicknames: 'Солнечная,Маша',
+    nameForms: 'Марии,Марию',
+  })
+  assert.deepEqual(
+    forms.map((f) => f.value),
+    ['Мария', 'Маша', 'Машенька', 'Солнечная', 'Марии', 'Марию'],
+  )
+  assert.equal(forms[0].kind, 'name')
+  assert.equal(forms[1].kind, 'alias')
+  assert.equal(forms[3].kind, 'nickname')
+  assert.equal(forms[4].kind, 'form')
+
+  // Локация — только название (и варианты, если переданы).
+  assert.deepEqual(listEntitySourceForms({ name: 'Хогвартс' }), [{ value: 'Хогвартс', kind: 'name' }])
+  assert.deepEqual(listEntitySourceForms({ name: '', aliases: 'Волк' }), [{ value: 'Волк', kind: 'alias' }])
+})
+
+test('rename single form: пары только case-варианты выбранной формы (без падежей), режим всех форм — прежний', () => {
+  const single = buildFormRenamePairs('Марию', 'Анну')
+  assert.ok(single.every((p) => p.from.toLowerCase() === 'марию'), 'только источник «Марию»')
+  assert.ok(single.some((p) => p.from === 'Марию' && p.to === 'Анну'))
+  assert.deepEqual(buildFormRenamePairs('Марию', 'Марию'), [])
+  assert.deepEqual(buildFormRenamePairs('', 'Анну'), [])
+
+  // Замена одной формы НЕ трогает остальные падежи и другие слова с той же основой, сохраняет регистр и границы.
+  const text = 'Мария встретила Марию и Мариюшку. Для Марии: МАРИЮ, марию.'
+  const afterSingle = applyRenameToText(text, buildFormRenamePairs('Марию', 'Анну'))
+  assert.equal(afterSingle, 'Мария встретила Анну и Мариюшку. Для Марии: АННУ, анну.')
+
+  // Режим всех форм — прежний buildRenamePairs: падежи тоже заменяются.
+  const allPairs = buildRenamePairs('Мария', 'Анна')
+  const afterAll = applyRenameToText(text, allPairs)
+  assert.equal(afterAll, 'Анна встретила Анну и Мариюшку. Для Анны: АННУ, анну.')
+})
+
+test('rename source counts: счётчики форм через scanBookOccurrences по каждой форме отдельно', () => {
+  const bookData = {
+    chapters: [
+      { id: 'c1', title: 'Глава Маши', content: 'Мария встретила Машу. Маша спешила к Марии. МАРИЯ звала Машу.' },
+      { id: 'c2', title: 'Маша идёт', content: 'Солнечная и Машенька говорили о Маше.' },
+    ],
+    characters: [{ id: 'p1', name: 'Маша', bio: 'Мария любит Машу' }],
+  }
+  const forms = ['Мария', 'Маша', 'Солнечная', 'НетТакого']
+  const counts = countFormsWithScan(bookData, forms)
+  assert.equal(counts['Мария'], 3, 'только поверхность «Мария» (Мария, МАРИЯ, Мария в bio); «Марии» не считается')
+  assert.equal(counts['Маша'], 3, 'только поверхность «Маша»; «Машу»/«Маши»/«Маше»/«Машенька» не считаются')
+  assert.equal(counts['Солнечная'], 1)
+  assert.equal(counts['НетТакого'], 0)
+  assert.equal(countFormOccurrencesInBook(bookData, 'Мария'), counts['Мария'])
+  // Повтор в массиве форм не считается дважды, порядок ключей детерминирован.
+  assert.deepEqual(Object.keys(countFormsWithScan(bookData, ['Маша', 'Мария', 'Маша'])), ['Маша', 'Мария'])
+})
+
+test('rename entry points: кнопка тулбара удалена из page.tsx, хост модалки и блок источника на месте', () => {
+  const page = readFileSync('app/book/[id]/page.tsx', 'utf8')
+  assert.ok(!page.includes('RenameToolTriggerButton'), 'нет RenameToolTriggerButton в page.tsx')
+  assert.ok(page.includes('<RenameTool'), 'хост RenameTool смонтирован на странице книги')
+  assert.ok(page.includes("from '@/components/RenameTool'"), 'импорт хост-модалки RenameTool')
+
+  const ui = readFileSync('components/RenameTool.tsx', 'utf8')
+  assert.ok(!ui.includes('data-rename-open='), 'data-rename-open не выводится')
+  assert.ok(!ui.includes('RenameToolTriggerButton'), 'компонент триггера тулбара удалён')
+  for (const marker of ['data-rename-source=', 'renameLookingFor', 'renameSourceAll', 'data-rename-source-all=']) {
+    assert.ok(ui.includes(marker), 'маркер есть: ' + marker)
+  }
 })

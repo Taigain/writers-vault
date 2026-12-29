@@ -5,6 +5,7 @@
  * - scanBookOccurrences: группировка вхождений {scope, id, field, count, samples}.
  */
 import { forwardForms, normalizeYo } from './morph.ts'
+import { parseFormsList } from './characterForms.ts'
 
 export type RenamePair = { from: string; to: string }
 
@@ -218,4 +219,74 @@ export function scanBookOccurrences(bookData: RenameScanInput, pairs: RenamePair
     return sa !== sb ? sa - sb : a.id !== b.id ? (a.id < b.id ? -1 : 1) : a.field < b.field ? -1 : a.field > b.field ? 1 : 0
   })
   return out
+}
+
+export type SourceFormKind = 'name' | 'alias' | 'nickname' | 'form'
+
+export interface EntitySourceForm {
+  value: string
+  kind: SourceFormKind
+}
+
+/**
+ * Список конкретных форм сущности для источника замены: полное имя + варианты (aliases) +
+ * прозвища (nicknames) + заданные формы (nameForms). Дедуп по нормализации (lower, ё→е),
+ * первое исходное написание сохраняется. Для локации передаётся только { name } (и aliases, если есть).
+ */
+export function listEntitySourceForms(entity: {
+  name?: string | null
+  aliases?: string | null
+  nicknames?: string | null
+  nameForms?: string | null
+}): EntitySourceForm[] {
+  const out: EntitySourceForm[] = []
+  const seen = new Set<string>()
+  const push = (raw: string | null | undefined, kind: SourceFormKind) => {
+    const v = (raw ?? '').trim()
+    if (!v) return
+    const key = normalizeYo(v)
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ value: v, kind })
+  }
+  push(entity.name, 'name')
+  for (const a of parseFormsList(entity.aliases)) push(a, 'alias')
+  for (const n of parseFormsList(entity.nicknames)) push(n, 'nickname')
+  for (const f of parseFormsList(entity.nameForms)) push(f, 'form')
+  return out
+}
+
+/**
+ * Пары для замены ОДНОЙ выбранной формы: case-варианты источника → case-варианты замены
+ * (без падежного раскрытия forwardForms), longest-first, без пустых/тождественных пар.
+ */
+export function buildFormRenamePairs(sourceForm: string, replacement: string): RenamePair[] {
+  const o = (sourceForm ?? '').trim()
+  const n = (replacement ?? '').trim()
+  if (!o || !n || normalizeYo(o) === normalizeYo(n)) return []
+  const rows: RenamePair[] = [
+    { from: capWord(o), to: capWord(n) },
+    { from: lowerAll(o), to: lowerAll(n) },
+    { from: upperAll(o), to: upperAll(n) },
+  ]
+  rows.sort((a, b) => b.from.length - a.from.length || (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+  return rows
+}
+
+/** Счётчики вхождений форм через scanBookOccurrences по каждой форме отдельно (word-boundary, регистр-варианты). */
+export function countFormsWithScan(bookData: RenameScanInput, forms: readonly string[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const raw of forms ?? []) {
+    const f = (raw ?? '').trim()
+    if (!f || Object.prototype.hasOwnProperty.call(out, f)) continue
+    const groups = scanBookOccurrences(bookData ?? {}, buildFormRenamePairs(f, '__count_sentinel__'))
+    out[f] = groups.reduce((sum, g) => sum + g.count, 0)
+  }
+  return out
+}
+
+/** Подсчёт вхождений одной формы в книге (через scanBookOccurrences). */
+export function countFormOccurrencesInBook(bookData: RenameScanInput, form: string): number {
+  const f = (form ?? '').trim()
+  return f ? (countFormsWithScan(bookData, [f])[f] ?? 0) : 0
 }

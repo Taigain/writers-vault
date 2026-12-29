@@ -49,6 +49,15 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Поиск и замена: вход из карточек, источник — конкретная форма (№147, версия 1.7.6, Pro):**
+  кнопка тулбара книги (`RenameToolTriggerButton`) удалена — вход только из карточек персонажа и
+  локации (`wv-rename-open` с префиллом, хост `<RenameTool>` остаётся на странице книги).
+  В модалке блок «Что ищем» (`data-rename-source`) с чипами форм сущности (имя, aliases,
+  nicknames, nameForms) и счётчиками вхождений каждой формы через `scanBookOccurrences`, плюс
+  опция «Все формы имени (авто-сопоставление)». Выбор одной формы (`buildFormRenamePairs`) меняет
+  только эту форму (word-boundary, регистр-паттерн), метка `renameLookingFor` («Ищем: …»);
+  `entity.name` обновляется только при замене полного имени или в режиме «все формы». Undo — прежний
+  через снапшот. Документы (changelog 1.7.6, FAQ, feat_renameTool) в том же коммите; ре-тег `v1.7.6`.
 - **Поиск и замена: массовое переименование сущности (№146, версия 1.7.6, Pro):** ядро
   `lib/renameTool.ts` (`buildRenamePairs` по индексам `forwardForms` + регистровые варианты,
   `applyRenameToText` — один проход по границам слов с сохранением регистра, `scanBookOccurrences`
