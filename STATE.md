@@ -55,7 +55,8 @@
   confirm заменён на состояние `pendingAction` + `ConfirmDialog`: OK запускает прежний apply и
   Undo-тост, отмена закрывает только модалку подтверждения без побочных эффектов; Esc основной
   модалки блокируется, пока открыт confirm. i18n `confirmOk`/`confirmCancel` RU/EN, тесты и
-  internal changelog обновлены; ре-тег `v1.7.6`.
+  internal changelog обновлены; ре-тег `v1.7.6` выполнен на `05256f0` (`v1.7.5` не тронут,
+  `dist:win` exit 0, `latest.yml` `version: 1.7.6`).
 - **Скрыта панель анализа со страницы глав; вкладка «Возможные ошибки» в переименовании (№148, 1.7.6, Pro):**
   `<TextAnalysisPanel>` убран из `app/book/[id]/page.tsx` (сам компонент и тесты сохранены, ключи i18n
   не удалены); `EntityHighlightLayer` остаётся смонтированным в `ChapterEditor` (подсветка по умолчанию
