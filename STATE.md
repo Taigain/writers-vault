@@ -57,7 +57,9 @@
   наклоном `hashTilt(id)` ±1.2° и hover/focus `translateY(-6px)`; темы `paper`/`ivory` — светлое
   дерево, `dark` — `wood_dark.png` и глубокие тени. Ассеты автора `public/shelf/*.png` добавлены в git;
   начальный вид полки — `shelf` (выбор из `wv-home-view` сохраняется). Документы и
-  `tests/shelf-visual.test.ts` в том же коммите; ре-тег `v1.7.6`.
+  `tests/shelf-visual.test.ts` в том же коммите; ре-тег `v1.7.6` выполнен на `02b0c49` (`v1.7.5`
+  не тронут, `dist:win` exit 0, `latest.yml` `version: 1.7.6`, прод-SSR главной в 4 состояниях
+  `data-shelf-plank=1`, `data-book-spine=7`).
 - **ConfirmDialog для переименования (№149, 1.7.6):** новый `components/ConfirmDialog.tsx`
   (портал, общий стиль `.card`/`btn-primary`/`btn-ghost`, `zIndex: 1400`, `role="dialog"`/`aria-modal`,
   Esc и клик по оверлею — отмена, автофокус на подтверждении). В `RenameTool` нативный браузерный
