@@ -59,6 +59,8 @@
   и выезжает при подъёме книги (`6px`, `z-index: -1`, `#efe7d8`). Доска `border-radius: 10px` с
   end-grain торцами в `::after` (12px, `border-radius: inherit`); переменные и глубокие тени по темам.
   Ряды по 8 и слот «+» прежние. Документы и тесты `tests/shelf-visual.test.ts` в том же коммите.
+  Ре-тег неопубликованного `v1.7.6` выполнен на `da4dcbc` (`v1.7.5` не тронут, `dist:win` exit 0,
+  `latest.yml` `version: 1.7.6`, прод-SSR главной `data-shelf-material="cloth"` в 4 состояниях).
 - **Книжная полка: деревянные доски и объёмные корешки (№150, 1.7.6):** в `components/HomeView.tsx`
   полка сгруппирована в ряды по 8 корешков (`SHELF_ROW_SIZE`) + слот «+» на последнем/неполном ряду;
   под каждым рядом `.shelf-plank` (`data-shelf-plank="1"`), корешки `.book-spine` (`data-book-spine="1"`).
