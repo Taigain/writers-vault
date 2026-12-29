@@ -57,7 +57,9 @@
   `data-update-card` рендерится ниже строки 2 только при статусах `available`/`downloading`/
   `downloaded`/`error` (предикат `shouldRenderUpdateSettingsCard`); тост и бейдж сайдбара прежние.
   Осиротевшие ключи `updAvailable`/`updDownloaded` удалены парно RU/EN; внешних пунктов changelog
-  не добавлено (только internal). Тест — в `tests/sprint-polish.test.ts`; ре-тег `v1.7.6`.
+  не добавлено (только internal). Тест — в `tests/sprint-polish.test.ts`; ре-тег `v1.7.6` выполнен
+  на `f0587de` (`v1.7.5` не тронут, `dist:win` exit 0, `latest.yml` `version: 1.7.6`, прод-SSR
+  `/settings` в 4 состояниях `data-update-check=1`, `data-update-log=1`, `data-update-card=0`).
 - **Полка: натуральные материалы корешков (№151, 1.7.6):** на обёртке полки атрибут
   `data-shelf-material` и селект «Материал» в тулбаре (persist `localStorage` `wv-shelf-material`,
   i18n `shelfMaterial`/`shelfMatCloth`/`shelfMatLeather`/`shelfMatPaper`). Материалы:
