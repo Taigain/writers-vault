@@ -49,6 +49,16 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Полка: натуральные материалы корешков (№151, 1.7.6):** на обёртке полки атрибут
+  `data-shelf-material` и селект «Материал» в тулбаре (persist `localStorage` `wv-shelf-material`,
+  i18n `shelfMaterial`/`shelfMatCloth`/`shelfMatLeather`/`shelfMatPaper`). Материалы:
+  `cloth` (по умолчанию — широкий блик -10%/+6% на 0/12/50/88/100%, зерно `feTurbulence .9` opacity .06
+  multiply, вертикальный износ, радиус 3px, SpineDeco без двух металлических полос), `leather`
+  (-16%/+8% на 45%, зерно `.5`/.09, тиснение титула), `paper` (светлее, радиус 4px, без хабов,
+  постоянная кромка 3px). Торец страниц `::after` у cloth/leather скрыт в покое (`width: 0; opacity: 0`)
+  и выезжает при подъёме книги (`6px`, `z-index: -1`, `#efe7d8`). Доска `border-radius: 10px` с
+  end-grain торцами в `::after` (12px, `border-radius: inherit`); переменные и глубокие тени по темам.
+  Ряды по 8 и слот «+» прежние. Документы и тесты `tests/shelf-visual.test.ts` в том же коммите.
 - **Книжная полка: деревянные доски и объёмные корешки (№150, 1.7.6):** в `components/HomeView.tsx`
   полка сгруппирована в ряды по 8 корешков (`SHELF_ROW_SIZE`) + слот «+» на последнем/неполном ряду;
   под каждым рядом `.shelf-plank` (`data-shelf-plank="1"`), корешки `.book-spine` (`data-book-spine="1"`).

@@ -107,6 +107,8 @@ function mixHex(hex: string, target: string, amount: number): string {
 
 const SHELF_ROW_SIZE = 8
 
+type ShelfMaterial = 'cloth' | 'leather' | 'paper'
+
 const StatusIcon = ({ status, size }: { status: string; size: number }) =>
   status === 'active' ? (
     <PenLine size={size} />
@@ -173,6 +175,7 @@ export default function HomeView({
   // Полка — начальный вид для SSR главной; выбор пользователя из localStorage применяется на клиенте.
   const [view, setView] = useState<'shelf' | 'tiles'>('shelf')
   const [sort, setSort] = useState<'status' | 'genre' | 'series' | 'date'>('status')
+  const [material, setMaterial] = useState<ShelfMaterial>('cloth')
   const [addOpen, setAddOpen] = useState(false)
 
   useEffect(() => {
@@ -188,6 +191,26 @@ export default function HomeView({
   useEffect(() => {
     void sweepOnce()
   }, [])
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const m = localStorage.getItem('wv-shelf-material')
+        if (m === 'cloth' || m === 'leather' || m === 'paper') setMaterial(m)
+      } catch {
+        /* ignore */
+      }
+    })
+  }, [])
+
+  const switchMaterial = (m: ShelfMaterial) => {
+    setMaterial(m)
+    try {
+      localStorage.setItem('wv-shelf-material', m)
+    } catch {
+      /* ignore */
+    }
+  }
 
   const switchView = (v: 'shelf' | 'tiles') => {
     setView(v)
@@ -250,7 +273,21 @@ export default function HomeView({
           </div>
         </div>
       )}
-      <div className="flex justify-end items-center gap-2">
+      <div className="flex justify-end items-center gap-2 flex-wrap">
+          <label className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--soft)' }}>
+            <span>{t('shelfMaterial')}</span>
+            <select
+              className="input"
+              style={{ width: 148, height: 34, fontSize: 13, padding: '0 8px', boxSizing: 'border-box' }}
+              value={material}
+              onChange={(e) => switchMaterial(e.target.value as ShelfMaterial)}
+              data-shelf-material-select="1"
+            >
+              <option value="cloth">{t('shelfMatCloth')}</option>
+              <option value="leather">{t('shelfMatLeather')}</option>
+              <option value="paper">{t('shelfMatPaper')}</option>
+            </select>
+          </label>
           <select
             className="input"
             style={{ width: 260, height: 34, fontSize: 13, padding: '0 10px', boxSizing: 'border-box' }}
@@ -297,7 +334,7 @@ export default function HomeView({
       {view === 'tiles' ? (
         tiles
       ) : (
-        <div className="shelf-rows" data-shelf-rows={shelfRows.length}>
+        <div className="shelf-rows" data-shelf-rows={shelfRows.length} data-shelf-material={material}>
           {shelfRows.map((row, ri) => {
             const isLastRow = ri === shelfRows.length - 1
             return (
@@ -307,9 +344,21 @@ export default function HomeView({
                     const w = Math.max(46, Math.min(132, 46 + Math.round(26 * Math.sqrt(b.sheets))))
                     const tilt = hashTilt(b.id)
                     const bg = b.spineColor || STATUS_COLOR[b.status] || '#6b6257'
-                    const lightBg = mixHex(bg, '#ffffff', 0.24)
-                    const shadeBg = mixHex(bg, '#000000', 0.28)
-                    const fg = isDark(bg) ? '#f3ede4' : '#201c17'
+                    // Тона блика/тени материала: cloth -10%/+6% (мягко и широко), leather -16%/+8% (узкий блик).
+                    const lightBg =
+                      material === 'leather'
+                        ? mixHex(bg, '#ffffff', 0.08)
+                        : material === 'paper'
+                          ? mixHex(bg, '#ffffff', 0.08)
+                          : mixHex(bg, '#ffffff', 0.06)
+                    const shadeBg =
+                      material === 'leather'
+                        ? mixHex(bg, '#000000', 0.16)
+                        : material === 'paper'
+                          ? mixHex(bg, '#000000', 0.06)
+                          : mixHex(bg, '#000000', 0.1)
+                    const baseBg = material === 'paper' ? mixHex(bg, '#ffffff', 0.14) : bg
+                    const fg = isDark(baseBg) ? '#f3ede4' : '#201c17'
                     const tip =
                       b.title +
                       (genreLabel(b.genre) ? ' · ' + genreLabel(b.genre) : '') +
@@ -324,7 +373,7 @@ export default function HomeView({
                           {
                             width: w,
                             '--book-bg': bg,
-                            '--spine-base': bg,
+                            '--spine-base': baseBg,
                             '--spine-light': lightBg,
                             '--spine-shade': shadeBg,
                             '--tilt': `${tilt}deg`,
@@ -333,7 +382,7 @@ export default function HomeView({
                         title={tip}
                         onClick={() => router.push(`/book/${b.id}`)}
                       >
-                        <SpineDeco st={b.spineStyle || 'tome'} fg={fg} />
+                        {material !== 'paper' && <SpineDeco st={b.spineStyle || 'tome'} fg={fg} />}
                         <span className="spine-mark" style={{ color: fg, borderColor: fg }}>
                           <StatusIcon status={b.status} size={15} />
                         </span>
