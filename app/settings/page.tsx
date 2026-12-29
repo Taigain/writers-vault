@@ -16,6 +16,7 @@ import {
   UserRound,
   ChevronDown,
   ChevronUp,
+  ScrollText,
 } from 'lucide-react'
 import { saveDirHandle, getSavedDirName, clearSavedDir } from '@/lib/fsAccess'
 import { useLang, setLangEverywhere } from '@/lib/useLang'
@@ -25,7 +26,9 @@ import AutosaveSetting from '@/components/AutosaveSetting'
 import RecoverDialog from '@/components/RecoverDialog'
 import CheckUpdatesButton from '@/components/CheckUpdatesButton'
 import ContactForm from '@/components/ContactForm'
-import ChangelogButton from '@/components/ChangelogButton'
+import ChangelogModal from '@/components/ChangelogModal'
+import { CHANGELOG } from '@/lib/changelog'
+import { UpdateSettingsCard, shouldRenderUpdateSettingsCard, useUpdate } from '@/components/UpdateProvider'
 import QuoteStyleSetting from '@/components/QuoteStyleSetting'
 import PaletteSetting from '@/components/PaletteSetting'
 import DashSetting from '@/components/DashSetting'
@@ -57,6 +60,8 @@ export default function SettingsPage() {
   const [uiFont, setUiFont] = useState('system')
   const [writeFont, setWriteFont] = useState('georgia')
   const [dirName, setDirName] = useState<string | null>(null)
+  const upd = useUpdate()
+  const [changelogOpen, setChangelogOpen] = useState(false)
   const [sbAuto, setSbAutoState] = useState('1')
   useEffect(() => {
     setSbAutoState(localStorage.getItem('wv-sb-auto') ?? '1')
@@ -374,38 +379,58 @@ export default function SettingsPage() {
       {recoverOpen && <RecoverDialog onClose={() => setRecoverOpen(false)} onRecovered={() => setRecovered(true)} />}
 
       <div className="set-label">{t('setGroupAbout')}</div>
-      <div className="card set-card mb-6">
-        <div className="set-row">
-          <Feather size={16} className="set-ico" />
-          <div className="min-w-0">
-            <div className="set-t">{APP_NAME}</div>
-            <div className="set-h">© {APP_YEAR} {APP_AUTHOR}. {t('aboutRights')}</div>
-          </div>
-          <div className="set-ctl">
-            <span className="chip">{t('aboutVersion')} {APP_VERSION}</span>
-          </div>
-        </div>
-        <div className="set-row">
-          <History size={16} className="set-ico" />
-          <div className="min-w-0">
-            <div className="set-t">{t('setUpdatesRow')}</div>
-            <div className="set-h">
-              {t('aboutAuthor')}:{' '}
-              <a
-                href={APP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link-author"
-              >
-                {APP_AUTHOR}
-              </a>
+      <div className="card set-card mb-6 p-4 space-y-3" data-about-card="1">
+        {/* Строка 1: иконка + название + copyright + ссылка автора | бейдж версии */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <Feather size={16} className="set-ico mt-1" />
+            <div className="min-w-0">
+              <div className="set-t">{APP_NAME}</div>
+              <div className="set-h">
+                © {APP_YEAR} {APP_AUTHOR}. {t('aboutRights')}{' '}
+                · {t('aboutAuthor')}:{' '}
+                <a href={APP_URL} target="_blank" rel="noopener noreferrer" className="link-author">
+                  {APP_AUTHOR}
+                </a>
+              </div>
             </div>
           </div>
-          <div className="set-ctl">
+          <span className="chip">{t('aboutVersion')} {APP_VERSION}</span>
+        </div>
+
+        {/* Строка 2: подпись слева | одна группа кнопок btn-sm в один ряд справа */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <History size={16} className="set-ico" />
+            <div className="min-w-0">
+              <div className="set-t">{t('setUpdatesRow')}</div>
+              {(upd.status === 'checking' || upd.status === 'latest' || upd.status === 'dev') && (
+                <div className="set-h" data-update-note={upd.status}>
+                  {upd.status === 'checking' ? t('updChecking') : upd.status === 'latest' ? t('updLatest') : t('updDev')}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 ml-auto" data-update-actions="1">
             <CheckUpdatesButton />
-            <ChangelogButton />
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setChangelogOpen(true)}
+              data-update-log="1"
+            >
+              <ScrollText size={14} /> {t('stChangelog')}
+            </button>
           </div>
         </div>
+
+        {/* Отдельная подкарточка ниже строки 2 — только при доступном обновлении / загрузке / ошибке */}
+        {shouldRenderUpdateSettingsCard(upd.status) && <UpdateSettingsCard />}
+      </div>
+
+      <ChangelogModal open={changelogOpen} onClose={() => setChangelogOpen(false)} title={t('clTitle')} entries={CHANGELOG} />
+
+      <div className="card set-card mb-6">
         <div className="set-block">
           <div className="set-t mb-2">{t('ctTitle')}</div>
           <ContactForm />

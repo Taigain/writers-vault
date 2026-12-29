@@ -148,17 +148,27 @@ export function UpdateBadge() {
   )
 }
 
+/**
+ * Подкарточка в настройках видна только когда есть предмет показа: доступное обновление (в т.ч. загрузка
+ * с прогресс-баром 'downloading'), скачанное обновление или ошибка проверки. При idle/checking/latest/dev — null.
+ */
+export function shouldRenderUpdateSettingsCard(status: UpdateStatus): boolean {
+  return status === 'available' || status === 'downloading' || status === 'downloaded' || status === 'error'
+}
+
 /** Карточка в настройках: «Доступно обновление X.Y.Z (размер)» + действия + прогресс. */
 export function UpdateSettingsCard() {
   const { t } = useLang()
   const u = useUpdate()
+  if (!shouldRenderUpdateSettingsCard(u.status)) return null
+  const showDetails = u.status === 'available' || u.status === 'downloading' || u.status === 'downloaded'
   return (
-    <div className="card p-4 mt-2" data-update-card="1" data-update-status={u.status}>
+    <div className="card p-4" data-update-card="1" data-update-status={u.status}>
       <div className="font-bold text-sm flex items-center gap-2">
         <Download size={15} />
-        {u.visible ? t('updCardTitle', { v: u.version ?? '' }) : t('updCheck')}
+        {showDetails ? t('updCardTitle', { v: u.version ?? '' }) : t('updError')}
       </div>
-      {u.visible && (
+      {showDetails && (
         <>
           {u.size ? (
             <div className="text-xs mt-1" style={{ color: 'var(--soft)' }} data-update-size="1">
@@ -189,7 +199,7 @@ export function UpdateSettingsCard() {
           </div>
         </>
       )}
-      {!u.visible && u.status === 'error' && (
+      {u.status === 'error' && (
         <div className="flex items-center gap-2 mt-2">
           <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('updError')}</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void u.retry()} data-update-retry="1">

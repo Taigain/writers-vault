@@ -49,6 +49,15 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Блок «О программе» в настройках упорядочен (№152, 1.7.6):** карточка `data-about-card` —
+  две строки (`space-y-3`): строка 1 (название, copyright, ссылка автора | бейдж версии) и
+  строка 2 («Обновления и история изменений» | единая группа кнопок `gap-2` с одной «Проверить
+  обновления» `data-update-check` и «Лог обновлений» `data-update-log` через `ChangelogModal`).
+  `CheckUpdatesButton` стал чистой кнопкой без вложенного `<UpdateSettingsCard />`; подкарточка
+  `data-update-card` рендерится ниже строки 2 только при статусах `available`/`downloading`/
+  `downloaded`/`error` (предикат `shouldRenderUpdateSettingsCard`); тост и бейдж сайдбара прежние.
+  Осиротевшие ключи `updAvailable`/`updDownloaded` удалены парно RU/EN; внешних пунктов changelog
+  не добавлено (только internal). Тест — в `tests/sprint-polish.test.ts`; ре-тег `v1.7.6`.
 - **Полка: натуральные материалы корешков (№151, 1.7.6):** на обёртке полки атрибут
   `data-shelf-material` и селект «Материал» в тулбаре (persist `localStorage` `wv-shelf-material`,
   i18n `shelfMaterial`/`shelfMatCloth`/`shelfMatLeather`/`shelfMatPaper`). Материалы:
