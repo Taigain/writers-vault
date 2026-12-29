@@ -49,6 +49,13 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **ConfirmDialog для переименования (№149, 1.7.6):** новый `components/ConfirmDialog.tsx`
+  (портал, общий стиль `.card`/`btn-primary`/`btn-ghost`, `zIndex: 1400`, `role="dialog"`/`aria-modal`,
+  Esc и клик по оверлею — отмена, автофокус на подтверждении). В `RenameTool` нативный браузерный
+  confirm заменён на состояние `pendingAction` + `ConfirmDialog`: OK запускает прежний apply и
+  Undo-тост, отмена закрывает только модалку подтверждения без побочных эффектов; Esc основной
+  модалки блокируется, пока открыт confirm. i18n `confirmOk`/`confirmCancel` RU/EN, тесты и
+  internal changelog обновлены; ре-тег `v1.7.6`.
 - **Скрыта панель анализа со страницы глав; вкладка «Возможные ошибки» в переименовании (№148, 1.7.6, Pro):**
   `<TextAnalysisPanel>` убран из `app/book/[id]/page.tsx` (сам компонент и тесты сохранены, ключи i18n
   не удалены); `EntityHighlightLayer` остаётся смонтированным в `ChapterEditor` (подсветка по умолчанию

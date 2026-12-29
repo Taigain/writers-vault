@@ -9,6 +9,7 @@ import type { StrKey } from '@/lib/i18n'
 import { listEntitySourceForms, type RenameScope, type TypoCandidateGroup } from '@/lib/renameTool'
 import { getRenameSourceFormCounts, getRenameTypoSuggestions, previewRenameEntity, renameEntityAcrossBook, restoreSnapshot } from '@/lib/actions'
 import { usePremium } from './LicenseProvider'
+import ConfirmDialog from './ConfirmDialog'
 
 export type RenameEntityKind = 'character' | 'location'
 
@@ -98,6 +99,7 @@ export default function RenameTool({
   const { unlocked, open: openLicense } = usePremium('renameTool')
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'replace' | 'typos'>('replace')
+  const [pendingAction, setPendingAction] = useState<{ title: string; body: string; run: () => void } | null>(null)
   const [typoGroups, setTypoGroups] = useState<TypoCandidateGroup[]>([])
   const [typosLoading, setTyposLoading] = useState(false)
   const [ignoredTypos, setIgnoredTypos] = useState<string[]>([])
@@ -141,6 +143,7 @@ export default function RenameTool({
       const chosenEntity = list.find((x) => x.id === chosen)
       const initialForm = chosenEntity ? (listEntitySourceForms(chosenEntity)[0]?.value ?? '') : ''
       setTab('replace')
+      setPendingAction(null)
       setTypoGroups([])
       setKind(k)
       setEntityId(chosen)
@@ -181,14 +184,14 @@ export default function RenameTool({
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !pendingAction) {
         e.stopPropagation()
         if (!busy) setOpen(false)
       }
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [busy, open])
+  }, [busy, open, pendingAction])
 
   const runPreview = useCallback(async () => {
     setBusy('preview')
@@ -295,9 +298,17 @@ export default function RenameTool({
     )
   }
 
-  const runTypoFix = async (g: TypoCandidateGroup) => {
+  // Кнопка «Заменить» открывает штатную модалку-подтверждение через состояние pendingAction.
+  const runTypoFix = (g: TypoCandidateGroup) => {
     if (busy) return
-    if (!window.confirm(t('renameTypoConfirm', { token: g.token, form: g.form }))) return
+    setPendingAction({
+      title: t('renameConfirmTitle'),
+      body: t('renameTypoConfirm', { token: g.token, form: g.form }),
+      run: () => void applyTypoFix(g),
+    })
+  }
+
+  const applyTypoFix = async (g: TypoCandidateGroup) => {
     setBusy('apply')
     setErrorMsg('')
     try {
@@ -654,6 +665,19 @@ export default function RenameTool({
             {errorMsg && <div className="text-xs text-red-600" data-rename-error="1">{errorMsg}</div>}
           </div>
         </div>
+      )}
+
+      {pendingAction && (
+        <ConfirmDialog
+          title={pendingAction.title}
+          body={pendingAction.body}
+          onConfirm={() => {
+            const run = pendingAction.run
+            setPendingAction(null)
+            run()
+          }}
+          onCancel={() => setPendingAction(null)}
+        />
       )}
 
       {toast && (

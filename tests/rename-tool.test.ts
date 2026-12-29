@@ -240,3 +240,36 @@ test('скрытие панели анализа и UI таба «Возможн
   assert.ok(ui.includes('{ sourceForm: g.token }'), 'замена токена через opts.sourceForm')
   assert.ok(ui.includes('restoreSnapshot(toast.snapshotId)'), 'Undo вызывает restoreSnapshot')
 })
+
+test('№149 ConfirmDialog: в RenameTool нет нативного confirm, подключена штатная модалка с role=dialog и кнопками', () => {
+  const ui = readFileSync('components/RenameTool.tsx', 'utf8')
+  assert.equal(ui.includes('window.confirm'), false, 'window.confirm полностью убран из RenameTool (даже в комментариях)')
+  assert.ok(ui.includes('pendingAction'), 'состояние pendingAction присутствует')
+  assert.ok(ui.includes('<ConfirmDialog'), 'ConfirmDialog рендерится в RenameTool')
+  assert.ok(ui.includes('onCancel={() => setPendingAction(null)}'), 'отмена просто закрывает подтверждение без побочных эффектов')
+  assert.ok(ui.includes('applyTypoFix(g)'), 'после подтверждения выполняется прежний apply + Undo-тост')
+  // Родительская модалка не закрывается по Escape, пока открыт ConfirmDialog.
+  assert.ok(ui.includes("e.key === 'Escape' && !pendingAction"), 'Esc уходит в ConfirmDialog, а не в закрытие RenameTool')
+
+  const dlg = readFileSync('components/ConfirmDialog.tsx', 'utf8')
+  assert.ok(dlg.startsWith("'use client'"), 'ConfirmDialog — клиентский компонент')
+  assert.ok(dlg.includes('createPortal(') && dlg.includes('document.body'), 'рендер через портал в body')
+  assert.ok(dlg.includes('role="dialog"'), 'рендер role="dialog"')
+  assert.ok(dlg.includes('aria-modal="true"'), 'aria-modal=true')
+  assert.ok(dlg.includes('zIndex: 1400'), 'zIndex выше RenameTool (1200) и тоста (1300)')
+  // Карточка в общем стиле приложения и пара кнопок btn-ghost / btn-primary.
+  assert.ok(dlg.includes('className="card p-5 w-full max-w-md space-y-4"'), 'бумажная карточка в общем стиле')
+  const cancelBtn = dlg.match(/<button[^>]*className="btn btn-ghost btn-sm"[^>]*data-confirm-cancel="1"[\s\S]*?<\/button>/)
+  const okBtn = dlg.match(/<button[\s\S]*?ref=\{confirmRef\}[\s\S]*?className="btn btn-primary btn-sm"[\s\S]*?data-confirm-ok="1"[\s\S]*?<\/button>/)
+  assert.ok(cancelBtn && okBtn, 'обе кнопки отрисованы в JSX: btn-ghost (Отмена) и btn-primary (Подтвердить)')
+  assert.ok(cancelBtn![0].includes("t('confirmCancel')"), 'кнопка Отмена берёт i18n confirmCancel')
+  assert.ok(okBtn![0].includes("t('confirmOk')"), 'кнопка OK берёт i18n confirmOk')
+  assert.ok(dlg.includes('e.target === e.currentTarget) onCancel()'), 'клик по оверлею = отмена')
+  assert.ok(dlg.includes("e.key === 'Escape'") && dlg.includes('onCancel()'), 'Escape = отмена')
+  assert.ok(dlg.includes('confirmRef.current?.focus()'), 'фокус на кнопке подтверждения при открытии')
+
+  // Ключи confirmOk/confirmCancel есть в RU и EN.
+  const i18nSrc = readFileSync('lib/i18n.ts', 'utf8')
+  assert.ok(i18nSrc.includes("confirmOk: 'Подтвердить'") && i18nSrc.includes("confirmOk: 'Confirm'"), 'confirmOk RU/EN')
+  assert.ok(i18nSrc.includes("confirmCancel: 'Отмена'") && i18nSrc.includes("confirmCancel: 'Cancel'"), 'confirmCancel RU/EN')
+})
