@@ -57,7 +57,8 @@
   опция «Все формы имени (авто-сопоставление)». Выбор одной формы (`buildFormRenamePairs`) меняет
   только эту форму (word-boundary, регистр-паттерн), метка `renameLookingFor` («Ищем: …»);
   `entity.name` обновляется только при замене полного имени или в режиме «все формы». Undo — прежний
-  через снапшот. Документы (changelog 1.7.6, FAQ, feat_renameTool) в том же коммите; ре-тег `v1.7.6`.
+  через снапшот. Документы (changelog 1.7.6, FAQ, feat_renameTool) в том же коммите; ре-тег `v1.7.6`
+  выполнен на `4289a88` (`dist:win` exit 0, `latest.yml` `version: 1.7.6`, `data-rename-open=0` в 4 состояниях).
 - **Поиск и замена: массовое переименование сущности (№146, версия 1.7.6, Pro):** ядро
   `lib/renameTool.ts` (`buildRenamePairs` по индексам `forwardForms` + регистровые варианты,
   `applyRenameToText` — один проход по границам слов с сохранением регистра, `scanBookOccurrences`
