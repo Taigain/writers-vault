@@ -80,6 +80,33 @@ const isDark = (hex: string) => {
   return 0.299 * r + 0.587 * g + 0.114 * b < 140
 }
 
+/** Детерминированный наклон корешка по id в диапазоне ±1.2 deg (hash id → -1.20..1.20). */
+function hashTilt(id: string): number {
+  let h = 2166136261
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  const u = ((h >>> 0) % 2401) / 1000 - 1.2
+  return Number(u.toFixed(2))
+}
+
+/** Линейное смешение hex-цвета с целью (#ffffff для света / #000000 для тени) — для торцов и блика. */
+function mixHex(hex: string, target: string, amount: number): string {
+  const clean = hex.replace('#', '')
+  if (clean.length < 6) return target
+  const r = parseInt(clean.slice(0, 2), 16)
+  const g = parseInt(clean.slice(2, 4), 16)
+  const b = parseInt(clean.slice(4, 6), 16)
+  const tr = parseInt(target.slice(1, 3), 16)
+  const tg = parseInt(target.slice(3, 5), 16)
+  const tb = parseInt(target.slice(5, 7), 16)
+  const c = (a: number, t: number) => Math.round(a + (t - a) * amount).toString(16).padStart(2, '0')
+  return `#${c(r, tr)}${c(g, tg)}${c(b, tb)}`
+}
+
+const SHELF_ROW_SIZE = 8
+
 const StatusIcon = ({ status, size }: { status: string; size: number }) =>
   status === 'active' ? (
     <PenLine size={size} />
@@ -143,7 +170,8 @@ export default function HomeView({
 }) {
   const { t } = useLang()
   const router = useRouter()
-  const [view, setView] = useState<'shelf' | 'tiles'>('tiles')
+  // Полка — начальный вид для SSR главной; выбор пользователя из localStorage применяется на клиенте.
+  const [view, setView] = useState<'shelf' | 'tiles'>('shelf')
   const [sort, setSort] = useState<'status' | 'genre' | 'series' | 'date'>('status')
   const [addOpen, setAddOpen] = useState(false)
 
@@ -185,6 +213,13 @@ export default function HomeView({
     }
     return arr
   }, [books, sort])
+
+  // Ряды-полки по 8 корешков (+ слот «+» на последнем); для пустого списка — одна пустая полка со слотом «+».
+  const shelfRows = useMemo(() => {
+    const rows: ShelfBook[][] = []
+    for (let i = 0; i < sorted.length; i += SHELF_ROW_SIZE) rows.push(sorted.slice(i, i + SHELF_ROW_SIZE))
+    return rows.length > 0 ? rows : [[]]
+  }, [sorted])
 
   const genreLabel = (g: string) => (g ? t(('g_' + g) as StrKey) : '')
 
@@ -262,52 +297,67 @@ export default function HomeView({
       {view === 'tiles' ? (
         tiles
       ) : (
-        <div className="shelf-wrap">
-          <div className="shelf">
-            {sorted.map((b, i) => {
-              const w = Math.max(46, Math.min(132, 46 + Math.round(26 * Math.sqrt(b.sheets))))
-              const tilt = ((i % 3) - 1) * 0.7
-              const bg = b.spineColor || STATUS_COLOR[b.status] || '#6b6257'
-              const fg = isDark(bg) ? '#f3ede4' : '#201c17'
-              const tip =
-                b.title +
-                (genreLabel(b.genre) ? ' · ' + genreLabel(b.genre) : '') +
-                ` · ${t('hvSheets', { n: b.sheets.toFixed(1) })} · ${b.words.toLocaleString('ru-RU')} ${t('bsWords')}`
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  className="spine"
-                  style={
-                    {
-                      width: w,
-                      background: bg,
-                      '--tilt': `${tilt}deg`,
-                    } as React.CSSProperties
-                  }
-                  title={tip}
-                  onClick={() => router.push(`/book/${b.id}`)}
-                >
-                  <SpineDeco st={b.spineStyle || 'tome'} fg={fg} />
-                  <span className="spine-mark" style={{ color: fg, borderColor: fg }}>
-                    <StatusIcon status={b.status} size={15} />
-                  </span>
-                  <span className="spine-title" style={{ color: fg }}>
-                    {b.title}
-                  </span>
-                </button>
-              )
-            })}
-            <button
-              type="button"
-              className="spine-add"
-              title={t('hvAdd')}
-              onClick={() => setAddOpen(true)}
-            >
-              <Plus size={22} />
-            </button>
-          </div>
-          <div className="shelf-board" />
+        <div className="shelf-rows" data-shelf-rows={shelfRows.length}>
+          {shelfRows.map((row, ri) => {
+            const isLastRow = ri === shelfRows.length - 1
+            return (
+              <section className="shelf-row" key={`shelf-row-${ri}`} data-shelf-row={ri + 1}>
+                <div className="shelf">
+                  {row.map((b) => {
+                    const w = Math.max(46, Math.min(132, 46 + Math.round(26 * Math.sqrt(b.sheets))))
+                    const tilt = hashTilt(b.id)
+                    const bg = b.spineColor || STATUS_COLOR[b.status] || '#6b6257'
+                    const lightBg = mixHex(bg, '#ffffff', 0.24)
+                    const shadeBg = mixHex(bg, '#000000', 0.28)
+                    const fg = isDark(bg) ? '#f3ede4' : '#201c17'
+                    const tip =
+                      b.title +
+                      (genreLabel(b.genre) ? ' · ' + genreLabel(b.genre) : '') +
+                      ` · ${t('hvSheets', { n: b.sheets.toFixed(1) })} · ${b.words.toLocaleString('ru-RU')} ${t('bsWords')}`
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        className="spine book-spine"
+                        data-book-spine="1"
+                        style={
+                          {
+                            width: w,
+                            '--book-bg': bg,
+                            '--spine-base': bg,
+                            '--spine-light': lightBg,
+                            '--spine-shade': shadeBg,
+                            '--tilt': `${tilt}deg`,
+                          } as React.CSSProperties
+                        }
+                        title={tip}
+                        onClick={() => router.push(`/book/${b.id}`)}
+                      >
+                        <SpineDeco st={b.spineStyle || 'tome'} fg={fg} />
+                        <span className="spine-mark" style={{ color: fg, borderColor: fg }}>
+                          <StatusIcon status={b.status} size={15} />
+                        </span>
+                        <span className="spine-title" style={{ color: fg }}>
+                          {b.title}
+                        </span>
+                      </button>
+                    )
+                  })}
+                  {(isLastRow || row.length < SHELF_ROW_SIZE) && (
+                    <button
+                      type="button"
+                      className="spine-add"
+                      title={t('hvAdd')}
+                      onClick={() => setAddOpen(true)}
+                    >
+                      <Plus size={22} />
+                    </button>
+                  )}
+                </div>
+                <div className="shelf-plank" data-shelf-plank="1" />
+              </section>
+            )
+          })}
         </div>
       )}
 

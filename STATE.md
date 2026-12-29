@@ -49,6 +49,15 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Книжная полка: деревянные доски и объёмные корешки (№150, 1.7.6):** в `components/HomeView.tsx`
+  полка сгруппирована в ряды по 8 корешков (`SHELF_ROW_SIZE`) + слот «+» на последнем/неполном ряду;
+  под каждым рядом `.shelf-plank` (`data-shelf-plank="1"`), корешки `.book-spine` (`data-book-spine="1"`).
+  В `app/globals.css` доска с `wood.png` (repeat-x, `auto 100%`), контактной тенью 8px и SVG-fallback
+  `feTurbulence`; корешки с бликом-градиентом от цвета книги, верхним торцом, торцом страниц, тенями,
+  наклоном `hashTilt(id)` ±1.2° и hover/focus `translateY(-6px)`; темы `paper`/`ivory` — светлое
+  дерево, `dark` — `wood_dark.png` и глубокие тени. Ассеты автора `public/shelf/*.png` добавлены в git;
+  начальный вид полки — `shelf` (выбор из `wv-home-view` сохраняется). Документы и
+  `tests/shelf-visual.test.ts` в том же коммите; ре-тег `v1.7.6`.
 - **ConfirmDialog для переименования (№149, 1.7.6):** новый `components/ConfirmDialog.tsx`
   (портал, общий стиль `.card`/`btn-primary`/`btn-ghost`, `zIndex: 1400`, `role="dialog"`/`aria-modal`,
   Esc и клик по оверлею — отмена, автофокус на подтверждении). В `RenameTool` нативный браузерный
