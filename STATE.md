@@ -59,7 +59,9 @@
   на `premiumOkServer()` (шаблоны сюжета уже унифицированы на клиентский `usePremium` в №153).
   В `LicenseProvider.tsx` единый `useEffect` вызывает `syncLocalLicenseState` при изменениях лицензии
   (активация/триал/heartbeat/восстановление/выход/админ-режим/OPEN). Тесты `tests/license-sync.test.ts`
-  в `test:analysis`; ре-тег неопубликованного `v1.7.7`.
+  в `test:analysis`; ре-тег неопубликованного `v1.7.7` выполнен на `fe9cc27` (`dist:win` exit 0,
+  `latest.yml` `version: 1.7.7`, `test:analysis` 207/207 в одиночном прогоне, `tsc` exit 0,
+  живой прогон production-БД `syncLocalLicenseState`/`premiumOkServer` все 6 сценариев подтвердил).
 - **Локации: вид «Схема» tech-tree (№154, версия 1.7.7, Pro):** новые `lib/locationGraph.ts`
   (`tidyTreeLayout`/`layoutLocationGraph`: `y = depth*140`, листья слотами 190, родители средним детей,
   пост-проход без пересечений карточек 160×84, орфаны/циклы → корни, сворачивание поддеревьев с
