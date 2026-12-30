@@ -9,11 +9,12 @@ import { parseFormsList } from './characterForms.ts'
 
 export type RenamePair = { from: string; to: string }
 
-export type RenameScope = 'chapters' | 'characters' | 'locations' | 'notes' | 'scenes' | 'timeline' | 'lore'
+export type RenameScope = 'chapters' | 'characters' | 'creatures' | 'locations' | 'notes' | 'scenes' | 'timeline' | 'lore'
 
 export const RENAME_SCOPES: RenameScope[] = [
   'chapters',
   'characters',
+  'creatures',
   'locations',
   'notes',
   'scenes',
@@ -28,6 +29,9 @@ export const RENAME_FIELDS: Record<RenameScope, string[]> = {
     'name', 'bio', 'appearance', 'personality', 'decisions', 'arc', 'goal', 'conflict',
     'trauma', 'obsession', 'strengths', 'weaknesses', 'archetype', 'country', 'race',
     'clothing', 'voice', 'aliases', 'nameForms', 'nicknames',
+  ],
+  creatures: [
+    'name', 'desc', 'abilities', 'weaknesses', 'aliases', 'nameForms', 'nicknames',
   ],
   locations: ['name', 'desc'],
   notes: ['title', 'text', 'body'],
@@ -47,6 +51,7 @@ export interface RenameOccurrenceGroup {
 export interface RenameScanInput {
   chapters?: Record<string, unknown>[]
   characters?: Record<string, unknown>[]
+  creatures?: Record<string, unknown>[]
   locations?: Record<string, unknown>[]
   notes?: Record<string, unknown>[]
   scenes?: Record<string, unknown>[]
@@ -194,6 +199,7 @@ export function scanBookOccurrences(bookData: RenameScanInput, pairs: RenamePair
   const sources: { scope: RenameScope; rows: Record<string, unknown>[] }[] = [
     { scope: 'chapters', rows: bookData.chapters ?? [] },
     { scope: 'characters', rows: bookData.characters ?? [] },
+    { scope: 'creatures', rows: bookData.creatures ?? [] },
     { scope: 'locations', rows: bookData.locations ?? [] },
     { scope: 'notes', rows: bookData.notes ?? [] },
     { scope: 'scenes', rows: bookData.scenes ?? [] },

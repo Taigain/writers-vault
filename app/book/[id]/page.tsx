@@ -16,6 +16,7 @@ import ExportFb2Button from '@/components/ExportFb2Button'
 import ChapterSearch from '@/components/ChapterSearch'
 import ActBar from '@/components/ActBar'
 import LocationsSection from '@/components/LocationsSection'
+import BestiarySection from '@/components/BestiarySection'
 import NotesSection from '@/components/NotesSection'
 import StorylineSection from '@/components/StorylineSection'
 import DictSection from '@/components/DictSection'
@@ -37,6 +38,7 @@ import {
   getCharacters,
   createCharacter,
   getLocations,
+  getCreatures,
   getWorldMap,
   removeLocationImage,
   deleteBook,
@@ -64,12 +66,13 @@ import SprintTriggerButton from '@/components/SprintTriggerButton'
 import CloudUploadButton from '@/components/CloudUploadButton'
 
 const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
-const VIEWS = ['chapters', 'characters', 'world', 'locations', 'timeline', 'graph', 'notes', 'plot', 'dict', 'scenes']
+const VIEWS = ['chapters', 'characters', 'world', 'locations', 'bestiary', 'timeline', 'graph', 'notes', 'plot', 'dict', 'scenes']
 const VIEW_LABEL_KEY: Record<string, StrKey> = {
   chapters: 'secChapters',
   characters: 'secCharacters',
   world: 'secWorld',
   locations: 'secLocations',
+  bestiary: 'secBestiary',
   timeline: 'secTimeline',
   graph: 'secGraph',
   notes: 'secNotes',
@@ -101,6 +104,7 @@ export default async function BookPage({
     getGraphData(id),
   ])
   const notes = await getNotes(id)
+  const creatures = await getCreatures(id)
   const worldMapData = await getWorldMap(id)
   const lines = await getStorylines(id)
   const allBeats = await getBookBeats(id)
@@ -396,6 +400,20 @@ const charactersSection = (
               {view === 'characters' && charactersSection}
               {view === 'world' && worldSection}
               {view === 'locations' && locationsSection}
+              {view === 'bestiary' && (
+                <BestiarySection
+                  bookId={id}
+                  creatures={creatures}
+                  locations={locations.map((l) => ({
+                    id: l.id,
+                    name: l.name,
+                    desc: l.desc,
+                    imageBase64: l.imageBase64,
+                    type: l.type,
+                    parentLocationId: l.parentLocationId,
+                  }))}
+                />
+              )}
               {view === 'timeline' && timelineSection}
               {view === 'graph' && graphSection}
               {view === 'notes' && notesSection}
@@ -412,6 +430,13 @@ const charactersSection = (
         bookId={id}
         characters={characters.map((c) => ({ id: c.id, name: c.name, aliases: c.aliases, nicknames: c.nicknames, nameForms: c.nameForms }))}
         locations={locations.map((l) => ({ id: l.id, name: l.name }))}
+        creatures={creatures.map((c) => ({
+          id: c.id,
+          name: c.name,
+          aliases: c.aliases,
+          nicknames: c.nicknames,
+          nameForms: c.nameForms,
+        }))}
       />
       {sprint === '1' && <SprintAutoOpen />}
     </div>

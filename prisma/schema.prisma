@@ -27,6 +27,7 @@ model Book {
   timelineEvents  TimelineEvent[]
   loreEntries     LoreEntry[]
   notes           Note[]
+  creatures       Creature[]
   status          String          @default("active")
   storylines      Storyline[]
   plotBeats       PlotBeat[]
@@ -182,6 +183,28 @@ model EventMention {
   @@unique([chapterId, eventId])
 }
 
+model Creature {
+  id                String    @id @default(cuid())
+  bookId            String
+  name              String
+  kind              String    @default("beast")
+  danger            Int       @default(1)
+  habitatLocationId String?
+  desc              String    @default("")
+  abilities         String    @default("")
+  weaknesses        String    @default("")
+  imageBase64       String?
+  aliases           String    @default("")
+  nameForms         String    @default("")
+  nicknames         String    @default("")
+  createdAt         DateTime  @default(now())
+  book              Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  habitat           Location? @relation(fields: [habitatLocationId], references: [id], onDelete: SetNull)
+
+  @@index([bookId])
+  @@index([habitatLocationId])
+}
+
 model Location {
   id               String          @id @default(cuid())
   name             String
@@ -194,6 +217,7 @@ model Location {
   parent           Location?       @relation("LocationHierarchy", fields: [parentLocationId], references: [id], onDelete: SetNull)
   children         Location[]      @relation("LocationHierarchy")
   mentions         ChapterMention[]
+  inhabitants      Creature[]
 
   @@index([parentLocationId])
 }

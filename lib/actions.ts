@@ -19,6 +19,7 @@ import { appendSceneBlock, joinInteriors, mergeSceneBlocks, parseSceneBlocks, sp
 import { parseWorldMap, validateWorldMap, type WorldMapData } from './worldmap'
 import { buildFormSet, findFormMentions, snippetAround } from './characterForms'
 import { isLocationType, parseLocationType, canBeParentOf } from './locationTypes'
+import { parseCreatureKind, parseCreatureDanger } from './creatureTypes'
 import { applyRenameToText, buildRenamePairs, buildFormRenamePairs, collectTypoCandidates, countFormsWithScan, listEntitySourceForms, scanBookOccurrences, scanFieldsForScope, type RenameScope, type TypoCandidateGroup } from './renameTool'
 import { normalizeYo } from './morph'
 
@@ -1823,6 +1824,7 @@ export async function restoreSnapshot(snapshotId: string) {
     notes?: { id: string; data: Record<string, unknown> }[]
     timelineEvents?: { id: string; data: Record<string, unknown> }[]
     loreEntries?: { id: string; data: Record<string, unknown> }[]
+    creatures?: { id: string; data: Record<string, unknown> }[]
   }
   const bookId = snap.bookId
   const payloadIds = new Set(data.chapters.map((c) => c.id))
@@ -1846,6 +1848,7 @@ export async function restoreSnapshot(snapshotId: string) {
     ...(data.notes ?? []).map((r) => prisma.note.updateMany({ where: { id: r.id }, data: r.data })),
     ...(data.timelineEvents ?? []).map((r) => prisma.timelineEvent.updateMany({ where: { id: r.id }, data: r.data })),
     ...(data.loreEntries ?? []).map((r) => prisma.loreEntry.updateMany({ where: { id: r.id }, data: r.data })),
+    ...(data.creatures ?? []).map((r) => prisma.creature.updateMany({ where: { id: r.id }, data: r.data })),
   ])
   for (const c of data.chapters) {
     await saveChapter(c.id, c.title, c.content, { noSnap: true, noStats: true })
@@ -1859,7 +1862,7 @@ export async function restoreSnapshot(snapshotId: string) {
 }
 // --- RENAME TOOL (№146): массовое переименование персонажа/локации по библии и рукописи с Undo через снапшот ---
 
-type RenameKind = 'character' | 'location'
+type RenameKind = 'character' | 'location' | 'creature'
 
 export type RenamePreviewResult =
   | { ok: true; oldName: string; newName: string; total: number; counts: Record<RenameScope, number>; groups: ReturnType<typeof scanBookOccurrences> }
@@ -1867,32 +1870,42 @@ export type RenamePreviewResult =
 
 export type RenameApplyResult =
   | { ok: true; snapshotId: string; counts: Record<RenameScope, number>; total: number; oldName: string; newName: string }
-  | { ok: false; error: 'invalid_kind' | 'entity_not_found' | 'empty_name' | 'same_name' }
+  | { ok: false; error: 'invalid_kind' | 'entity_not_found' | 'empty_name' | 'same_name' | 'no_premium' }
 
 function emptyScopeCounts(): Record<RenameScope, number> {
-  return { chapters: 0, characters: 0, locations: 0, notes: 0, scenes: 0, timeline: 0, lore: 0 }
+  return { chapters: 0, characters: 0, creatures: 0, locations: 0, notes: 0, scenes: 0, timeline: 0, lore: 0 }
 }
 
 async function loadRenameCorpus(bookId: string) {
   const charFields = scanFieldsForScope('characters').filter((f) => f !== 'body')
-  const charSel: Record<string, boolean> = { id: true }
-  for (const f of charFields) charSel[f] = true
-  const [chapters, characters, locations, notes, scenes, timeline, lore] = await Promise.all([
+  const creatureFields = scanFieldsForScope('creatures').filter((f) => f !== 'body')
+  const [chapters, characters, creatures, locations, notes, scenes, timeline, lore] = await Promise.all([
     prisma.chapter.findMany({ where: { bookId }, select: { id: true, title: true, content: true, actName: true } }),
     prisma.character.findMany({ where: { bookId } }),
+    prisma.creature.findMany({ where: { bookId } }),
     prisma.location.findMany({ where: { bookId }, select: { id: true, name: true, desc: true } }),
     prisma.note.findMany({ where: { bookId }, select: { id: true, title: true, text: true } }),
     prisma.scene.findMany({ where: { chapter: { bookId } }, select: { id: true, title: true } }),
     prisma.timelineEvent.findMany({ where: { bookId }, select: { id: true, description: true, summary: true, tag: true } }),
     prisma.loreEntry.findMany({ where: { bookId }, select: { id: true, text: true, tags: true } }),
   ])
-  // Сужаем записи персонажей до текстовых полей (без портретов и связей), не меняя поведение сканера.
-  const slimChars = characters.map((c) => {
-    const o: Record<string, unknown> = { id: c.id }
-    for (const f of charFields) o[f] = (c as unknown as Record<string, unknown>)[f]
-    return o
-  })
-  return { chapters, characters: slimChars, locations, notes, scenes, timeline, lore }
+  const slim = (rows: unknown[], fields: string[]) =>
+    rows.map((row) => {
+      const r = row as Record<string, unknown>
+      const o: Record<string, unknown> = { id: r.id }
+      for (const f of fields) o[f] = r[f]
+      return o
+    })
+  return {
+    chapters,
+    characters: slim(characters, charFields),
+    creatures: slim(creatures, creatureFields),
+    locations,
+    notes,
+    scenes,
+    timeline,
+    lore,
+  }
 }
 
 async function getRenameEntity(
@@ -1900,9 +1913,13 @@ async function getRenameEntity(
   kind: RenameKind,
   entityId: string,
 ): Promise<{ name: string; error?: undefined } | { name?: undefined; error: 'invalid_kind' | 'entity_not_found' }> {
-  if (kind !== 'character' && kind !== 'location') return { error: 'invalid_kind' as const }
+  if (kind !== 'character' && kind !== 'location' && kind !== 'creature') return { error: 'invalid_kind' as const }
   if (kind === 'character') {
     const row = await prisma.character.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true } })
+    return row ? { name: row.name } : { error: 'entity_not_found' as const }
+  }
+  if (kind === 'creature') {
+    const row = await prisma.creature.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true } })
     return row ? { name: row.name } : { error: 'entity_not_found' as const }
   }
   const row = await prisma.location.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true } })
@@ -1955,30 +1972,35 @@ export async function getRenameTypoSuggestions(
   entityId: string,
 ): Promise<TypoCandidateGroup[]> {
   await schemaReady
-  if (kind !== 'character' && kind !== 'location') return []
+  if (kind !== 'character' && kind !== 'location' && kind !== 'creature') return []
   const card =
     kind === 'character'
       ? await prisma.character.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true, aliases: true, nicknames: true, nameForms: true } })
-      : await prisma.location.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true } })
+      : kind === 'creature'
+        ? await prisma.creature.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true, aliases: true, nicknames: true, nameForms: true } })
+        : await prisma.location.findFirst({ where: { id: entityId, bookId }, select: { id: true, name: true } })
   if (!card) return []
 
   const forms = listEntitySourceForms(card).map((f) => f.value)
-  const [otherChars, otherLocs, chapters] = await Promise.all([
+  const [otherChars, otherLocs, otherCreatures, chapters] = await Promise.all([
     prisma.character.findMany({ where: { bookId, id: { not: entityId } }, select: { name: true, aliases: true, nicknames: true, nameForms: true } }),
     prisma.location.findMany({ where: { bookId, id: { not: entityId } }, select: { name: true } }),
+    prisma.creature.findMany({ where: { bookId, id: { not: entityId } }, select: { name: true, aliases: true, nicknames: true, nameForms: true } }),
     prisma.chapter.findMany({ where: { bookId }, orderBy: { order: 'asc' }, select: { id: true, title: true, content: true } }),
   ])
   const excludeForms: string[] = []
   for (const c of otherChars) for (const f of listEntitySourceForms(c)) excludeForms.push(f.value)
   for (const l of otherLocs) excludeForms.push(l.name)
+  for (const cr of otherCreatures) for (const f of listEntitySourceForms(cr)) excludeForms.push(f.value)
   return collectTypoCandidates(chapters, forms, excludeForms)
 }
 
 async function takeRenameSnapshot(bookId: string, label: string): Promise<string> {
-  const [book, chapters, characters, locations, notes, timelineEvents, loreEntries] = await Promise.all([
+  const [book, chapters, characters, creatures, locations, notes, timelineEvents, loreEntries] = await Promise.all([
     prisma.book.findUnique({ where: { id: bookId }, select: { structure: true } }),
     prisma.chapter.findMany({ where: { bookId }, orderBy: { order: 'asc' }, select: { id: true, title: true, content: true, order: true, actName: true } }),
     prisma.character.findMany({ where: { bookId } }),
+    prisma.creature.findMany({ where: { bookId } }),
     prisma.location.findMany({ where: { bookId } }),
     prisma.note.findMany({ where: { bookId } }),
     prisma.timelineEvent.findMany({ where: { bookId } }),
@@ -1997,6 +2019,7 @@ async function takeRenameSnapshot(bookId: string, label: string): Promise<string
     structure: book?.structure ?? null,
     chapters,
     characters: pick(characters as unknown as Record<string, unknown>[], 'characters'),
+    creatures: pick(creatures as unknown as Record<string, unknown>[], 'creatures'),
     locations: pick(locations as unknown as Record<string, unknown>[], 'locations'),
     notes: pick(notes as unknown as Record<string, unknown>[], 'notes'),
     timelineEvents: pick(timelineEvents as unknown as Record<string, unknown>[], 'timeline'),
@@ -2021,6 +2044,7 @@ export async function renameEntityAcrossBook(
   opts?: { sourceForm?: string | null },
 ): Promise<RenameApplyResult> {
   await schemaReady
+  if (kind === 'creature' && !(await premiumOkServer())) return { ok: false, error: 'no_premium' }
   const entity = await getRenameEntity(bookId, kind, entityId)
   if (entity.error) return { ok: false, error: entity.error }
   const next = (newName ?? '').trim()
@@ -2062,6 +2086,7 @@ export async function renameEntityAcrossBook(
       if (Object.keys(patch).length === 0) continue
       if (scope === 'chapters') ops.push(prisma.chapter.updateMany({ where: { id }, data: patch }))
       else if (scope === 'characters') ops.push(prisma.character.updateMany({ where: { id }, data: patch }))
+      else if (scope === 'creatures') ops.push(prisma.creature.updateMany({ where: { id }, data: patch }))
       else if (scope === 'locations') ops.push(prisma.location.updateMany({ where: { id }, data: patch }))
       else if (scope === 'notes') ops.push(prisma.note.updateMany({ where: { id }, data: patch }))
       else if (scope === 'scenes') ops.push(prisma.scene.updateMany({ where: { id }, data: patch }))
@@ -2078,8 +2103,190 @@ export async function renameEntityAcrossBook(
   return { ok: true, snapshotId, counts, total, oldName: source || entity.name, newName: next }
 }
 
+// --- BESTIARY (№156): существа книги — Pro-модуль с формами, упоминаниями, ареалом и серверным гейтом premiumOkServer ---
+
+export type CreatureRow = {
+  id: string
+  bookId: string
+  name: string
+  kind: string
+  danger: number
+  habitatLocationId: string | null
+  habitatName: string | null
+  desc: string
+  abilities: string
+  weaknesses: string
+  imageBase64: string | null
+  aliases: string
+  nameForms: string
+  nicknames: string
+  createdAt: string
+}
+
+type CreatureDbRow = {
+  id: string
+  bookId: string
+  name: string
+  kind: string
+  danger: number
+  habitatLocationId: string | null
+  desc: string
+  abilities: string
+  weaknesses: string
+  imageBase64: string | null
+  aliases: string
+  nameForms: string
+  nicknames: string
+  createdAt: Date
+  habitat?: { name: string } | null
+}
+
+function toCreatureRow(r: CreatureDbRow): CreatureRow {
+  return {
+    id: r.id,
+    bookId: r.bookId,
+    name: r.name,
+    kind: r.kind,
+    danger: r.danger,
+    habitatLocationId: r.habitatLocationId,
+    habitatName: r.habitat?.name ?? null,
+    desc: r.desc,
+    abilities: r.abilities,
+    weaknesses: r.weaknesses,
+    imageBase64: r.imageBase64,
+    aliases: r.aliases,
+    nameForms: r.nameForms,
+    nicknames: r.nicknames,
+    createdAt: r.createdAt.toISOString(),
+  }
+}
+
+export async function getCreatures(bookId: string): Promise<CreatureRow[]> {
+  await schemaReady
+  const rows = await prisma.creature.findMany({
+    where: { bookId },
+    orderBy: [{ danger: 'desc' }, { name: 'asc' }],
+    include: { habitat: { select: { name: true } } },
+  })
+  return rows.map(toCreatureRow)
+}
+
+async function validHabitatForBook(bookId: string, raw: unknown): Promise<string | null> {
+  const id = typeof raw === 'string' ? raw.trim() : ''
+  if (!id) return null
+  const loc = await prisma.location.findFirst({ where: { id, bookId }, select: { id: true } })
+  return loc ? loc.id : null
+}
+
+export async function createCreature(
+  bookId: string,
+  fd: FormData,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  await schemaReady
+  if (!(await premiumOkServer())) return { ok: false, error: 'no_premium' }
+  const name = String(fd.get('name') ?? '').trim()
+  if (!name) return { ok: false, error: 'empty_name' }
+  const img = await readImageField(fd, 'image')
+  const habitatLocationId = await validHabitatForBook(bookId, fd.get('habitatLocationId'))
+  const row = await prisma.creature.create({
+    data: {
+      bookId,
+      name,
+      kind: parseCreatureKind(fd.get('kind')),
+      danger: parseCreatureDanger(fd.get('danger')),
+      habitatLocationId,
+      desc: String(fd.get('desc') ?? ''),
+      abilities: String(fd.get('abilities') ?? ''),
+      weaknesses: String(fd.get('weaknesses') ?? ''),
+      imageBase64: img.keep ? null : img.value ?? null,
+      aliases: String(fd.get('aliases') ?? ''),
+      nameForms: String(fd.get('nameForms') ?? ''),
+      nicknames: String(fd.get('nicknames') ?? ''),
+    },
+  })
+  revalidatePath(`/book/${bookId}`)
+  return { ok: true, id: row.id }
+}
+
+export async function saveCreature(
+  id: string,
+  fd: FormData,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await schemaReady
+  if (!(await premiumOkServer())) return { ok: false, error: 'no_premium' }
+  const cur = await prisma.creature.findUnique({ where: { id } })
+  if (!cur) return { ok: false, error: 'not_found' }
+  const name = String(fd.get('name') ?? '').trim() || cur.name
+  const img = await readImageField(fd, 'image')
+  const patch: Record<string, unknown> = {
+    name,
+    kind: parseCreatureKind(fd.get('kind')),
+    danger: parseCreatureDanger(fd.get('danger')),
+    habitatLocationId: await validHabitatForBook(cur.bookId, fd.get('habitatLocationId')),
+    desc: String(fd.get('desc') ?? ''),
+    abilities: String(fd.get('abilities') ?? ''),
+    weaknesses: String(fd.get('weaknesses') ?? ''),
+    aliases: String(fd.get('aliases') ?? ''),
+    nameForms: String(fd.get('nameForms') ?? ''),
+    nicknames: String(fd.get('nicknames') ?? ''),
+  }
+  if (img.clear) patch.imageBase64 = null
+  else if (!img.keep && img.value !== null) patch.imageBase64 = img.value
+  await prisma.creature.updateMany({ where: { id }, data: patch })
+  revalidatePath(`/book/${cur.bookId}`)
+  return { ok: true }
+}
+
+export async function deleteCreature(id: string): Promise<{ ok: boolean }> {
+  await schemaReady
+  if (!(await premiumOkServer())) return { ok: false }
+  const cur = await prisma.creature.findUnique({ where: { id }, select: { bookId: true } })
+  await prisma.creature.deleteMany({ where: { id } })
+  if (cur) revalidatePath(`/book/${cur.bookId}`)
+  return { ok: true }
+}
+
+/** Упоминания существа по формам карточки (name/aliases/nameForms/nicknames) через findFormMentions по главам. */
+export async function getCreatureMentions(creatureId: string): Promise<{
+  mentions: { id: string; chapterId: string; chapterTitle: string; pos: number; len: number; form: string; snippet: string }[]
+  total: number
+  chaptersWithMentions: number
+}> {
+  await schemaReady
+  const cr = await prisma.creature.findUnique({ where: { id: creatureId } })
+  if (!cr) return { mentions: [], total: 0, chaptersWithMentions: 0 }
+  const forms = buildFormSet({ name: cr.name, aliases: cr.aliases, nameForms: cr.nameForms, nicknames: cr.nicknames })
+  const chapters = await prisma.chapter.findMany({
+    where: { bookId: cr.bookId },
+    orderBy: { order: 'asc' },
+    select: { id: true, title: true, content: true },
+  })
+  const mentions: { id: string; chapterId: string; chapterTitle: string; pos: number; len: number; form: string; snippet: string }[] = []
+  const chSet = new Set<string>()
+  for (const ch of chapters) {
+    const text = ch.content ?? ''
+    const hits = findFormMentions(text, forms)
+    if (hits.length === 0) continue
+    chSet.add(ch.id)
+    for (const h of hits) {
+      const len = h.end - h.start
+      mentions.push({
+        id: `${ch.id}:${h.start}`,
+        chapterId: ch.id,
+        chapterTitle: ch.title,
+        pos: h.start,
+        len,
+        form: h.form,
+        snippet: snippetAround(text, h.start, len),
+      })
+    }
+  }
+  return { mentions, total: mentions.length, chaptersWithMentions: chSet.size }
+}
+
 // --- NOTES ---
 export type NoteRow = {
+
 
   id: string
   title: string

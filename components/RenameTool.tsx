@@ -11,9 +11,15 @@ import { getRenameSourceFormCounts, getRenameTypoSuggestions, previewRenameEntit
 import { usePremium } from './LicenseProvider'
 import ConfirmDialog from './ConfirmDialog'
 
-export type RenameEntityKind = 'character' | 'location'
+export type RenameEntityKind = 'character' | 'location' | 'creature'
 
 type NameOption = { id: string; name: string; aliases?: string | null; nicknames?: string | null; nameForms?: string | null }
+
+const EMPTY_LIST: NameOption[] = []
+
+function parseEntityKind(v: unknown): RenameEntityKind {
+  return v === 'location' ? 'location' : v === 'creature' ? 'creature' : 'character'
+}
 type PreviewOk = Extract<Awaited<ReturnType<typeof previewRenameEntity>>, { ok: true }>
 
 const ALL_FORMS = '__all__'
@@ -23,6 +29,7 @@ const UNDO_MS = 10_000
 const SCOPE_LABEL_KEY: Record<RenameScope, StrKey> = {
   chapters: 'renameScopeChapters',
   characters: 'renameScopeCharacters',
+  creatures: 'renameScopeCreatures',
   locations: 'renameScopeLocations',
   notes: 'renameScopeNotes',
   scenes: 'renameScopeScenes',
@@ -38,6 +45,7 @@ function errText(code: string | undefined, t: (k: StrKey) => string): string {
   if (code === 'empty_name') return t('renameErrEmpty')
   if (code === 'same_name') return t('renameErrSame')
   if (code === 'entity_not_found' || code === 'invalid_kind') return t('renameErrNotFound')
+  if (code === 'no_premium') return t('licProRequired')
   return t('renameErrGeneric')
 }
 
@@ -51,7 +59,7 @@ export function RenameEntityButton({
   entityId: string
 }) {
   const { t } = useLang()
-  const { shown, unlocked, open: openLicense } = usePremium('renameTool')
+  const { shown, unlocked, open: openLicense } = usePremium(kind === 'creature' ? 'bestiary' : 'renameTool')
   if (!shown || !entityId) return null
   if (!unlocked) {
     return (
@@ -89,10 +97,12 @@ export default function RenameTool({
   bookId,
   characters,
   locations,
+  creatures = EMPTY_LIST,
 }: {
   bookId: string
   characters: NameOption[]
   locations: NameOption[]
+  creatures?: NameOption[]
 }) {
   const { t } = useLang()
   const router = useRouter()
@@ -137,8 +147,8 @@ export default function RenameTool({
         return
       }
       const detail = (e as CustomEvent<{ kind?: RenameEntityKind; entityId?: string }>).detail ?? {}
-      const k: RenameEntityKind = detail.kind === 'location' ? 'location' : 'character'
-      const list = k === 'location' ? locations : characters
+      const k = parseEntityKind(detail.kind)
+      const list = k === 'location' ? locations : k === 'creature' ? creatures : characters
       const chosen = detail.entityId && list.some((x) => x.id === detail.entityId) ? detail.entityId : list[0]?.id ?? ''
       const chosenEntity = list.find((x) => x.id === chosen)
       const initialForm = chosenEntity ? (listEntitySourceForms(chosenEntity)[0]?.value ?? '') : ''
@@ -157,10 +167,10 @@ export default function RenameTool({
     }
     window.addEventListener(RENAME_EVENT, onOpen)
     return () => window.removeEventListener(RENAME_EVENT, onOpen)
-  }, [characters, locations, openLicense, unlocked])
+  }, [characters, creatures, locations, openLicense, unlocked])
 
   // Счётчики вхождений форм выбранной сущности (серверный read-only подсчёт по scanBookOccurrences).
-  const activeList = kind === 'location' ? locations : characters
+  const activeList = kind === 'location' ? locations : kind === 'creature' ? creatures : characters
   const activeEntity = activeList.find((x) => x.id === entityId)
   const sourceFormsKey = activeEntity
     ? listEntitySourceForms(activeEntity).map((f) => f.value).join('\u0000')
@@ -234,6 +244,8 @@ export default function RenameTool({
           setToast(null)
           timerRef.current = null
         }, UNDO_MS)
+      } else if (res.error === 'no_premium') {
+        openLicense()
       } else {
         setErrorMsg(errText(res.error, t))
       }
@@ -242,7 +254,7 @@ export default function RenameTool({
     } finally {
       setBusy(null)
     }
-  }, [agree, busy, bookId, entityId, kind, newName, preview, router, sourceForm, t])
+  }, [agree, busy, bookId, entityId, kind, newName, openLicense, preview, router, sourceForm, t])
 
   const runUndo = useCallback(async () => {
     if (!toast?.snapshotId || busy) return
@@ -341,7 +353,7 @@ export default function RenameTool({
 
   if (!mounted || typeof document === 'undefined') return null
 
-  const list = kind === 'location' ? locations : characters
+  const list = kind === 'location' ? locations : kind === 'creature' ? creatures : characters
   const scopeTotals = preview
     ? (Object.keys(SCOPE_LABEL_KEY) as RenameScope[]).filter((s) => preview.counts[s] > 0)
     : []
@@ -402,8 +414,8 @@ export default function RenameTool({
                 style={{ width: 'auto' }}
                 value={kind}
                 onChange={(e) => {
-                  const k = e.target.value === 'location' ? 'location' : 'character'
-                  const firstEnt = (k === 'location' ? locations : characters)[0]
+                  const k = parseEntityKind(e.target.value)
+                  const firstEnt = (k === 'location' ? locations : k === 'creature' ? creatures : characters)[0]
                   setKind(k)
                   setEntityId(firstEnt?.id ?? '')
                   setSourceForm(firstEnt ? (listEntitySourceForms(firstEnt)[0]?.value ?? '') : '')
@@ -415,6 +427,7 @@ export default function RenameTool({
               >
                 <option value="character">{t('renameKindCharacter')}</option>
                 <option value="location">{t('renameKindLocation')}</option>
+                <option value="creature">{t('renameKindCreature')}</option>
               </select>
               <select
                 className="input text-sm flex-1"
@@ -584,8 +597,8 @@ export default function RenameTool({
                 style={{ width: 'auto' }}
                 value={kind}
                 onChange={(e) => {
-                  const k = e.target.value === 'location' ? 'location' : 'character'
-                  const firstEnt = (k === 'location' ? locations : characters)[0]
+                  const k = parseEntityKind(e.target.value)
+                  const firstEnt = (k === 'location' ? locations : k === 'creature' ? creatures : characters)[0]
                   const nextId = firstEnt?.id ?? ''
                   setKind(k)
                   setEntityId(nextId)
@@ -596,6 +609,7 @@ export default function RenameTool({
               >
                 <option value="character">{t('renameKindCharacter')}</option>
                 <option value="location">{t('renameKindLocation')}</option>
+                <option value="creature">{t('renameKindCreature')}</option>
               </select>
               <select
                 className="input text-sm flex-1"

@@ -1,6 +1,7 @@
 import JSZip from 'jszip'
 import { randomUUID } from 'crypto'
 import { prisma, schemaReady } from './prisma'
+import { packCreaturesToRows, buildImportedCreatureData } from './creatureTypes'
 
 export const PACK_FORMAT = 1
 const nid = () => randomUUID()
@@ -10,7 +11,7 @@ export async function packBook(bookId: string): Promise<Buffer> {
   await schemaReady
   const book = await prisma.book.findUnique({ where: { id: bookId }, include: { series: true } })
   if (!book) throw new Error('book not found')
-  const [chapters, characters, relations, locations, events, eventChars, eventMentions, dict, notes, lore, storylines, beats, beatLines, beatChars, scenes, sceneChars, mentions] =
+  const [chapters, characters, relations, locations, events, eventChars, eventMentions, dict, notes, lore, storylines, beats, beatLines, beatChars, scenes, sceneChars, mentions, creatures] =
     await Promise.all([
       prisma.chapter.findMany({ where: { bookId }, orderBy: { order: 'asc' } }),
       prisma.character.findMany({ where: { bookId } }),
@@ -29,6 +30,7 @@ export async function packBook(bookId: string): Promise<Buffer> {
       prisma.scene.findMany({ where: { chapter: { bookId } }, orderBy: { order: 'asc' } }),
       prisma.sceneCharacter.findMany({ where: { scene: { chapter: { bookId } } } }),
       prisma.chapterMention.findMany({ where: { chapter: { bookId } } }),
+      prisma.creature.findMany({ where: { bookId }, include: { habitat: { select: { name: true } } } }),
     ])
   const zip = new JSZip()
   zip.file(
@@ -57,6 +59,7 @@ export async function packBook(bookId: string): Promise<Buffer> {
   zip.file('scenes.json', JSON.stringify(scenes))
   zip.file('sceneChars.json', JSON.stringify(sceneChars))
   zip.file('mentions.json', JSON.stringify(mentions))
+  zip.file('creatures.json', JSON.stringify(packCreaturesToRows(creatures)))
   return (await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })) as Buffer
 }
 
@@ -95,6 +98,8 @@ export async function unpackBook(buf: Buffer): Promise<{ bookId: string; title: 
   const scenes = await read<Row[]>('scenes.json', [])
   const sceneChars = await read<Row[]>('sceneChars.json', [])
   const mentions = await read<Row[]>('mentions.json', [])
+  // Старые архивы без creatures.json читаются штатно (fallback []).
+  const creatures = await read<Row[]>('creatures.json', [])
 
   const newBookId = nid()
   let seriesId: string | null = null
@@ -267,6 +272,21 @@ export async function unpackBook(buf: Buffer): Promise<{ bookId: string; title: 
     if (!ch) continue
     await prisma.chapterMention.create({
       data: { id: nid(), chapterId: ch, characterId: remap(charMap, m.characterId), locationId: remap(locMap, m.locationId), snippet: m.snippet ?? '', pos: m.pos ?? null, note: m.note ?? null },
+    })
+  }
+  // Импорт существ: новые id (Prisma default cuid), habitat сопоставляется по имени локации в новой книге.
+  const locNewIdByName = new Map<string, string>()
+  const locNewIdByOldId = new Map<string, string>()
+  for (const l of locations) {
+    const newId = locMap.get(l.id)
+    if (!newId) continue
+    locNewIdByOldId.set(String(l.id), newId)
+    const nm = String(l.name ?? '').trim().toLowerCase()
+    if (nm && !locNewIdByName.has(nm)) locNewIdByName.set(nm, newId)
+  }
+  for (const c of creatures) {
+    await prisma.creature.create({
+      data: { bookId: newBookId, ...buildImportedCreatureData(c, locNewIdByName, locNewIdByOldId) },
     })
   }
   return { bookId: newBookId, title: book.title }

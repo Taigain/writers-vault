@@ -54,7 +54,8 @@ test('license sync маркеры: единый premiumOkServer, нет ad-hoc �
   assert.ok(!actions.includes("process.env.NODE_ENV === 'development'"), 'в actions.ts нет своих NODE_ENV-проверок премиума')
 
   const calls = actions.match(/premiumOkServer\(\)/g) ?? []
-  assert.equal(calls.length, 13, 'ровно 13 вызовов единого premiumOkServer() в lib/actions.ts')
+  // 13 серверных точек из №155 + 4 точки бестиария из №156 (create/save/delete creature + rename creature) = 17.
+  assert.equal(calls.length, 17, 'ровно 17 вызовов единого premiumOkServer() в lib/actions.ts (13 из №155 + 4 из №156)')
   assert.ok(actions.includes("import { premiumOkServer } from './licenseActions'"), 'импорт premiumOkServer')
 
   assert.ok(licAct.includes('export async function syncLocalLicenseState('), 'syncLocalLicenseState экспортирована')

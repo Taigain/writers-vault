@@ -49,6 +49,21 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Бестиарий (Pro) (№156, версия 1.7.7):** модель `Creature` (`kind` default `'beast'`, `danger` 1..5,
+  `habitatLocationId` → `Location` `SetNull`, `desc`, `abilities`, `weaknesses`, `imageBase64`,
+  `aliases`/`nameForms`/`nicknames`) + `MIGRATIONS` (`CREATE TABLE` + 2 индекса) и обратные поля в
+  `Book`/`Location`. Чистый `lib/creatureTypes.ts` (валидация kinds/danger и сериализаторы `.wvproj`).
+  Вкладка «Бестиарий» (`PawPrint`) в `BookBar` и `SidebarNav` фильтруется по `usePremium('bestiary').shown`
+  (state1 → вкладки нет). `BestiarySection` (`usePremium('bestiary')`, `visible: 'public'`): free+shown →
+  locked-тизер в `LicenseDialog`; unlocked → поиск/фильтр kind, карточки со шкалой опасности 1..5 и
+  ареал-ссылкой в `LocationModal`, создание, удаление через `ConfirmDialog`. `CreatureModal` — все поля,
+  изображение, чипы форм + «Сгенерировать склонения», «Найти упоминания» (модалка глав со сниппетами и
+  переходом `?tab=chapters&ch&q&pos`) и «Переименовать везде» (`RenameTool` `kind: 'creature'` + scope
+  `creatures` в корпусе/снапшоте Undo/опечатках; серверный rename для существа через `premiumOkServer`).
+  Мутации `createCreature`/`saveCreature`/`deleteCreature` — через `premiumOkServer()`. Упоминания —
+  `findFormMentions` по главам без новой таблицы. `.wvproj` (`lib/projectPack.ts` — реальный файл упаковки):
+  `creatures.json`, новые id при импорте, `habitat` по имени локации, совместимость старых архивов.
+  i18n/FAQ/внешний пункт changelog 1.7.7/STATE в одном коммите; ре-тег `v1.7.7`.
 - **Синхронизация `License('local')` и единый серверный Pro-гейт (№155, версия 1.7.7):**
   `lib/licenseActions.ts` — `syncLocalLicenseState` (штатный upsert по `id='local'`, идемпотентный:
   при совпадении `keyText`/`proUntil` запись не выполняется; книги не трогает) и `premiumOkServer()`

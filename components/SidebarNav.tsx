@@ -22,13 +22,14 @@ import {
   Home,
   Languages,
   Clapperboard,
+  PawPrint,
   ChevronLeft,
   UserRound,
   Sparkles,
 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { usePlanStatus } from '@/lib/planStatus'
-import { useLicense } from '@/components/LicenseProvider'
+import { useLicense, usePremium } from '@/components/LicenseProvider'
 import { APP_NAME, APP_VERSION } from '@/lib/appinfo'
 import { UpdateBadge } from '@/components/UpdateProvider'
 
@@ -44,6 +45,7 @@ type TabKey =
   | 'secCharacters'
   | 'secWorld'
   | 'secLocations'
+  | 'secBestiary'
   | 'secTimeline'
   | 'secScenes'
   | 'secGraph'
@@ -56,6 +58,7 @@ const BOOK_TABS: { tab: string; key: TabKey; icon: React.ComponentType<{ size?: 
   { tab: 'characters', key: 'secCharacters', icon: Users },
   { tab: 'world', key: 'secWorld', icon: Globe2 },
   { tab: 'locations', key: 'secLocations', icon: MapPin },
+  { tab: 'bestiary', key: 'secBestiary', icon: PawPrint },
   { tab: 'timeline', key: 'secTimeline', icon: CalendarDays },
   { tab: 'scenes', key: 'secScenes', icon: Clapperboard },
   { tab: 'graph', key: 'secGraph', icon: Network },
@@ -76,6 +79,7 @@ export default function SidebarNav({ books }: { books: SidebarBook[] }) {
   const { t } = useLang()
   const plan = usePlanStatus()
   const { open } = useLicense()
+  const { shown: bestiaryShown } = usePremium('bestiary')
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const currentTab = searchParams.get('tab')
@@ -200,7 +204,7 @@ export default function SidebarNav({ books }: { books: SidebarBook[] }) {
         </div>
         {open && (
           <div className="sb-tabs">
-            {BOOK_TABS.map((tb) => {
+            {BOOK_TABS.filter((tb) => tb.tab !== 'bestiary' || bestiaryShown).map((tb) => {
               const Icon = tb.icon
               const tabActive = active && currentTab === tb.tab
               return (

@@ -98,6 +98,9 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE Location ADD COLUMN type TEXT NOT NULL DEFAULT 'city'",
   'ALTER TABLE Location ADD COLUMN "parentLocationId" TEXT',
   'CREATE INDEX IF NOT EXISTS "Location_parentLocationId_idx" ON "Location"("parentLocationId")',
+  "CREATE TABLE IF NOT EXISTS Creature (id TEXT NOT NULL PRIMARY KEY, bookId TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'beast', danger INTEGER NOT NULL DEFAULT 1, habitatLocationId TEXT, desc TEXT NOT NULL DEFAULT '', abilities TEXT NOT NULL DEFAULT '', weaknesses TEXT NOT NULL DEFAULT '', imageBase64 TEXT, aliases TEXT NOT NULL DEFAULT '', nameForms TEXT NOT NULL DEFAULT '', nicknames TEXT NOT NULL DEFAULT '', createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  'CREATE INDEX IF NOT EXISTS Creature_bookId_idx ON Creature (bookId)',
+  'CREATE INDEX IF NOT EXISTS Creature_habitatLocationId_idx ON Creature (habitatLocationId)',
 ]
 
 async function runMigrations() {

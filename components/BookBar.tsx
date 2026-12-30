@@ -15,8 +15,10 @@ import {
   GitBranch,
   Languages,
   Home,
+  PawPrint,
 } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
+import { usePremium } from './LicenseProvider'
 import type { StrKey } from '@/lib/i18n'
 
 const ITEMS: { tab: string; key: StrKey; icon: React.ComponentType<{ size?: number }> }[] = [
@@ -25,6 +27,7 @@ const ITEMS: { tab: string; key: StrKey; icon: React.ComponentType<{ size?: numb
   { tab: 'characters', key: 'secCharacters', icon: Users },
   { tab: 'world', key: 'secWorld', icon: Globe2 },
   { tab: 'locations', key: 'secLocations', icon: MapPin },
+  { tab: 'bestiary', key: 'secBestiary', icon: PawPrint },
   { tab: 'timeline', key: 'secTimeline', icon: CalendarDays },
   { tab: 'scenes', key: 'secScenes', icon: Clapperboard },
   { tab: 'graph', key: 'secGraph', icon: Network },
@@ -40,7 +43,9 @@ function BookBarInner() {
   const m = pathname.match(/^\/book\/([^/]+)/)
   const bookId = m ? m[1] : null
   const tab = searchParams.get('tab') ?? ''
-  const current = ITEMS.some((i) => i.tab === tab) ? tab : ''
+  const { shown: bestiaryShown } = usePremium('bestiary')
+  const visibleItems = ITEMS.filter((it) => it.tab !== 'bestiary' || bestiaryShown)
+  const current = visibleItems.some((i) => i.tab === tab) ? tab : ''
   const prevRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -73,7 +78,7 @@ function BookBarInner() {
 
   return (
     <nav className="book-bar">
-      {ITEMS.map((it) => {
+      {visibleItems.map((it) => {
         const active = it.tab === current
         const href = it.tab ? `/book/${bookId}?tab=${it.tab}` : `/book/${bookId}`
         const Icon = it.icon
