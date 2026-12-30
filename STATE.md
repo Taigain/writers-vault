@@ -49,6 +49,15 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Шаблоны сюжета работают в Pro (№153, bump 1.7.7):** релиз `v1.7.6` опубликован на GitHub → bump
+  `1.7.7` (`package.json`, `package-lock.json`, `lib/appinfo.ts`, новая запись `1.7.7` в changelog).
+  Корень бага: `applyPlotTemplate` проверял `plotTemplatesPremiumOk()` → старую локальную таблицу
+  `License('local')` (`proUntil`/`keyText`), а не активный серверный Pro из `LicenseProvider`.
+  Параллельный серверный гейт удалён из `applyPlotTemplate`; единый гейт `usePremium('plotTemplates')`
+  в `StorylineSection.tsx` и `PlotTemplateDialog.tsx`: `unlocked` → штатный apply (новая линия + биты,
+  существующие не меняются), `!unlocked && shown` → locked-кнопки с замком, открывающие `LicenseDialog`,
+  `!shown` (state1) → кнопка и модалка скрыты. Ошибки применения — `ptApplyError` вместо «Доступно в Pro».
+  Новый тег `v1.7.7`; тег `v1.7.6` и `v1.7.5` не тронуты.
 - **Блок «О программе» в настройках упорядочен (№152, 1.7.6):** карточка `data-about-card` —
   две строки (`space-y-3`): строка 1 (название, copyright, ссылка автора | бейдж версии) и
   строка 2 («Обновления и история изменений» | единая группа кнопок `gap-2` с одной «Проверить

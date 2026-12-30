@@ -2447,13 +2447,16 @@ export async function deleteStoryline(id: string) {
   revalidatePath(`/book/${line.bookId}`)
 }
 
+/**
+ * Применение шаблона сюжета: создаёт новую линию и её биты (существующие линии не изменяются).
+ * Единый Pro-гейт — клиентский usePremium('plotTemplates'); параллельная проверка локального плана удалена (№153).
+ */
 export async function applyPlotTemplate(
   bookId: string,
   templateId: string,
   lang: 'ru' | 'en',
-): Promise<{ ok: true; lineId: string } | { ok: false; error: 'no_premium' | 'bad_template' }> {
+): Promise<{ ok: true; lineId: string } | { ok: false; error: 'bad_template' }> {
   await schemaReady
-  if (!(await plotTemplatesPremiumOk())) return { ok: false, error: 'no_premium' }
   const tpl = getPlotTemplate(templateId)
   if (!tpl) return { ok: false, error: 'bad_template' }
   const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } })
@@ -2479,13 +2482,6 @@ export async function applyPlotTemplate(
   }
   revalidatePath(`/book/${bookId}`)
   return { ok: true, lineId: line.id }
-}
-
-async function plotTemplatesPremiumOk(): Promise<boolean> {
-  if (process.env.NODE_ENV === 'development') return true
-  const ls = await getLicenseState()
-  if (ls.isPro) return true
-  return false
 }
 
 export async function moveStoryline(id: string, dir: number) {

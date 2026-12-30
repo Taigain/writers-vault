@@ -2,10 +2,11 @@
 
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X, LayoutTemplate } from 'lucide-react'
+import { X, LayoutTemplate, Lock } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { PLOT_TEMPLATES } from '@/lib/plottemplates'
 import { applyPlotTemplate } from '@/lib/actions'
+import { usePremium } from './LicenseProvider'
 
 export default function PlotTemplateDialog({
   bookId,
@@ -17,23 +18,37 @@ export default function PlotTemplateDialog({
   onApplied: (name: string) => void
 }) {
   const { t, lang } = useLang()
+  // Единый источник гейта: usePremium('plotTemplates') (pro/trial/admin/OPEN/dev → unlocked).
+  const { shown: tplShown, unlocked: tplUnlocked, open: openLicense } = usePremium('plotTemplates')
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
 
   const apply = async (id: string) => {
+    if (!tplUnlocked) {
+      openLicense()
+      return
+    }
     setBusy(id)
     setMsg(null)
     const tpl = PLOT_TEMPLATES.find((x) => x.id === id)
     const local = tpl ? (lang === 'ru' ? tpl.ru : tpl.en) : null
-    const res = await applyPlotTemplate(bookId, id, lang === 'ru' ? 'ru' : 'en')
-    setBusy(null)
-    if (res.ok && local) {
-      onApplied(local.name)
-      onClose()
-      return
+    try {
+      const res = await applyPlotTemplate(bookId, id, lang === 'ru' ? 'ru' : 'en')
+      if (res.ok && local) {
+        onApplied(local.name)
+        onClose()
+        return
+      }
+      setMsg(t('ptApplyError'))
+    } catch {
+      setMsg(t('ptApplyError'))
+    } finally {
+      setBusy(null)
     }
-    setMsg(t('licProRequired'))
   }
+
+  // state1 (premium hidden): модалка шаблонов полностью скрыта.
+  if (!tplShown) return null
 
   return createPortal(
     <div
@@ -68,14 +83,26 @@ export default function PlotTemplateDialog({
                   ))}
                 </div>
                 <div className="flex justify-end">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={busy === tpl.id}
-                    onClick={() => void apply(tpl.id)}
-                  >
-                    {t('ptApply')}
-                  </button>
+                  {tplUnlocked ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={busy === tpl.id}
+                      onClick={() => void apply(tpl.id)}
+                      data-plot-template-apply={tpl.id}
+                    >
+                      {t('ptApply')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => openLicense()}
+                      data-plot-template-locked={tpl.id}
+                    >
+                      <Lock size={12} /> {t('ptApply')} <span className="chip text-[10px]">Pro</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )

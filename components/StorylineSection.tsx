@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronRight, Plus, Save, Trash2, ArrowUp, ArrowDown, GitBranch, Link2, Link2Off, LayoutTemplate } from 'lucide-react'
+import { ChevronRight, Plus, Save, Trash2, ArrowUp, ArrowDown, GitBranch, Link2, Link2Off, LayoutTemplate, Lock } from 'lucide-react'
 import { useLang } from '@/lib/useLang'
 import { getStorylines } from '@/lib/actions'
 import { useRouter } from 'next/navigation'
@@ -44,7 +44,7 @@ export default function StorylineSection({
 }) {
   const { t } = useLang()
   const router = useRouter()
-  const { unlocked: tplUnlocked } = usePremium('plotTemplates')
+  const { shown: tplShown, unlocked: tplUnlocked, open: openLicense } = usePremium('plotTemplates')
   const [tplOpen, setTplOpen] = useState(false)
   const [tplMsg, setTplMsg] = useState<string | null>(null)
   const linkedIds = new Set(lines.flatMap((l) => l.beats.map((b) => b.id)))
@@ -105,21 +105,32 @@ export default function StorylineSection({
             <button className="btn btn-primary btn-sm">
               <Plus size={14} /> {t('slAdd')}
             </button>
-            {tplUnlocked && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setTplOpen(true)}
-                data-plot-templates="1"
-              >
-                <LayoutTemplate size={14} /> {t('ptTemplates')}
-              </button>
-            )}
+            {/* Единый гейт usePremium('plotTemplates'): unlocked → открыть модалку; free+shown → locked апсейл; state1 → скрыто */}
+            {tplShown &&
+              (tplUnlocked ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setTplOpen(true)}
+                  data-plot-templates="1"
+                >
+                  <LayoutTemplate size={14} /> {t('ptTemplates')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => openLicense()}
+                  data-plot-templates-locked="1"
+                >
+                  <Lock size={13} /> {t('ptTemplates')} <span className="chip text-[10px]">Pro</span>
+                </button>
+              ))}
           </form>
           {tplMsg && (
             <div className="text-xs mb-3" style={{ color: 'var(--soft)' }} data-plot-template-msg="1">{tplMsg}</div>
           )}
-          {tplOpen && (
+          {tplShown && tplOpen && (
             <PlotTemplateDialog
               bookId={bookId}
               onClose={() => setTplOpen(false)}

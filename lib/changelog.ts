@@ -7,7 +7,20 @@ export type ChangeEntry = {
   internal?: string[]
 }
 
-export const CHANGELOG: ChangeEntry[] = [ 
+export const CHANGELOG: ChangeEntry[] = [
+  {
+    version: '1.7.7',
+    date: '30.12.2026',
+    ru: [
+      'Исправлено: шаблоны сюжета применяются в Pro-версии корректно',
+    ],
+    en: [
+      'Fixed: plot templates now apply correctly in the Pro version',
+    ],
+    internal: [
+      '№153 шаблоны сюжета — единый гейт usePremium(plotTemplates) и bump 1.7.7 (релиз v1.7.6 опубликован на GitHub: draft=False, published_at=2026-12-29T10:27:10Z, assets=3 — поэтому bump, а не ре-тег). Корень бага: кнопка в секции сюжета проверяла unlocked из usePremium(plotTemplates) (серверный контур лицензий licenseClient/LicenseProvider: kind=pro/trial/isAdmin/adminView, PREMIUM_OPEN), но server action applyPlotTemplate в lib/actions.ts повторно проверял план через приватный plotTemplatesPremiumOk() → getLicenseState() из lib/licenseActions.ts (СТАРАЯ ЛОКАЛЬНАЯ таблица SQLite License(id=local) с proUntil/keyText — computeState, не связанная с сетевой активацией лицензии vault-api). При активном сетевом Pro строка License(local) оставалась free → action возвращал { ok:false, error:no_premium }, а модалка PlotTemplateDialog безусловно выводила licProRequired («Возможность доступна в PRO-версии.»), маскируя сбой под отсутствие Pro. Фикс: 1) в applyPlotTemplate удалены параллельная серверная проверка плана plotTemplatesPremiumOk() и сам хелпер (поток больше не возвращает no_premium; action по-прежнему создаёт новую Storyline с уникальным именем + PlotBeat/BeatLine на каждый beat шаблона и не меняет существующие линии); 2) единый гейт — usePremium(plotTemplates) и в StorylineSection (shown/unlocked/open), и в PlotTemplateDialog: unlocked → штатный applyPlotTemplate (data-plot-template-apply, кнопка Шаблоны сюжета data-plot-templates открывает модалку); !unlocked && shown → locked-кнопки с Lock и бейджем Pro (data-plot-templates-locked в секции, data-plot-template-locked в модалке), клик вызывает open() из useLicense (штатный LicenseDialog-апсейл, без мёртвого тоста); !shown (state1) → ни кнопки в секции, ни модалки (PlotTemplateDialog возвращает null при !tplShown, секция рендерит модалку при tplShown && tplOpen). Ошибки применения (bad_template/сбой) показывают ptApplyError вместо ложного «Доступно в PRO»; licProRequired в модалке шаблонов не вызывается, параллельных plan.isPro проверок в потоке нет. Ключ plotTemplates в PREMIUM_CATALOG уже { visible: public }. Документы в одном коммите: changelog 1.7.7 ru/en, FAQ, STATE; unit-матрица реального хука usePremium и маркер-тесты — tests/plot-template-gate.test.ts (в test:analysis). Bump package.json, package-lock.json, lib/appinfo.ts APP_VERSION = 1.7.7; новый тег v1.7.7',
+    ],
+  }, 
   {
     version: '1.7.6',
     date: '28.12.2026',
