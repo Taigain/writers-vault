@@ -8,7 +8,7 @@ import { importDocx } from './importDocx'
 import { parseForms } from './dict'
 import { parseScenes } from './scenes'
 import type { CharRelation } from '@/components/characterTypes'
-import { getLicenseState } from './licenseActions'
+import { premiumOkServer } from './licenseActions'
 import { scanCloudClients, type DetectedClient } from './cloudScan'
 import { packBook } from './projectPack'
 import { mdSlug } from './markdown'
@@ -939,7 +939,7 @@ export async function setKinLink(
   comment?: string,
 ): Promise<{ ok: true } | { ok: false; error: 'cycle' | 'duplicate' | 'bad_degree' | 'no_premium' }> {
   await schemaReady
-  if (!(await familyPremiumOk())) return { ok: false, error: 'no_premium' }
+  if (!(await premiumOkServer())) return { ok: false, error: 'no_premium' }
   if (!charAId || !charBId || charAId === charBId) return { ok: false, error: 'duplicate' }
   if (!KIN_TYPES.includes(kinType as (typeof KIN_TYPES)[number])) return { ok: false, error: 'bad_degree' }
   const degree = kinType === 'ancestor' ? Number(kinDegree ?? 1) : null
@@ -984,7 +984,7 @@ export async function clearKinLink(
   charBId: string,
 ): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'not_found' }> {
   await schemaReady
-  if (!(await familyPremiumOk())) return { ok: false, error: 'no_premium' }
+  if (!(await premiumOkServer())) return { ok: false, error: 'no_premium' }
   const rel = await prisma.characterRelation.findFirst({
     where: {
       OR: [
@@ -1094,32 +1094,6 @@ export async function getSeriesCast(bookId: string): Promise<SeriesCast> {
     })),
   }
 }
-async function seriesPremiumOk(bookId: string): Promise<boolean> {
-  if (process.env.NODE_ENV === 'development') return true
-  const ls = await getLicenseState()
-  if (ls.isPro) return true
-  return false
-}
-async function cloudPremiumOk(): Promise<boolean> {
-  if (process.env.NODE_ENV === 'development') return true
-  const ls = await getLicenseState()
-  if (ls.isPro) return true
-  return false
-}
-async function familyPremiumOk(): Promise<boolean> {
-  if (process.env.NODE_ENV === 'development') return true
-  const ls = await getLicenseState()
-  if (ls.isPro) return true
-  return false
-}
-
-async function customFieldsPremiumOk(): Promise<boolean> {
-  if (process.env.NODE_ENV === 'development') return true
-  const ls = await getLicenseState()
-  if (ls.isPro) return true
-  return false
-}
-
 export type CustomFieldRow = { fieldId: string; label: string; kind: string; order: number; value: string }
 
 export async function getCustomFieldDefs(bookId: string) {
@@ -1153,7 +1127,7 @@ export async function setCustomFieldDefs(
   defs: { id: string | null; label: string; kind: string }[],
 ): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'bad_input' }> {
   await schemaReady
-  if (!(await customFieldsPremiumOk())) return { ok: false, error: 'no_premium' }
+  if (!(await premiumOkServer())) return { ok: false, error: 'no_premium' }
   const kinds = new Set(['text', 'area', 'number'])
   const clean = defs
     .map((d) => ({ id: d.id, label: d.label.trim(), kind: kinds.has(d.kind) ? d.kind : 'text' }))
@@ -1201,7 +1175,7 @@ export async function setCharSectionsOrder(
   order: string[],
 ): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'bad_order' }> {
   await schemaReady
-  if (!(await customFieldsPremiumOk())) return { ok: false, error: 'no_premium' }
+  if (!(await premiumOkServer())) return { ok: false, error: 'no_premium' }
   const canon = new Set<string>(CHAR_SECTION_KEYS)
   const uniq = new Set(order)
   if (uniq.size !== order.length || order.some((k) => !canon.has(k))) return { ok: false, error: 'bad_order' }
@@ -1222,7 +1196,7 @@ export async function saveWorldMap(
   data: WorldMapData,
 ): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'bad_map' }> {
   await schemaReady
-  if (!(await worldMapPremiumOk())) return { ok: false, error: 'no_premium' }
+  if (!(await premiumOkServer())) return { ok: false, error: 'no_premium' }
   const problem = validateWorldMap(data)
   if (problem) return { ok: false, error: 'bad_map' }
   const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } })
@@ -1232,19 +1206,12 @@ export async function saveWorldMap(
   return { ok: true }
 }
 
-async function worldMapPremiumOk(): Promise<boolean> {
-  if (process.env.NODE_ENV === 'development') return true
-  const ls = await getLicenseState()
-  if (ls.isPro) return true
-  return false
-}
-
 export async function saveCustomFieldValues(
   characterId: string,
   entries: { fieldId: string; value: string }[],
 ): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'not_found' }> {
   await schemaReady
-  if (!(await customFieldsPremiumOk())) return { ok: false, error: 'no_premium' }
+  if (!(await premiumOkServer())) return { ok: false, error: 'no_premium' }
   const ch = await prisma.character.findUnique({ where: { id: characterId }, select: { bookId: true } })
   if (!ch) return { ok: false, error: 'not_found' }
   const allowed = new Set(
@@ -1268,7 +1235,7 @@ export async function createSoulFromCharacter(charId: string) {
     include: { book: { select: { seriesId: true } } },
   })
   if (!c?.book.seriesId) return null
-  if (!(await seriesPremiumOk(c.bookId))) return null
+  if (!(await premiumOkServer())) return null
   const base = c.name.trim()
   let name = base
   let k = 2
@@ -1288,7 +1255,7 @@ export async function linkCharacterToSoul(charId: string, soulId: string) {
   })
   const s = await prisma.seriesChar.findUnique({ where: { id: soulId }, select: { seriesId: true, canonId: true } })
   if (!c?.book.seriesId || !s || s.seriesId !== c.book.seriesId) return
-  if (!(await seriesPremiumOk(c.bookId))) return
+  if (!(await premiumOkServer())) return
   await prisma.character.update({ where: { id: charId }, data: { seriesCharId: soulId } })
   if (!s.canonId) await prisma.seriesChar.update({ where: { id: soulId }, data: { canonId: charId } })
   revalidatePath(`/book/${c.bookId}`)
@@ -1323,7 +1290,7 @@ export async function setSoulCanon(charId: string) {
 }
 export async function bringSoulIntoBook(bookId: string, soulId: string) {
   await schemaReady
-  if (!(await seriesPremiumOk(bookId))) return null
+  if (!(await premiumOkServer())) return null
   const book = await prisma.book.findUnique({ where: { id: bookId }, select: { seriesId: true } })
   const soul = await prisma.seriesChar.findUnique({ where: { id: soulId }, include: { doubles: true } })
   if (!book?.seriesId || !soul || soul.seriesId !== book.seriesId) return null
@@ -1716,13 +1683,6 @@ async function accumulateWritingStats(
   }
 }
 
-async function goalsPremiumOk(): Promise<boolean> {
-  if (process.env.NODE_ENV === 'development') return true
-  const ls = await getLicenseState()
-  if (ls.isPro) return true
-  return false
-}
-
 export async function setBookGoals(
   bookId: string,
   metric: string,
@@ -1731,7 +1691,7 @@ export async function setBookGoals(
   monthly: number,
 ): Promise<{ ok: true } | { ok: false; error: 'no_premium' | 'bad_input' }> {
   await schemaReady
-  if (!(await goalsPremiumOk())) return { ok: false, error: 'no_premium' }
+  if (!(await premiumOkServer())) return { ok: false, error: 'no_premium' }
   const METRICS = ['words', 'chars', 'chapters']
   if (!METRICS.includes(metric)) return { ok: false, error: 'bad_input' }
   const clean = (v: number) => Math.max(0, Math.min(1000000, Math.round(Number(v) || 0)))
@@ -3392,7 +3352,7 @@ export async function getProfileStats() {
 // --- CLOUD BACKUP ---
 export async function detectCloudClients(): Promise<DetectedClient[]> {
   await schemaReady
-  if (!(await cloudPremiumOk())) return []
+  if (!(await premiumOkServer())) return []
   return scanCloudClients()
 }
 export type CloudTargetRow = {
@@ -3419,7 +3379,7 @@ export async function getCloudTargets(): Promise<CloudTargetRow[]> {
 }
 export async function addCloudTarget(provider: string, name: string, rootPath: string) {
   await schemaReady
-  if (!(await cloudPremiumOk())) return
+  if (!(await premiumOkServer())) return
   const p = rootPath.trim()
   if (!p) return
   await prisma.cloudTarget.create({ data: { provider, name: name.trim() || provider, rootPath: p } })
@@ -3441,7 +3401,7 @@ export async function cloudBackupBook(
   targetId?: string,
 ): Promise<{ ok: boolean; error?: string; count?: number }> {
   await schemaReady
-  if (!(await cloudPremiumOk())) return { ok: false, error: 'premium' }
+  if (!(await premiumOkServer())) return { ok: false, error: 'premium' }
   const book = await prisma.book.findUnique({ where: { id: bookId }, select: { title: true } })
   if (!book) return { ok: false, error: 'book' }
   const targets = await prisma.cloudTarget.findMany({

@@ -25,8 +25,62 @@ export function verifyLicenseKey(text: string): { t: string; e: number } | null 
   }
 }
 
+/**
+ * Маркеры синхронизации сетевой лицензии (пишутся syncLocalLicenseState в существующие колонки
+ * keyText/proUntil — колонки source в схеме БД нет, source вычисляется в computeState).
+ */
+export const NET_SYNC_KEY_PREFIX = 'net-sync:key'
+export const NET_SYNC_TRIAL = 'net-sync:trial'
+export const NET_SYNC_ADMIN = 'net-sync:admin'
+
+export type SyncLicenseInput = {
+  kind: string
+  trialEndsAt?: string | null
+  keyText?: string | null
+  isAdmin?: boolean
+}
+
+/** Чистый расчёт целевой строки License('local') по состоянию серверной активации (без обращений к БД). */
+export function buildSyncedLicenseRow(input: SyncLicenseInput): { keyText: string; proUntil: Date | null } {
+  const now = Date.now()
+  const cleanKey = (input.keyText ?? '').trim()
+  const trialMs = input.trialEndsAt ? new Date(input.trialEndsAt).getTime() : 0
+  const trialActive = input.kind === 'trial' && Number.isFinite(trialMs) && trialMs > now
+
+  if (input.kind === 'pro') {
+    return { keyText: cleanKey ? `${NET_SYNC_KEY_PREFIX}:${cleanKey}` : NET_SYNC_KEY_PREFIX, proUntil: null }
+  }
+  if (input.isAdmin) {
+    return { keyText: NET_SYNC_ADMIN, proUntil: null }
+  }
+  if (trialActive) {
+    return { keyText: NET_SYNC_TRIAL, proUntil: new Date(trialMs) }
+  }
+  // Выход, free, истёкший триал — очищаем запись.
+  return { keyText: '', proUntil: null }
+}
+
 export function computeState(r: { keyText: string; proUntil: Date | null; trialUsedAt: Date | null }): LicenseState {
   const now = Date.now()
+  // Синхронизированная сетевая запись (пишет syncLocalLicenseState).
+  if (r.keyText === NET_SYNC_TRIAL) {
+    const trialPro = Boolean(r.proUntil && r.proUntil.getTime() > now)
+    return {
+      isPro: trialPro,
+      source: trialPro ? 'trial' : null,
+      expiresAt: trialPro && r.proUntil ? r.proUntil.toISOString() : null,
+      trialAvailable: r.trialUsedAt == null,
+    }
+  }
+  if (r.keyText.startsWith(NET_SYNC_KEY_PREFIX + ':') || r.keyText === NET_SYNC_KEY_PREFIX || r.keyText === NET_SYNC_ADMIN) {
+    return {
+      isPro: true,
+      source: 'key',
+      expiresAt: null,
+      trialAvailable: r.trialUsedAt == null,
+    }
+  }
+
   const key = r.keyText ? verifyLicenseKey(r.keyText) : null
   const keyPro = Boolean(key && (key.e === 0 || key.e > now))
   const trialPro = Boolean(r.proUntil && r.proUntil.getTime() > now)

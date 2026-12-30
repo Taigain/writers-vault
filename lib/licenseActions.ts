@@ -1,7 +1,7 @@
 'use server'
 
 import { prisma, schemaReady } from './prisma'
-import { computeState, verifyLicenseKey, type LicenseState } from './license'
+import { buildSyncedLicenseRow, computeState, verifyLicenseKey, type LicenseState, type SyncLicenseInput } from './license'
 
 async function row() {
   await schemaReady
@@ -12,6 +12,40 @@ async function row() {
 
 export async function getLicenseState(): Promise<LicenseState> {
   return computeState(await row())
+}
+
+/**
+ * Синхронизация локальной записи License('local') с сетевым состоянием LicenseProvider:
+ * активация/восстановление/триал/heartbeat → pro, выход/истечение/free → очистка.
+ * Штатный upsert по id='local', идемпотентно (при совпадении полей запись не выполняется), книги не трогает.
+ */
+export async function syncLocalLicenseState(
+  input: SyncLicenseInput,
+): Promise<{ ok: true; isPro: boolean; source: LicenseState['source'] }> {
+  await schemaReady
+  const target = buildSyncedLicenseRow(input)
+  const cur = await prisma.license.findUnique({ where: { id: 'local' } })
+  const sameProUntil = (a: Date | null | undefined, b: Date | null) =>
+    (a ? a.getTime() : null) === (b ? b.getTime() : null)
+  if (cur && cur.keyText === target.keyText && sameProUntil(cur.proUntil, target.proUntil)) {
+    const state = computeState(cur)
+    return { ok: true, isPro: state.isPro, source: state.source }
+  }
+  const saved = await prisma.license.upsert({
+    where: { id: 'local' },
+    update: { keyText: target.keyText, proUntil: target.proUntil },
+    create: { id: 'local', keyText: target.keyText, proUntil: target.proUntil },
+  })
+  const state = computeState(saved)
+  return { ok: true, isPro: state.isPro, source: state.source }
+}
+
+/** Единый серверный Pro-гейт: синхронизированная License('local') + dev-override (и только здесь). */
+export async function premiumOkServer(): Promise<boolean> {
+  if (process.env.NODE_ENV === 'development') return true
+  await schemaReady
+  const ls = await getLicenseState()
+  return ls.isPro
 }
 
 export async function activateTrial(): Promise<{ ok: true } | { ok: false; error: 'used' }> {

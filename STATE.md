@@ -49,6 +49,17 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Синхронизация `License('local')` и единый серверный Pro-гейт (№155, версия 1.7.7):**
+  `lib/licenseActions.ts` — `syncLocalLicenseState` (штатный upsert по `id='local'`, идемпотентный:
+  при совпадении `keyText`/`proUntil` запись не выполняется; книги не трогает) и `premiumOkServer()`
+  (dev-override + чтение синхронизированной записи через `getLicenseState()`/`computeState`).
+  `lib/license.ts` — маркеры `net-sync:*` в существующих полях `keyText`/`proUntil` (колонки `source`
+  в схеме БД нет — `source` вычисляется: `pro`/admin → `'key'`, триал → `'trial'`, истёк/free → `null`
+  и очистка). Все 6 ad-hoc `*PremiumOk` хелперов в `lib/actions.ts` удалены, 13 точек вызова переведены
+  на `premiumOkServer()` (шаблоны сюжета уже унифицированы на клиентский `usePremium` в №153).
+  В `LicenseProvider.tsx` единый `useEffect` вызывает `syncLocalLicenseState` при изменениях лицензии
+  (активация/триал/heartbeat/восстановление/выход/админ-режим/OPEN). Тесты `tests/license-sync.test.ts`
+  в `test:analysis`; ре-тег неопубликованного `v1.7.7`.
 - **Локации: вид «Схема» tech-tree (№154, версия 1.7.7, Pro):** новые `lib/locationGraph.ts`
   (`tidyTreeLayout`/`layoutLocationGraph`: `y = depth*140`, листья слотами 190, родители средним детей,
   пост-проход без пересечений карточек 160×84, орфаны/циклы → корни, сворачивание поддеревьев с

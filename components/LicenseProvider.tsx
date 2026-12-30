@@ -15,6 +15,7 @@ import {
   type LicenseKind,
 } from '@/lib/licenseClient'
 import { PREMIUM_OPEN, premiumShown, type PremiumKey } from '@/lib/premium'
+import { syncLocalLicenseState } from '@/lib/licenseActions'
 import LicenseDialog from './LicenseDialog'
 
 export type LicenseUIState = {
@@ -187,6 +188,22 @@ export default function LicenseProvider({ children }: { children: React.ReactNod
       window.removeEventListener('focus', onWake)
     }
   }, [applyCache, refresh])
+
+  // Синхронизация локальной таблицы License('local') при активации/восстановлении/триале/heartbeat/выходе:
+  // срабатывает при каждом изменении состояния лицензии; server action идемпотентна и не пишет при совпадении.
+  useEffect(() => {
+    const params = PREMIUM_OPEN
+      ? { kind: 'pro', trialEndsAt: null, keyText: state.licenseKey, isAdmin: false }
+      : {
+          kind: state.kind,
+          trialEndsAt: state.trialEndsAt,
+          keyText: state.licenseKey,
+          isAdmin: state.isAdmin && state.adminView === 'premium',
+        }
+    void syncLocalLicenseState(params).catch(() => {
+      /* офлайн/ошибка записи локальной синхронизации не должны ломать UI лицензии */
+    })
+  }, [state.kind, state.trialEndsAt, state.licenseKey, state.isAdmin, state.adminView])
 
   // Токен живёт в localStorage; state провайдера синхронизируется здесь же,
   // чтобы UI не расходился с хранилищем после активации/промо.
