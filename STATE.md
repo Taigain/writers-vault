@@ -63,7 +63,10 @@
   Мутации `createCreature`/`saveCreature`/`deleteCreature` — через `premiumOkServer()`. Упоминания —
   `findFormMentions` по главам без новой таблицы. `.wvproj` (`lib/projectPack.ts` — реальный файл упаковки):
   `creatures.json`, новые id при импорте, `habitat` по имени локации, совместимость старых архивов.
-  i18n/FAQ/внешний пункт changelog 1.7.7/STATE в одном коммите; ре-тег `v1.7.7`.
+  i18n/FAQ/внешний пункт changelog 1.7.7/STATE в одном коммите; ре-тег `v1.7.7` выполнен на `fe53b6b`
+  (`v1.7.7` релиз на GitHub не опубликован, HTTP 404 проверено повторно; `dist:win` exit 0, `latest.yml`
+  `version: 1.7.7`, `test:analysis` 212/212 одиночным прогоном, `tsc` 0, eslint 126 — база №155; живой
+  стек на копии БД в production подтвердил миграцию, гейты, упоминания, rename+Undo и `.wvproj` roundtrip).
 - **Синхронизация `License('local')` и единый серверный Pro-гейт (№155, версия 1.7.7):**
   `lib/licenseActions.ts` — `syncLocalLicenseState` (штатный upsert по `id='local'`, идемпотентный:
   при совпадении `keyText`/`proUntil` запись не выполняется; книги не трогает) и `premiumOkServer()`
