@@ -49,6 +49,17 @@
   чайм + mute `data-sprint-mute` в `wv-sprint-muted`; портал/Esc/`wv-sprint-open` целы, маркер
   `data-sprint-dial`). Хелперы `lib/notesBoard.ts`, `lib/sprintDial.ts`; шрифт `@fontsource/caveat`
   (OFL, кириллица) в `layout` с fallback `Segoe Script`; i18n/FAQ/features/changelog синхронно.
+- **Локации: вид «Схема» tech-tree (№154, версия 1.7.7, Pro):** новые `lib/locationGraph.ts`
+  (`tidyTreeLayout`/`layoutLocationGraph`: `y = depth*140`, листья слотами 190, родители средним детей,
+  пост-проход без пересечений карточек 160×84, орфаны/циклы → корни, сворачивание поддеревьев с
+  `childrenCount`, `elbowPath` со скруглёнными углами) и `components/LocationGraph.tsx` (SVG elbow
+  линии, карточки с иконкой типа/счётчиком детей, клик в `LocationModal`, hover-подсветка пути к
+  корню, сворачивание per-node в localStorage, pan/zoom и «Вписать», поиск, пустое состояние).
+  `LocationsSection` — переключатель `Список|Дерево|Схема` (`data-location-view-switch`, persist per-book
+  `wv-locations-view-<bookId>`) под `usePremium('locationTree')`: free → Список base + два locked-чипа
+  с апсейлом; state1 → только Список; Pro/OPEN → все три вида, по умолчанию в SSR `scheme` (при
+  неизменённом пользователем localStorage). Документы (changelog 1.7.7, FAQ) и `tests/location-graph.test.ts`
+  в `test:analysis`. Релиз `v1.7.7` не опубликован → ре-тег `v1.7.7`.
 - **Шаблоны сюжета работают в Pro (№153, bump 1.7.7):** релиз `v1.7.6` опубликован на GitHub → bump
   `1.7.7` (`package.json`, `package-lock.json`, `lib/appinfo.ts`, новая запись `1.7.7` в changelog).
   Корень бага: `applyPlotTemplate` проверял `plotTemplatesPremiumOk()` → старую локальную таблицу

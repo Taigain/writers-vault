@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, List, FolderTree, ChevronRight, MapPin, Lock } from 'lucide-react'
+import { Plus, List, FolderTree, ChevronRight, MapPin, Lock, Layers } from 'lucide-react'
 import { usePremium } from './LicenseProvider'
 import DeleteButton from './DeleteButton'
 import ImageAttach from './ImageAttach'
@@ -10,6 +10,7 @@ import ZoomImage from './ZoomImage'
 import LocationModal, { LocationTypeParentSelects } from './LocationModal'
 import { RenameEntityButton } from './RenameTool'
 import LocationTree from './LocationTree'
+import LocationGraph from './LocationGraph'
 import { useLang } from '@/lib/useLang'
 import { createLocation, deleteLocation, saveLocation } from '@/lib/actions'
 import { LOCATION_TYPE_I18N_KEY, parseLocationType } from '@/lib/locationTypes'
@@ -38,7 +39,7 @@ export default function LocationsSection({
   const { t } = useLang()
   const router = useRouter()
   const { shown: treeShown, unlocked: treeUnlocked, open: openLicense } = usePremium('locationTree')
-  const [view, setView] = useState<'list' | 'tree'>('list')
+  const [view, setView] = useState<'list' | 'tree' | 'scheme'>('scheme')
   const [modalId, setModalId] = useState<string | null>(null)
   const [createKey, setCreateKey] = useState(0)
   const [creating, setCreating] = useState(false)
@@ -47,14 +48,14 @@ export default function LocationsSection({
     queueMicrotask(() => {
       try {
         const v = localStorage.getItem('wv-locations-view-' + bookId)
-        if (v === 'list' || v === 'tree') setView(v)
+        if (v === 'list' || v === 'tree' || v === 'scheme') setView(v)
       } catch {
         /* ignore */
       }
     })
   }, [bookId])
 
-  const switchView = (v: 'list' | 'tree') => {
+  const switchView = (v: 'list' | 'tree' | 'scheme') => {
     setView(v)
     try {
       localStorage.setItem('wv-locations-view-' + bookId, v)
@@ -72,41 +73,48 @@ export default function LocationsSection({
     t(LOCATION_TYPE_I18N_KEY[parseLocationType(type)] as Parameters<typeof t>[0])
   const openModal = (id: string) => setModalId(id)
   const modalNoteLoc = modalId ? byId.get(modalId) ?? null : null
-  // Дерево — Pro-функция: при недоступном Pro список всегда остаётся активным (base).
-  const isTreeView = treeShown && treeUnlocked && view === 'tree'
+  // Дерево и Схема — Pro (locationTree): при недоступном Pro список base всегда активен.
+  const effectiveView: 'list' | 'tree' | 'scheme' = treeShown && treeUnlocked ? view : 'list'
 
   return (
     <div data-locations-section="1">
-      {(treeShown || treeUnlocked) && (
+      {/* Переключатель Список | Дерево | Схема. При treeShown=false (state1) — только список base, без панели. */}
+      {treeShown && (
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           {treeUnlocked ? (
-            <div className="flex items-center gap-1.5" data-location-tree-toggle="1" data-locations-view={isTreeView ? 'tree' : 'list'}>
-              <button type="button" className={`chip-btn ${!isTreeView ? 'chip-btn-active' : ''}`} onClick={() => switchView('list')} data-location-view-btn="list">
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              data-location-view-switch="1"
+              data-location-tree-toggle="1"
+              data-locations-view={effectiveView}
+            >
+              <button type="button" className={`chip-btn ${effectiveView === 'list' ? 'chip-btn-active' : ''}`} onClick={() => switchView('list')} data-location-view-btn="list">
                 <List size={13} /> {t('locationList')}
               </button>
-              <button type="button" className={`chip-btn ${isTreeView ? 'chip-btn-active' : ''}`} onClick={() => switchView('tree')} data-location-view-btn="tree">
+              <button type="button" className={`chip-btn ${effectiveView === 'tree' ? 'chip-btn-active' : ''}`} onClick={() => switchView('tree')} data-location-view-btn="tree">
                 <FolderTree size={13} /> {t('locationTreeView')}
+              </button>
+              <button type="button" className={`chip-btn ${effectiveView === 'scheme' ? 'chip-btn-active' : ''}`} onClick={() => switchView('scheme')} data-location-view-btn="scheme">
+                <Layers size={13} /> {t('locationGraph')}
               </button>
             </div>
           ) : (
-            /* Матрица state1: когда treeShown=false (премиум-контур скрыт), здесь не рендерится ничего (ни toggle, ни locked). */
-            treeShown && (
-              <div className="flex flex-wrap items-center gap-2" data-location-tree-upsell-bar="1">
-                <button
-                  type="button"
-                  className="chip-btn"
-                  onClick={() => openLicense()}
-                  title={t('locationTreeUpsell')}
-                  data-location-tree-locked="1"
-                >
-                  <Lock size={13} />
-                  <span>{t('locationTreeView')}</span>
-                  <span className="chip text-[10px]" data-location-tree-pro-badge="1">Pro</span>
-                  <span className="text-xs">{t('locationTreeLocked')}</span>
-                </button>
-                <span className="text-xs" style={{ color: 'var(--soft)' }}>{t('locationTreeUpsell')}</span>
-              </div>
-            )
+            /* free + shown: Список активен (base), Дерево и Схема — locked-чипы с апсейлом в LicenseDialog. */
+            <div className="flex flex-wrap items-center gap-1.5" data-location-view-switch="1" data-location-tree-toggle="1" data-locations-view="list">
+              <button type="button" className="chip-btn chip-btn-active" onClick={() => switchView('list')} data-location-view-btn="list">
+                <List size={13} /> {t('locationList')}
+              </button>
+              <button type="button" className="chip-btn" onClick={() => openLicense()} title={t('locationTreeUpsell')} data-location-tree-locked="1">
+                <Lock size={13} />
+                <span>{t('locationTreeView')}</span>
+                <span className="chip text-[10px]" data-location-tree-pro-badge="1">Pro</span>
+              </button>
+              <button type="button" className="chip-btn" onClick={() => openLicense()} title={t('locationTreeUpsell')} data-location-scheme-locked="1" data-location-scheme-view-btn="locked">
+                <Lock size={13} />
+                <span>{t('locationGraph')}</span>
+                <span className="chip text-[10px]">Pro</span>
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -142,7 +150,9 @@ export default function LocationsSection({
         <LocationTypeParentSelects locations={locations} currentType="city" currentParentLocationId="" />
       </form>
 
-      {isTreeView ? (
+      {effectiveView === 'scheme' ? (
+        <LocationGraph bookId={bookId} locations={locations} />
+      ) : effectiveView === 'tree' ? (
         <LocationTree bookId={bookId} locations={locations} onSelect={openModal} />
       ) : (
         <>
