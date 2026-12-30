@@ -59,7 +59,9 @@
   `wv-locations-view-<bookId>`) под `usePremium('locationTree')`: free → Список base + два locked-чипа
   с апсейлом; state1 → только Список; Pro/OPEN → все три вида, по умолчанию в SSR `scheme` (при
   неизменённом пользователем localStorage). Документы (changelog 1.7.7, FAQ) и `tests/location-graph.test.ts`
-  в `test:analysis`. Релиз `v1.7.7` не опубликован → ре-тег `v1.7.7`.
+  в `test:analysis`. Релиз `v1.7.7` не опубликован (HTTP 404 проверено повторно) → ре-тег `v1.7.7`
+  выполнен на `879e65f` (`dist:win` exit 0, `latest.yml` `version: 1.7.7`, прод-SSR матрица на 4 состояниях
+  подтверждена, `test:analysis` 205/205 в одиночном прогоне).
 - **Шаблоны сюжета работают в Pro (№153, bump 1.7.7):** релиз `v1.7.6` опубликован на GitHub → bump
   `1.7.7` (`package.json`, `package-lock.json`, `lib/appinfo.ts`, новая запись `1.7.7` в changelog).
   Корень бага: `applyPlotTemplate` проверял `plotTemplatesPremiumOk()` → старую локальную таблицу
